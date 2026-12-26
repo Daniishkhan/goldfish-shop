@@ -1,18 +1,19 @@
 # Exercise 17.1: A clock in the first line
 #
 # Every request starts with the time, so none of it's ever read from the cache. Move one
-# line, and bring the bill down.
+# line, and bring the bill down. (The old time stays where it was, in the history.)
 
 TOOLS = [("read a file", 2_000), ("send a letter", 3_000)]
 RULES = [("the rule book", 15_000)]
 
 
-def request(history, time):
+def request(history, card, time):
     page = []
     page.append((time, 10))  # <- move this line
     page += TOOLS
     page += RULES
     page += history
+    page.append(card)
     return page
 
 
@@ -26,15 +27,14 @@ def check(what, got, wanted):
         raise SystemExit(1)
 
 
-from os.path import commonprefix
-
 one = ("a sign, please", 500)
 two = ("which languages?", 500)
-first = request([one], "09:41")
-second = request([one, two], "09:42")
+first = request([], one, "09:41")
+second = request([one, ("09:41", 10)], two, "09:42")
 
-reused = sum(size for _, size in commonprefix([first, second]))
-paid_again = sum(size for _, size in second) - reused
-print(f"{reused:,} tokens reused, {paid_again:,} paid for again")
-check("tokens reused", reused, 20_500)
+same = [first[:n] == second[:n] for n in range(1, len(second) + 1)]
+reused = sum(size for (_, size), ok in zip(second, same) if ok)
+print(f"{reused:,} tokens reused, out of {sum(size for _, size in second):,}")
+check("tokens reused", reused, 20_510)
+check("nothing sent before has changed", second[: len(first)] == first, True)
 check("she still gets the time", ("09:42", 10) in second, True)

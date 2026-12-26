@@ -24,14 +24,17 @@ def check(what, got, wanted):
 job = {"id": "job-1", "state": "waiting"}
 for event, wanted in [
     ("picked up", "working"),
+    ("answer came", "working"),  # nobody had asked
     ("needs an answer", "asleep"),
+    ("suit broke", "asleep"),  # no suit has it
     ("answer came", "waiting"),
     ("picked up", "working"),
     ("suit broke", "waiting"),
-    ("answer came", "waiting"),  # nobody had asked
+    ("finished", "waiting"),  # nobody was working on it
     ("picked up", "working"),
     ("finished", "done"),
     ("picked up", "done"),  # too late
+    ("suit broke", "done"),
 ]:
     job["state"] = next_state(job, event)
     check(event, job["state"], wanted)

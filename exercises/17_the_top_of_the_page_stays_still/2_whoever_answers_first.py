@@ -1,7 +1,8 @@
 # Exercise 17.2: Whoever answers first
 #
 # The tools come from two servers. Whichever answers first goes first, so the list comes
-# out in a different order from one step to the next. Make it the same every time.
+# out in a different order from one step to the next. Put it in alphabetical order, so
+# that it's the same every time.
 
 
 def tool_list(answers: list[list[str]]) -> list[str]:
@@ -28,5 +29,5 @@ before = tool_list([files, post])
 after = tool_list([post, files])
 print("one step: ", before)
 print("the next: ", after)
-check("the same order both times", before == after, True)
-check("none has gone missing", set(after), set(files + post))
+check("in order", before, ["find_address", "read_file", "send_letter", "write_file"])
+check("the same both times", after, before)

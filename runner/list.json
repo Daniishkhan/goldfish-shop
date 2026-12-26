@@ -33,7 +33,7 @@
     "solution": "solutions/01_the_shop_opens/3_move_the_card.py",
     "hint": "A dictionary can have a pair as its key: `(\"waiting\", \"picked up\"): \"working\"`. Then `.get(pair, something_else)` covers every pair that isn't in it.",
     "done": "All the moves that are allowed fit in five lines that you can read. When a job turns up somewhere it shouldn't be, that's where you look.",
-    "made": "88cb0b629561bbf2"
+    "made": "e3629d7e569e6a75"
   },
   {
     "id": "17.1",
@@ -45,7 +45,7 @@
     "solution": "solutions/17_the_top_of_the_page_stays_still/1_a_clock_in_the_first_line.py",
     "hint": "What changes most often goes last.",
     "done": "One line, moved to the bottom. Nobody's answers changed, and the bill did.",
-    "made": "ac43019ade3f38c1"
+    "made": "a164aa7ce069bb09"
   },
   {
     "id": "17.2",
@@ -55,9 +55,9 @@
     "local": false,
     "file": "exercises/17_the_top_of_the_page_stays_still/2_whoever_answers_first.py",
     "solution": "solutions/17_the_top_of_the_page_stays_still/2_whoever_answers_first.py",
-    "hint": "It doesn't matter which order you choose, as long as it doesn't depend on who was quicker. The alphabet will do.",
+    "hint": "`sorted` gives back a new list. A `set` won't do, because its order can change each time Python starts.",
     "done": "The tools are the very first thing in the request, so a swap there loses all of it. Anything that has no order of its own needs to be given one.",
-    "made": "5b7cffadac2eaaa6"
+    "made": "0f2d743d39dff34b"
   },
   {
     "id": "17.3",
