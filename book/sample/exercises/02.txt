@@ -1,0 +1,26 @@
+@ number local | Two boxes, one arrow
+This one needs the real LangGraph. The shop counts its customers, and each visit adds some. How many must come in, so that ten have been counted at the end?
+```
+from operator import add
+from typing import Annotated, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+
+-|COME_IN = 1  # <- change this number
++|COME_IN = 7  # <- change this number
+
+
+class State(TypedDict):
+    customers: Annotated[int, add]
+
+
+graph = StateGraph(State)
+graph.add_node("open", lambda state: {"customers": COME_IN})
+graph.add_edge(START, "open")
+graph.add_edge("open", END)
+end = graph.compile().invoke({"customers": 3})
+//////
+check("customers counted", end["customers"], 10)
+```
+hint: There were three already, and `add` puts the two numbers together.
+done: The node says what's new, and the reducer decides what to do with it.

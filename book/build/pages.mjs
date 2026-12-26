@@ -62,7 +62,7 @@ export function maker({ chapters, terms, modules, versions, playNames, problem }
         if (!e.local) programs[id] = { hidden: '', uses: use, check: true };
         for (const which of ['starter', 'solution']) jobs.push({ name: `exercise ${e.id}, ${which == 'starter' ? 'unsolved' : 'answer'}`, exercise: e, which, uses: use, local: e.local });
         return `<section class="ex" id="${id}" data-e="${e.id}" aria-labelledby="t${e.n}"><h3 id="t${e.n}"><span class="no">${e.id}</span> ${inline(e.title)}</h3><p class="task">${inline(e.story)}</p>
-<div class="code${e.local ? ' local' : ''}"${e.local ? '' : ` data-x="${id}"`}>${bar(e.local ? `${KINDS[e.kind]}. ${label(e.src)}` : KINDS[e.kind], !e.local)}${pre(shown(e, 'starter'))}${e.local ? `<p class="howto">It’s in <code>${e.file}</code>.</p>` : ''}</div>
+<div class="code${e.local ? ' local' : ''}"${e.local ? '' : ` data-x="${id}"`}>${bar(e.local ? `${KINDS[e.kind]}. ${label(e.src)}` : KINDS[e.kind], !e.local)}${pre(shown(e, 'starter'))}${e.local ? `<p class="howto">Change <code>${e.file}</code>, and then type <code>uv run goldfish ${e.id}</code>.</p>` : ''}</div>
 <details class="hint"><summary>Give me a hint</summary><p>${inline(e.hint)}</p></details><details class="hint"><summary>Show me one answer</summary><div class="code" data-answer="${id}">${pre(answer)}</div></details>
 <label class="did"><input type="checkbox"><span>I’ve done this one</span></label><p class="after" hidden>${inline(e.done)}</p></section>`;
       }).join('');

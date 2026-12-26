@@ -26,7 +26,9 @@ You need [uv](https://docs.astral.sh/uv/) and [Node](https://nodejs.org/), and n
 - "In the wild" has a date, and the same versions as `pyproject.toml`.
 - Every link leads somewhere, and no markup is left over.
 
-If anything's wrong, it says what, and leaves the exercise files alone. It also never writes over an exercise that you've been working in, unless you add `--fresh`.
+After a new chapter, `uv run python tools/check_runner.py` puts its exercises and answers through the runner as well.
+
+If anything's wrong, the build says what, and leaves the exercise files alone. It also never writes over an exercise that you've been working in, unless you add `--fresh`.
 
 ## What's in here
 

@@ -2,7 +2,7 @@
 
 A guide to getting hired as a senior AI engineer, in Python. It's the sibling of *A Harness for a Goldfish* ([rusticgoldfish.quest](https://rusticgoldfish.quest)), and it's about the small set of primitives underneath agent runtimes and workflow engines such as LangGraph and Temporal. You build each one by hand, and then meet the real thing.
 
-**Where it stands:** the plan, the style guide and the curriculum are agreed, and the site builds. There are no chapters or exercises yet. The exercise runner comes next, and then three pilot chapters.
+**Where it stands:** the plan, the style guide and the curriculum are agreed, and the site builds. There are no chapters or exercises yet. The exercise runner works too, and is waiting for them. Three pilot chapters come next.
 
 ## Read in this order
 
@@ -21,9 +21,23 @@ You need [uv](https://docs.astral.sh/uv/), and [Node](https://nodejs.org/) for t
 | `uv run python tools/check.py` | Does the plan hang together? 60 chapters, every field, every sum, every link |
 | `uv run python tools/sums.py 17` | How chapter 17's surprising number is worked out |
 | `uv sync --group frameworks` | The real LangGraph and Temporal, with pinned versions |
-| `uv run goldfish` | Your next exercise. For now, it only says that there aren't any |
+| `uv run python tools/check_runner.py` | Does the exercise runner work? Every command, every exercise and every answer |
 
-Once the runner is written, `uv run goldfish` will also take `1.1`, `hint 1.1`, `answer 1.1` and `list`, like the Rust one.
+## Doing the exercises
+
+There aren't any until the pilot chapters are written. After that:
+
+| | |
+| --- | --- |
+| `uv run goldfish` | Your next exercise. Change the file that it names, save it, and type this again. When it's right, you're given the next one |
+| `uv run goldfish 5.2` | Exercise 5.2, whenever you like |
+| `uv run goldfish hint 5.2` | A hint |
+| `uv run goldfish answer 5.2` | Where to find an answer |
+| `uv run goldfish list` | All of them, and how far you've got |
+
+`ok` means that a check has passed. `not yet` shows what you got, and what was wanted. Your place is kept in `progress.txt`, so delete that to start again. To get one exercise back as it was, use `git checkout` with the file's name.
+
+The web page keeps its own ticks, in the browser, so the two don't know about each other.
 
 ## What's in here
 
