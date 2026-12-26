@@ -35,8 +35,17 @@ Checked on 26 December 2026, before the curriculum was written. Everything here 
 - **Temporal, queues.** [Priority and fairness](https://docs.temporal.io/develop/task-queue-priority-fairness) are built in. Fairness costs extra on Temporal Cloud.
 - **OpenAI, caching.** Automatic, with explicit breakpoints on newer models. [The shortest prefix is 1,024 tokens](https://developers.openai.com/api/docs/guides/prompt-caching) on GPT-5.6 and later.
 
+## Checked for the pilot
+
+All on 26 December 2026.
+
+- **Claude caching.** The order is tools, system, messages, and a change to the tools loses all of it. Writes cost 1.25 times the price for 5 minutes, and 2 times for an hour. The shortest prefix is 512 to 4,096 tokens, depending on the model. Tool changes in the middle are still in beta.
+- **OpenAI caching.** On by default. For GPT-5.6 and later, a write costs 1.25 times the price, and lasts at least 30 minutes.
+- **The same idea as Temporal's.** [Restate](https://docs.restate.dev/concepts/durable_execution) replays a journal. [DBOS](https://docs.dbos.dev/architecture) keeps each step's output in Postgres. [AWS Lambda's durable functions](https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html) run from the beginning, and skip what's done.
+- **"Harness".** [Claude Code's docs](https://code.claude.com/docs/en/how-claude-code-works) and [OpenAI on Codex](https://openai.com/index/unlocking-the-codex-harness/) both use the word.
+
 ## Not checked yet
 
 - Real Temporal hasn't been run. The package installs and imports, but it needs a local server, which is a separate download.
-- Names in "In the wild" that aren't in the lists above, such as eval tools, gateways, Restate and DBOS, are from general knowledge.
-- Whether today's Pyodide runs everything that parts 1 to 4 need. That's a question for step 4.
+- Names in "In the wild" that aren't in the lists above, such as eval tools and gateways, are from general knowledge.
+- Whether today's Pyodide runs everything that parts 1 to 4 need. The three pilot chapters all run in it.

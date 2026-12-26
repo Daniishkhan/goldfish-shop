@@ -116,7 +116,7 @@ Two questions that a real interviewer might ask. The answer is what you'd say in
 
 Three for each chapter, and they rise:
 
-1. **Change the number.** One marked line. Nobody can get stuck on syntax.
+1. **Change one line.** Nearly always a number. Nobody can get stuck on syntax.
 2. **Find the bug**, or **fill it in**.
 3. **Build it.** A small function, from its description and its checks.
 

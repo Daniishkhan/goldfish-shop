@@ -2,7 +2,7 @@
 
 A guide to getting hired as a senior AI engineer, in Python. It's the sibling of *A Harness for a Goldfish* ([rusticgoldfish.quest](https://rusticgoldfish.quest)), and it's about the small set of primitives underneath agent runtimes and workflow engines such as LangGraph and Temporal. You build each one by hand, and then meet the real thing.
 
-**Where it stands:** the plan, the style guide and the curriculum are agreed, and the site builds. There are no chapters or exercises yet. The exercise runner works too, and is waiting for them. Three pilot chapters come next.
+**Where it stands:** the plan, the style guide and the curriculum are agreed, and the site and the exercise runner work. The three pilot chapters (1, 17 and 30) are written, with their nine exercises, and are waiting for Dan's review. The other 57 come after that.
 
 ## Read in this order
 
@@ -25,7 +25,7 @@ You need [uv](https://docs.astral.sh/uv/), and [Node](https://nodejs.org/) for t
 
 ## Doing the exercises
 
-There aren't any until the pilot chapters are written. After that:
+There are nine so far, for chapters 1, 17 and 30.
 
 | | |
 | --- | --- |

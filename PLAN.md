@@ -71,7 +71,7 @@ A chapter written early mustn't lean on a word from a chapter that isn't written
 
 - [x] **4. Site and build.** Adapted from the Rust book's own generator. One source makes the site, the exercise files and the runner's list. Pure-Python programs run in the page with Pyodide and a pretend fish. Real concurrency, real LangGraph, real Temporal and the capstone run locally with `uv`. `node book/build.mjs serve` shows it at `localhost`, and `dist/` opens without a server. How it works is in [book/README.md](book/README.md).
 - [x] **5. Exercise runner.** A Python port of the Rust one: `uv run goldfish`, with `hint`, `answer` and `list`, and your place in `progress.txt`. `tools/check_runner.py` checks it, and puts every exercise and every answer through it.
-- [ ] **6. Pilot.** Chapters 1, 17 and 30, complete with drawings, a widget, exercises and answers. *Dan reviews voice and look.*
+- [ ] **6. Pilot.** Chapters 1, 17 and 30, complete with drawings, a widget, exercises and answers. *Dan reviews voice and look.* **Written on 26 December 2026, and waiting for Dan.**
 - [ ] **7. The waves.** *Dan reviews each part.*
 - [ ] **8. Capstone, Rosetta page, Shelf page, interview kit.**
 

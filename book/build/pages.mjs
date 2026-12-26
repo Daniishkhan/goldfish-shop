@@ -106,7 +106,7 @@ export function maker({ chapters, terms, modules, versions, playNames, problem }
             L.splice(i, 0, ':::end'); i = from; qs.push({ ask: m[1], say: blocks(':::end') });
           }
           i++; seen.aloud += qs.length;
-          o += `<section class="aloud" aria-labelledby="say-it-out-loud"><h2 id="say-it-out-loud">Say it out loud</h2><p>Two questions from real interviews. Answer each one aloud, in about a minute, and then look.</p>${qs.map(q => `<details><summary>${inline(q.ask)}</summary><div>${q.say}</div></details>`).join('')}</section>`; continue;
+          o += `<section class="aloud" aria-labelledby="say-it-out-loud"><h2 id="say-it-out-loud">Say it out loud</h2><p>Two questions that an interviewer might ask. Answer each one aloud, in about a minute, and then look.</p>${qs.map(q => `<details><summary>${inline(q.ask)}</summary><div>${q.say}</div></details>`).join('')}</section>`; continue;
         }
         if (m = l.match(/^\?> (.*)/)) { seen.ask++; o += `<aside class="ask" aria-label="Stop and think"><p>${inline(m[1])}</p></aside>`; i++; continue; }
         if (/^> ?/.test(l)) { const b = []; while (/^>/.test(L[i] || '')) b.push(L[i++].replace(/^> ?/, '')); o += `<blockquote>${b.join('\n').split(/\n\s*\n/).map(p => `<p>${p.split('\n').map(inline).join('<br>')}</p>`).join('')}</blockquote>`; continue; }
@@ -164,7 +164,7 @@ export function maker({ chapters, terms, modules, versions, playNames, problem }
     const got = [];
     for (const back of [1, 5, 15]) {
       const pool = terms.map((t, i) => ({ t, i })).filter(({ t, i }) => t.ch < ch && !got.includes(i)); if (!pool.length) break;
-      const cost = ({ t, i }) => (used.get(i) || 0) * 6 + Math.abs(ch - t.ch - back), x = pool.sort((a, b) => cost(a) - cost(b))[0].i;
+      const cost = ({ t, i }) => (used.get(i) || 0) * 6 + Math.abs(ch - t.ch - back) + (got.some(g => terms[g].ch == t.ch) ? 30 : 0), x = pool.sort((a, b) => cost(a) - cost(b))[0].i;
       got.push(x); used.set(x, (used.get(x) || 0) + 1);
     }
     if (got.length < 3) return '';

@@ -1,0 +1,74 @@
+@ number | Nine jobs in ten
+Juno would like nine jobs in ten to finish, and nobody's checking the work yet. How often does Biscuit have to be right at each step? Find the smallest number that does it, to three decimal places.
+```
+-|RIGHT = 0.990  # <- change this number
++|RIGHT = 0.997  # <- change this number
+STEPS = 30
+
+finish = RIGHT**STEPS
+print(f"right {RIGHT:.1%}: {finish:.1%} of jobs finish")
+//////
+check("nine jobs in ten finish", finish >= 0.9, True)
+less = (RIGHT - 0.001) ** STEPS
+check("a thousandth less wouldn't do", less < 0.9, True)
+```
+hint: Try 0.995. If that isn't enough, go up a thousandth at a time.
+done: Three mistakes in a thousand steps. That's what "nine jobs in ten" asks of a fish when nobody checks her work.
+@ fill | Six angry customers
+Six complaints came in on the same morning. For each one, write which piece to look at first: `"model"`, `"harness"`, `"runtime"` or `"eval"`.
+```
+look_at = {
+-|    "Says she's posted it. She hasn't.": "",
+-|    "Doesn't know a word of Faroese.": "",
+-|    "Power cut. Three jobs vanished.": "",
+-|    "New instructions. Any better?": "",
+-|    "Forty jobs at once. All stopped.": "",
+-|    "Read the same file ninety times.": "",
++|    "Says she's posted it. She hasn't.": "harness",
++|    "Doesn't know a word of Faroese.": "model",
++|    "Power cut. Three jobs vanished.": "runtime",
++|    "New instructions. Any better?": "eval",
++|    "Forty jobs at once. All stopped.": "runtime",
++|    "Read the same file ninety times.": "harness",
+}
+//////
+letters = "".join(piece[:1] for piece in look_at.values())
+check("all six have an answer", len(letters), 6)
+check("the first three", letters[:3] == "hmr", True)
+check("the last three", letters[3:] == "erh", True)
+```
+hint: Is it about what she knows, about one job, about many jobs at once, or about how you'd find out? Two pieces come up twice.
+done: Only one of the six is about the fish. That's about how it goes in real life, too.
+@ build | Move the card
+Write `next_state(job, event)`, which gives back the state that a card should be in after something happens to it.
+
+"picked up" takes a job from `waiting` to `working`. From `working`, "needs an answer" puts it to `asleep`, "suit broke" puts it back to `waiting`, and "finished" makes it `done`. "answer came" takes it from `asleep` to `waiting`. Anything else leaves it as it was.
+```
+def next_state(job: dict, event: str) -> str:
+-|    return ""  # <- write this part
++|    moves = {
++|        ("waiting", "picked up"): "working",
++|        ("working", "needs an answer"): "asleep",
++|        ("working", "suit broke"): "waiting",
++|        ("working", "finished"): "done",
++|        ("asleep", "answer came"): "waiting",
++|    }
++|    return moves.get((job["state"], event), job["state"])
+//////
+job = {"id": "job-1", "state": "waiting"}
+for event, wanted in [
+    ("picked up", "working"),
+    ("needs an answer", "asleep"),
+    ("answer came", "waiting"),
+    ("picked up", "working"),
+    ("suit broke", "waiting"),
+    ("answer came", "waiting"),  # nobody had asked
+    ("picked up", "working"),
+    ("finished", "done"),
+    ("picked up", "done"),  # too late
+]:
+    job["state"] = next_state(job, event)
+    check(event, job["state"], wanted)
+```
+hint: A dictionary can have a pair as its key: `("waiting", "picked up"): "working"`. Then `.get(pair, something_else)` covers every pair that isn't in it.
+done: All the moves that are allowed fit in five lines that you can read. When a job turns up somewhere it shouldn't be, that's where you look.

@@ -27,6 +27,26 @@ const fig=(w,h,alt,cap,body)=>`<figure class="drawing"><div class="scroller"><sv
 
 // Each figure: fig(width, height, what it shows for somebody who can't see it, its one point, the drawing)
 export const figures={
+pieces:fig(720,392,'A drawing of the shop. A big box, the workshop, holds the wall of cards and three suits. Each suit is a harness with a fish, the model, inside it. Outside the workshop, a clipboard with ticks and crosses is the eval.','The fish comes from somewhere else. Everything drawn around her is yours.',
+`<rect x="20" y="44" width="480" height="322" rx="18" class="box pool"/>${T(40,32,'The workshop: the runtime','strong')}
+${[['job-1','working'],['job-2','waiting'],['job-3','asleep']].map(([a,b],i)=>`<g transform="translate(${44+i*146} 66)"><rect width="134" height="58" rx="6" class="box"/>${T(14,25,a,'code')}${T(14,46,b,'small')}</g>`).join('')}
+${[0,1,2].map(i=>`<use href="#suit" x="${40+i*146}" y="142" width="142" height="189"${i?' class="gone"':''}/>`).join('')}
+${T(44,352,'A suit: the harness, one for each job','small')}
+<path class="arrow" d="M548 176C534 146 520 138 490 138H132q-13 0-13 13v6" marker-end="url(#tip)"/>${T(556,174,'The fish','strong')}${T(556,195,'the model','small')}
+<g transform="translate(556 226)"><rect width="140" height="140" rx="10" class="box start"/><rect x="45" y="-9" width="50" height="18" rx="6" class="metal"/>${T(18,40,'The exam','strong')}${T(18,60,'the eval','small')}
+<path class="metal-line" stroke-width="5" d="M20 86l7 8 13-16M58 86l7 8 13-16M20 116l7 8 13-16"/><path class="cross" d="M60 106l16 16M76 106l-16 16"/><path class="metal-line" stroke-width="5" d="M98 86l7 8 13-16M98 116l7 8 13-16"/></g>`),
+prefix:fig(720,336,'The same request, laid out in two ways. With the time at the top, everything after it is paid for again: the tools, the rule book and all the cards. With the time at the end, the tools, the rule book and the old cards are read from the cache, and only the new card and the time are paid for.','It’s the same words both times. Only the order is different.',
+`${T(20,30,'The time at the top','strong')}${box(20,46,84,64,'Time|09:42','start')}${box(112,46,96,64,'Tools','start')}${box(216,46,196,64,'Rule book','start')}${box(420,46,180,64,'What’s happened so far','start')}${box(608,46,92,64,'New card','start')}
+<path class="arrow thick" d="M20 134H700"/>${T(360,162,'all of this is paid for again','','middle')}
+${T(20,206,'The time at the end','strong')}${box(20,222,96,64,'Tools','pool')}${box(124,222,196,64,'Rule book','pool')}${box(328,222,180,64,'What’s happened so far','pool')}${box(516,222,92,64,'New card','start')}${box(616,222,84,64,'Time|09:42','start')}
+<path class="arrow" d="M20 304H508"/>${T(264,328,'read from the cache, for a tenth','','middle')}<path class="arrow thick" d="M516 304H700"/>${T(608,328,'paid for','','middle')}`),
+replay:fig(720,306,'Three lines of a script, beside a diary and the outside world. The first two lines get their answers from the diary. The third has no answer there, so it goes out to the world, and what comes back is written in the diary.','The first two are read out of the diary. Only the third is done.',
+`${T(20,28,'The script','strong')}${T(332,28,'The diary','strong')}${T(566,28,'The world','strong')}
+${box(20,44,230,60,'Which town?')}${box(20,124,230,60,'A ticket to Northquay')}${box(20,204,230,60,'Write to Mr Pell','start')}
+${box(332,44,160,60,'Northquay','pool')}${box(332,124,160,60,'ticket 1','pool')}<rect x="332" y="204" width="160" height="60" rx="10" class="divide" fill="none"/>${T(412,239,'nothing yet','small','middle')}
+<rect x="566" y="44" width="134" height="220" rx="10" class="box"/>${T(633,120,'Biscuit','','middle')}${T(633,146,'the ferry','','middle')}${T(633,172,'the post','','middle')}
+${arrow('M328 74H256')}${arrow('M328 154H256')}${T(291,66,'done that','small','middle')}${T(291,146,'done that','small','middle')}
+<path class="arrow thick" d="M250 250h34q10 0 10 10v14q0 10 10 10h312q10 0 10-10v-2"/><path class="tip" d="M626 264l-8 13h16z" style="fill:var(--fish)"/>${T(460,302,'do it, and write down what comes back','','middle')}`),
 suit:fig(720,430,'A walking suit with a goldfish bowl for a head. Labels point to the bowl, the sign, the notebook, the lantern hand and the stop button.','Everything except the fish is yours to build.',
 `<use href="#suit" x="210" y="10" width="300" height="400"/><path class="lead" d="M424 74h84M402 226h106M224 250l26 28M458 122h50M368 292h140"/>${T(516,70,'The bowl','strong')}${T(516,90,'the model: text in, text out')}${T(516,222,'The sign','strong')}${T(516,242,'what she’s shown')}${T(214,236,'The notebook','strong','end')}${T(214,256,'remembers for her','','end')}${T(516,126,'The hands','strong')}${T(516,146,'do what she asks')}${T(516,290,'The stop button','strong')}${T(516,310,'limits, and knowing when')}`),
 eventlog:fig(720,270,'Events in a row: started, decided 1, done 1, decided 2. Folding them from left to right gives the state: step 1 done, step 2 unfinished.','Read the log from the start, and you arrive at where you were.',

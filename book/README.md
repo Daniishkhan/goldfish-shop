@@ -34,7 +34,7 @@ If anything's wrong, the build says what, and leaves the exercise files alone. I
 
 | | |
 | --- | --- |
-| `chapters/`, `exercises/`, `glossary.txt` | The words. Empty until the pilot |
+| `chapters/`, `exercises/`, `glossary.txt` | The words. Three chapters so far: 1, 17 and 30 |
 | `code/` | Python that chapters share: `check`, and `fish.py`, the pretend fish |
 | `build.mjs`, `build/` | The build. Drawings are in `build/figures.mjs` |
 | `web/` | Styles, fonts, and the scripts in the page. Things to play with are in `web/play.js` |

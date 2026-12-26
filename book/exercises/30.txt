@@ -1,0 +1,82 @@
+@ number | When the lights go out
+Each step has two moments: it's done, and then it's written down. Six moments in all, and the power can fail after any of them. Find the *latest* one where the job isn't finished yet, and nothing has to be done twice.
+```
+-|POWER_FAILS_AFTER = 3  # <- change this number
++|POWER_FAILS_AFTER = 4  # <- change this number
+
+script = ["pick a town", "buy a ticket", "write a letter"]
+
+
+def run(done, diary, fails_after=99):
+    moment = 0
+    for step in script[len(diary) :]:
+        for place in (done, diary):  # do it, then write it down
+            place.append(step)
+            moment += 1
+            if moment == fails_after:
+                return
+//////
+done, diary = [], []
+run(done, diary, POWER_FAILS_AFTER)
+before = len(done)
+run(done, diary)  # the lights come back
+print("done, in the end:", done)
+check("things done twice", len(done) - len(set(done)), 0)
+check("things done before the power went", before, 2)
+```
+hint: After an odd moment, something's been done that isn't in the diary yet.
+done: Half of the moments do no harm. The other half fall between doing a thing and writing it down, and no program can get rid of those.
+@ bug | Written down too late
+The power goes just after the ticket is bought. When it comes back, the diary is empty, so nobody knows that anything was going on. Write the decision down first.
+```
+def buy(diary: list[str], tickets: list[str], power_fails: bool) -> None:
++|    diary.append("decided: buy ticket")
+    tickets.append("ferry")
+    if power_fails:
+        return  # everything after this is lost
+-|    diary.append("decided: buy ticket")
+    diary.append("done: buy ticket")
+//////
+diary, tickets = [], []
+buy(diary, tickets, power_fails=True)
+check("tickets bought", len(tickets), 1)
+check("what the diary says", diary, ["decided: buy ticket"])
+diary = []
+buy(diary, tickets, power_fails=False)
+check("on a good day", diary, ["decided: buy ticket", "done: buy ticket"])
+```
+hint: Which line has to come before the power can go?
+done: "Decided, and not done" is a clue that you can act on. An empty page isn't.
+@ build | Read it from the top
+This script is a generator. At each `yield` it asks for something, and stops until somebody sends it the answer.
+
+Write `replay(workflow, diary)`. Start the script, and send it the answers in the diary, one by one. Give back `("asks", what)` with the first thing that has no answer yet, or `("finished", result)` if it gets to the end.
+```
+def trip():
+    town = yield "which town?"
+    ticket = yield f"a ticket to {town}"
+    return f"{ticket}, for {town}"
+
+
+def replay(workflow, diary: list[str]) -> tuple[str, str]:
+-|    return ("", "")  # <- write this part
++|    script = workflow()
++|    try:
++|        what = next(script)
++|        for answer in diary:
++|            what = script.send(answer)
++|    except StopIteration as end:
++|        return ("finished", end.value)
++|    return ("asks", what)
+//////
+check("an empty diary", replay(trip, []), ("asks", "which town?"))
+
+diary = ["Northquay"]
+check("one answer", replay(trip, diary), ("asks", "a ticket to Northquay"))
+check("and again", replay(trip, diary), ("asks", "a ticket to Northquay"))
+
+diary.append("ticket 1")
+check("all of them", replay(trip, diary), ("finished", "ticket 1, for Northquay"))
+```
+hint: `script = workflow()` makes it, and `next(script)` runs it as far as the first `yield`. `script.send(answer)` hands over an answer, and gives you what it asks for next. At the end it raises `StopIteration`, and the result is in that error's `.value`.
+done: That's the heart of a durable engine, in nine lines. The function was thrown away and started again each time, and it always knew where it was.

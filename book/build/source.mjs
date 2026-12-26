@@ -5,7 +5,7 @@ import path from 'node:path';
 const read = f => fs.readFileSync(f, 'utf8');
 const two = n => String(n).padStart(2, '0');
 export const LINE = '# ---- The checks: leave these as they are ----';
-export const KINDS = { number: 'Change the number', bug: 'Find the bug', fill: 'Fill it in', build: 'Build it' };
+export const KINDS = { number: 'Change one line', bug: 'Find the bug', fill: 'Fill it in', build: 'Build it' };
 
 // Parts and chapters come from the curriculum, so a title is only ever written down once
 export function curriculum(file) {

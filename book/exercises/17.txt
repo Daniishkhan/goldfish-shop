@@ -1,0 +1,86 @@
+@ number | A clock in the first line
+Every request starts with the time, so none of it's ever read from the cache. Move one line, and bring the bill down.
+```
+TOOLS = [("read a file", 2_000), ("send a letter", 3_000)]
+RULES = [("the rule book", 15_000)]
+
+
+def request(history, time):
+    page = []
+-|    page.append((time, 10))  # <- move this line
+    page += TOOLS
+    page += RULES
+    page += history
++|    page.append((time, 10))  # <- move this line
+    return page
+//////
+from os.path import commonprefix
+
+one = ("a sign, please", 500)
+two = ("which languages?", 500)
+first = request([one], "09:41")
+second = request([one, two], "09:42")
+
+reused = sum(size for _, size in commonprefix([first, second]))
+paid_again = sum(size for _, size in second) - reused
+print(f"{reused:,} tokens reused, {paid_again:,} paid for again")
+check("tokens reused", reused, 20_500)
+check("she still gets the time", ("09:42", 10) in second, True)
+```
+hint: What changes most often goes last.
+done: One line, moved to the bottom. Nobody's answers changed, and the bill did.
+@ bug | Whoever answers first
+The tools come from two servers. Whichever answers first goes first, so the list comes out in a different order from one step to the next. Make it the same every time.
+```
+def tool_list(answers: list[list[str]]) -> list[str]:
+    tools = []
+    for server in answers:
+        tools += server
+-|    return tools
++|    return sorted(tools)
+//////
+files = ["read_file", "write_file"]
+post = ["send_letter", "find_address"]
+
+before = tool_list([files, post])
+after = tool_list([post, files])
+print("one step: ", before)
+print("the next: ", after)
+check("the same order both times", before == after, True)
+check("none has gone missing", set(after), set(files + post))
+```
+hint: It doesn't matter which order you choose, as long as it doesn't depend on who was quicker. The alphabet will do.
+done: The tools are the very first thing in the request, so a swap there loses all of it. Anything that has no order of its own needs to be given one.
+@ build | Find the clock
+Write `shared_prefix(a, b)`: how many cards are the same in both, counting from the top and stopping at the first that differs.
+
+Then use it to write `stays_still(before, after)`, which is true if nothing that was sent before has been changed.
+```
+def shared_prefix(a: list[str], b: list[str]) -> int:
+-|    return 0  # <- write this part
++|    count = 0
++|    for one, other in zip(a, b):
++|        if one != other:
++|            break
++|        count += 1
++|    return count
+
+
+def stays_still(before: list[str], after: list[str]) -> bool:
+-|    return False  # <- and this one
++|    return shared_prefix(before, after) == len(before)
+//////
+step_1 = ["tools", "rules", "a sign, please"]
+step_2 = step_1 + ["which languages?"]
+clock_1 = ["tools", "it's 09:41", "rules"]
+clock_2 = ["tools", "it's 09:42", "rules", "a sign"]
+
+check("one card added", shared_prefix(step_1, step_2), 3)
+check("a clock in second place", shared_prefix(clock_1, clock_2), 1)
+check("nothing in common", shared_prefix(["a"], ["b", "a"]), 0)
+check("adding is fine", stays_still(step_1, step_2), True)
+check("a clock isn't", stays_still(clock_1, clock_2), False)
+check("nor is cutting the end off", stays_still(step_2, step_1), False)
+```
+hint: `zip(a, b)` walks down both lists together, and stops when the shorter one ends. For the second function, how many cards have to match?
+done: Put that second function in your tests, with two real requests from one job. The clock can come back in any release, and this is what will catch it.
