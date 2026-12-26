@@ -1,59 +1,99 @@
-# Plan: a goldfish guide to getting hired as a senior AI engineer (final)
+# Plan: The Goldfish Opens a Shop
 
-## Context
+A Python guide to getting hired as a senior AI engineer. It's the sibling of *A Harness for a Goldfish* ([rusticgoldfish.quest](https://rusticgoldfish.quest), 50 chapters, 150 exercises, Rust), and it keeps the same tone, look and flow.
 
-Dan built *A Harness for a Goldfish* (rusticgoldfish.quest, 50 chapters, 150 exercises, Rust). This sibling guide keeps the same tone, visuals and flow in Python, aimed at **senior AI engineer** roles—specifically targeting top companies in the Middle East offering relocation and visa sponsorship, with no artificial 3- or 6-month deadline.
+This file merges two plans from 26 December 2026: the short one that was already in this folder, and the longer one with the full curriculum. [Where the two disagreed](#where-the-two-plans-disagreed) says what was decided.
 
-The spine is **the small set of primitives underneath frameworks like LangGraph and Temporal**, built around putting **multi-model AI software into production** using the 80/20 principle. The reader builds each primitive by hand in Python, then meets it in the real framework.
+## What it's for
 
-## The 4-pillar ecosystem
+The reader starts near zero and ends up able to pass a senior AI engineer's interviews, with work to show for it. The first target is teams in the Gulf (Abu Dhabi, Dubai, Riyadh) that offer relocation and visa sponsorship. AI-native startups and big tech are the second.
 
-1. **80/20 Expertise Build (Book + `tiny-shop` Capstone):** Build highest-leverage production waves first (multi-model gateway/routing, harness & verifiers, durable runtimes, evals & flywheel), then fill in the rest of the 60 chapters at an expertise-to-expertise pace.
-2. **Middle East Job Pipeline (Live from Week 2):** Source and apply to top UAE (Abu Dhabi, Dubai) and Saudi Arabia (Riyadh) teams offering visa sponsorship (5–8 high-signal applications + direct hiring-manager outreach per week), leading with *A Harness for a Goldfish* while `goldfish-shop` grows in public.
-3. **X (Twitter) Signal Magnet:** Publish 2–3 high-signal technical posts per week—40-line Python primitives, "a sum that surprises" charts, LangGraph vs. Temporal trade-offs, and multi-model routing benchmarks.
-4. **Local-first Build:** Everything lives in `~/Desktop/goldfish-shop/`; `~/Desktop/goldfish-exercises` stays untouched.
+The two want overlapping things, but not the same ones. In [the 38 postings we read](research/postings-and-interviews.md), the Gulf leans towards retrieval, access control, human approval and shipping. Teams elsewhere lean towards harnesses, context and durable execution. The book covers both, and only 3 of the 23 Gulf postings said that they help with relocation or a visa.
 
-## Teaching, exercise, and build rules
+The spine is **the small set of primitives underneath frameworks like LangGraph and Temporal**. Few postings name those two, but many ask for what's underneath: state, queues, recovery, checks. The reader makes each primitive by hand in Python, and then meets it in the real framework.
 
-**Teaching rules**
-1. **One world, one cast, one job.** Juno, Biscuit, the workshop on Gull Island—plus three structural roles (a regular customer/harbourmaster for external queries/signals/approvals, a thinker/helper fish in a clean bowl for routing & context isolation, and a strict counter checker for deterministic verifiers).
-2. **Guess before you're told.** `[ask]` boxes stop the reader before revealing the answer.
-3. **Idea first, name second.** Terms arrive in bold after the reader already has the idea.
-4. **Recall at the door.** Chapters open with three earlier terms.
-5. **Build it small, then name the big one.**
-6. **A sum that surprises.** Numbers, not adjectives.
-7. **Tables of cases.**
-8. **Where the comparison stops.**
-9. **Chapters lean on each other** and end on a question the next one answers.
-10. **Short.** 7 to 9 minutes, short sentences, plain British words, one drawing and at most one interactive piece.
+Juno's workshop starts taking customers. Jobs now last for days, need a signature on Thursday, and must survive a power cut.
 
-**Four additions for this book**
-- **"In the wild"**: 2–3 lines naming the primitive in LangGraph, Temporal and others (version-stamped), plus at most one optional line for the canonical paper (~15–18 chapters).
-- **"Say it out loud"**: two real interview questions with answers behind a reveal.
-- **Rosetta page**: yours / LangGraph / Temporal / others.
-- **Shelf page**: ~12–15 durable papers + 2–3 canonical engineering essays mapped to chapters.
+## Four pillars
 
-## Curriculum: *The Goldfish Opens a Shop* (60 chapters, 9 parts, Python)
+1. **The book and `tiny-shop`.** The parts with the most leverage are built first, in [waves](#build-order).
+2. **Applications, from week 2.** 5 to 8 good ones a week, each with a direct note to the hiring manager. They lead with the Rust book, which is the best item on the CV, while this one grows. See [jobs/](jobs/README.md).
+3. **Building in public on X.** Two or three technical posts a week, taken from finished chapters: a primitive in 40 lines, a sum that surprises, a trade-off measured. See [content/x/](content/x/README.md).
+4. **Local first.** Everything lives in this repo, and nothing is pushed until Dan says so. `goldfish-exercises` and the live Rust book aren't touched.
 
-- **Part 1. The fish and the shop (6):** Ch. 1–6 (model/harness/runtime/eval, tokens, embeddings, attention, Python types/dataclasses, generators & async)
-- **Part 2. One call (6):** Ch. 7–12 (requests/streaming, prompts as specs, structured output/repair, tools, reasoning models & thinking budgets, cost sums & caching)
-- **Part 3. The harness (10):** Ch. 13–22 (agent loop, verifier in the loop, tool design, MCP & progressive disclosure, context I prefix stability, context II offloading/compaction/isolation, memory, retrieval I, retrieval II & metrics, seat belts/workspace/approval tiers/long tools)
-- **Part 4. Primitives I: the graph — LangGraph school (7):** Ch. 23–29 (state/reducers, nodes/edges/cycles, super-steps/fan-out, checkpoints/resume, interrupts, time travel/subgraphs, mapping to LangGraph)
-- **Part 5. Primitives II: durable execution — Temporal school (9):** Ch. 30–38 (event history/replay, determinism, retries/idempotency, timeouts/heartbeats/cancelling, durable timers, signals/queries/updates, sagas/compensation, continue-as-new/versioning, mapping to Temporal + hybrid architecture)
-- **Part 6. The workshop: many jobs at once (7):** Ch. 39–45 (queues/leases, multi-agent child runs, limits/back-pressure/fairness, streaming out of durable runs, traces/percentiles/cost per success, multi-model gateway/routing/fallback/hedging, releases/rollbacks/tenants)
-- **Part 7. Is it any good? (7):** Ch. 46–52 (tasks/graders, noise/sample size, calibrated model judges, retrieval/agent evals, error analysis, production flywheel, CI/shadow/A-B)
-- **Part 8. Changing the fish (2):** Ch. 53–54 (prompt vs. retrieval vs. fine-tune & LoRA; distillation, synthetic data, verifier-based training)
-- **Part 9. The interview (6):** Ch. 55–60 (loop map, design method, worked designs I, worked designs II incl. coding-agent runtime, 40-min coding rounds, take-homes/stories/CV/portfolio)
+There's no deadline. What makes the book end is a fixed list of chapters, and a pilot before scaling.
 
-**Capstone:** `tiny-shop`, a ~1,000-line durable multi-model coding-agent runtime built from the book's primitives, ported to real LangGraph, real Temporal, and the hybrid pattern, with an eval and cost report comparing them.
+## The rules
 
-## Execution steps
+They're in [STYLE.md](STYLE.md): ten for teaching, a set for exercises, a set for the build, and four additions for this book ("In the wild", "Say it out loud", the Rosetta page and the Shelf page).
 
-1. **New home (done).** `~/Desktop/goldfish-shop/`, local git repo, basic scaffold.
-2. **Write `STYLE.md`** — rules, cast, Gull Island failure twists, word list, chapter template.
-3. **Write `CURRICULUM.md`** — 60-chapter table grounded in ~25 live Middle East Senior AI Engineer postings and current LangGraph/Temporal/provider docs.
-4. **Site and build** — Pyodide + pretend fish for pure-Python chapters (Parts 1–4); local `uv` for real async, LangGraph, Temporal, and capstone.
-5. **Exercise runner** — Python (`uv`) port of `goldfish-exercises/src/main.rs`.
-6. **Pilot chapters** — Ch. 1, 17, 30.
-7. **80/20 wave build** — Wave 1 (multi-model gateway + harness) → Wave 2 (Parts 4–5) → Wave 3 (Part 7 + capstone) → Wave 4 (remaining chapters).
-8. **Capstone, Rosetta page, Shelf page, interview kit.**
+## The curriculum
+
+Sixty chapters in nine parts. Each one is described in [CURRICULUM.md](CURRICULUM.md).
+
+| Part | Chapters | |
+| --- | --- | --- |
+| 1. The fish and the shop | 1–6 | What the pieces are, and the Python you need |
+| 2. One call | 7–12 | Everything about asking a model once |
+| 3. The harness | 13–22 | The loop, checks, tools, context, retrieval, seat belts |
+| 4. Primitives I: the graph | 23–29 | The LangGraph school |
+| 5. Primitives II: durable execution | 30–38 | The Temporal school |
+| 6. The workshop | 39–45 | Many jobs at once |
+| 7. Is it any good? | 46–52 | Evals |
+| 8. Changing the fish | 53–54 | Fine-tuning and distillation |
+| 9. The interview | 55–60 | Rounds, designs, coding, stories |
+
+Parts 4 and 5 are the heart.
+
+### Capstone
+
+`tiny-shop` is a durable, multi-model **coding-agent runtime** in about 1,000 lines of Python, made from the book's own primitives: a workspace, approval tiers, a verifier loop, checkpoints and replay. It runs in a container, with a pipeline and one real deployment. The same agent is then built on real LangGraph, on real Temporal, and as the hybrid from chapter 38. A report compares the four on evals and cost. See [capstone/tiny_shop/](capstone/tiny_shop/README.md).
+
+## Build order
+
+The reader goes from 1 to 60. The writing doesn't.
+
+| Wave | Chapters | Why then |
+| --- | --- | --- |
+| Pilot | 1, 17, 30 | Settles the voice and the look, on one easy, one middling and one hard chapter |
+| 1 | 7–12, 13–22, 44 | The gateway and the harness: what most teams need first. [Evals may join it](CURRICULUM.md#questions-for-dan) |
+| 2 | 23–38 | The two schools |
+| 3 | 46–52, then the capstone | Evals, and the thing to show people |
+| 4 | 2–6, 39–43, 45, 53–60 | The rest |
+
+A chapter written early mustn't lean on a word from a chapter that isn't written yet. Until that chapter exists, its line in CURRICULUM.md stands in for it.
+
+## Steps
+
+- [x] **1. New home.** This repo, local only.
+- [ ] **2. STYLE.md.** Drafted. *Dan reviews.*
+- [ ] **3. CURRICULUM.md.** Drafted, after reading current postings, interview accounts and docs (see [research/](research/)). *Dan signs off.*
+
+**Nothing below this line starts until 2 and 3 are agreed.**
+
+- [ ] **4. Site and build.** Use the Rust book's generator if its repo is named, and otherwise a small one that reproduces the look. One source makes the site, the exercise files and the runner's list. Pure-Python primitives (parts 1 to 4) run in the page with Pyodide and a pretend fish. Real concurrency, real LangGraph, real Temporal and the capstone run locally with `uv`. One command serves it at `localhost`, and `dist/` opens without a server.
+- [ ] **5. Exercise runner.** A Python port of the Rust one: next, `hint`, `answer`, `list`, `progress.txt`.
+- [ ] **6. Pilot.** Chapters 1, 17 and 30, complete with drawings, a widget, exercises and answers. *Dan reviews voice and look.*
+- [ ] **7. The waves.** *Dan reviews each part.*
+- [ ] **8. Capstone, Rosetta page, Shelf page, interview kit.**
+
+## How we'll know it works
+
+- The build has no warnings, and there are no dead links or anchors.
+- Every solution passes the runner, and every unsolved exercise fails in the way it was meant to.
+- Every program in a page is run without a browser window and compared with its "It prints".
+- The LangGraph and Temporal chapters run against the real libraries, with versions pinned and printed on the page.
+- Pages are looked at in light, dark, phone width, keyboard only, and with the largest text.
+- Dan does each part's exercises cold. Anything that needed the answer is rewritten.
+- `tools/check.py` passes: 60 chapters, every field filled in, every sum worked out by `tools/sums.py`.
+
+## Where the two plans disagreed
+
+| | Already here | Pasted | Now |
+| --- | --- | --- | --- |
+| Who it's for | The Gulf, with sponsorship | AI-native startups, big tech | The Gulf first, the others second |
+| Time | No deadline | 3 months or more | No deadline |
+| Applications start | Week 2 | About week 6 | Week 2 |
+| Order of writing | Waves | Parts 1, 2, 3, 4, 5, 7, 6, 9, 8 | Waves |
+| Chapter detail, shelf, checks | Short | Full | Full |
+| Posts on X | Yes | Not mentioned | Yes |

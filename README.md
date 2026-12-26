@@ -1,36 +1,39 @@
 # The Goldfish Opens a Shop
 
-A sibling guide to *A Harness for a Goldfish* (rusticgoldfish.quest), written in Python and focused on the primitives underneath modern AI agent runtimes and durable workflow engines (LangGraph, Temporal, and hybrid production architectures).
+A guide to getting hired as a senior AI engineer, in Python. It's the sibling of *A Harness for a Goldfish* ([rusticgoldfish.quest](https://rusticgoldfish.quest)), and it's about the small set of primitives underneath agent runtimes and workflow engines such as LangGraph and Temporal. You build each one by hand, and then meet the real thing.
 
-## Start
+**Where it stands:** the plan, the style guide and the curriculum are drafted. There are no chapters or exercises yet. They wait until the curriculum is signed off.
 
-You need [uv](https://docs.astral.sh/uv/). Then, in this folder:
+## Read in this order
 
-```bash
-uv run goldfish
-```
+1. [PLAN.md](PLAN.md): what this is, the steps, and what's done
+2. [STYLE.md](STYLE.md): how it's written, who's in it, and the shape of a chapter
+3. [CURRICULUM.md](CURRICULUM.md): all sixty chapters, one by one
 
-It shows you the next exercise and the file that it's in. Open that file, change it, save it, and run `uv run goldfish` again.
+## Things to type
 
-## Commands
+You need [uv](https://docs.astral.sh/uv/). In this folder:
 
-| Command | What it does |
+| | |
 | --- | --- |
-| `uv run goldfish` | Your next unfinished exercise |
-| `uv run goldfish 1.1` | Run a specific exercise |
-| `uv run goldfish hint 1.1` | Show a hint |
-| `uv run goldfish answer 1.1` | Show where to find a solution |
-| `uv run goldfish list` | List all exercises and progress |
+| `uv run python tools/check.py` | Does the plan hang together? 60 chapters, every field, every sum, every link |
+| `uv run python tools/sums.py 17` | How chapter 17's surprising number is worked out |
+| `uv sync --group frameworks` | The real LangGraph and Temporal, with pinned versions |
+| `uv run goldfish` | Your next exercise. For now, it only says that there aren't any |
 
-## Layout
+Once the runner is written, `uv run goldfish` will also take `1.1`, `hint 1.1`, `answer 1.1` and `list`, like the Rust one.
 
-- `PLAN.md` — full book, capstone, and career ecosystem plan
-- `STYLE.md` — writing rules, cast, and chapter template *(Step 2)*
-- `CURRICULUM.md` — 60-chapter map with scenes, primitives, sums, exercises, and papers *(Step 3)*
-- `book/` — chapter sources and static site builder
-- `exercises/` — editable exercise files (three per chapter)
-- `solutions/` — reference answers
-- `runner/` — Python port of the Rust exercise runner
-- `capstone/tiny_shop/` — durable multi-model coding-agent runtime + LangGraph/Temporal ports
-- `jobs/` — Middle East Senior AI Engineer target list and application tracker
-- `content/x/` — build-in-public technical posts for X
+## What's in here
+
+| | |
+| --- | --- |
+| [book/](book/README.md) | Chapter sources, and later the site builder. The [chapter template](book/chapter-template.md) is here |
+| [exercises/](exercises/README.md), [solutions/](solutions/README.md) | Three for each chapter, made by the build |
+| `runner/` | The helper behind `uv run goldfish` |
+| [capstone/tiny_shop/](capstone/tiny_shop/README.md) | A durable coding-agent runtime, built four ways |
+| [research/](research/) | What postings, interviews and current docs say |
+| [jobs/](jobs/README.md) | Teams to apply to. The tracker itself is private, and git ignores it |
+| [content/x/](content/x/README.md) | Posts taken from finished chapters |
+| `tools/` | The sums, and the check |
+
+Nothing here is pushed anywhere.

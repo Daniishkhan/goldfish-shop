@@ -14,3 +14,6 @@ dist/
 .DS_Store
 .vscode/
 .idea/
+
+# Private: applications, contacts, salaries
+jobs/private/
