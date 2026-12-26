@@ -1,0 +1,5 @@
+# chapter|name|what it means|how it appears in the text
+1|diary|A list of what happened, in order, that's only ever added to.|diary
+1|bookmark|A saved copy of where a job had got to.|bookmark,bookmarks
+2|receipt|A note that says a job is done, so that nobody does it twice.|receipt,receipts
+3|sample|One of everything, to see that it works.|sample

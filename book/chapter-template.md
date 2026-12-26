@@ -1,29 +1,25 @@
 # N. Title
 
-> Part P: part title
-> *What it really covers. About 8 minutes.*
+!draft
 
-**Before you start.** What do these three mean? Say it in your own words, and then look.
+<!-- The scene: 2 to 5 sentences, and something in it is odd. The three words from earlier are put above it by the build. -->
 
-- **term**: what it means (chapter N − 1)
-- **term**: what it means (about five back)
-- **term**: what it means (much earlier)
-
-<!-- The scene: 2 to 5 sentences, and something in it is odd. -->
-
-> **Ask.** What would you do?
+?> What would you do?
 
 ## The idea, built small
 
 ```python
+#~ hidden = "lines that start like this run, but aren't shown. They come first"
+print("ok")
 ```
 
 It prints:
 
 ```text
+ok
 ```
 
-> **Ask.** Guess a number before you go on.
+?> Guess a number before you go on.
 
 <!-- The sum, from tools/sums.py. Say what most people guess. -->
 
@@ -33,13 +29,15 @@ It prints:
 | --- | --- | --- |
 | | | |
 
-<!-- Now the name, in bold, once. -->
+<!-- Now the name, in **bold**, once. -->
 
-<!-- The drawing: what's its one point? -->
+!figure eventlog
 
-## In the wild
+<!-- At most one: !play chain -->
 
-<!-- 2 or 3 lines, with versions and the date they were checked. At most one paper. -->
+::: wild langgraph 1.3.6, temporalio 1.38.0, checked 26 December 2026
+<!-- 2 or 3 lines. At most one paper, in a paragraph that starts with "Paper:" -->
+:::
 
 ## Where the comparison stops
 
@@ -49,25 +47,25 @@ It prints:
 2.
 3.
 
-<details><summary>Compare your answers</summary>
+::: answers
+:::
 
-</details>
+::: aloud
+?? The first question
+What you'd say.
 
-## Say it out loud
+?? The second question
+What you'd say.
+:::
 
-1.
-2.
-
-<details><summary>What you might say</summary>
-
-</details>
-
-## Hands on
-
-### N.1 Change the number
-
-### N.2 Find the bug, or fill it in
-
-### N.3 Build it
+!exercises
 
 <!-- The last lines: a question that the next chapter answers. -->
+
+<!--
+Programs:  ```python          runs in the page, and in the build
+           ```python fails    goes wrong on purpose. The ```text after it ends with the error's last line
+           ```python local    needs the real thing, so it runs on the reader's machine
+           ```python skip     shown, and not run
+Links:     [words](ch:26) goes to chapter 26 once it's written, and is only words until then
+-->

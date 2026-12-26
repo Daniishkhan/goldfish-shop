@@ -17,3 +17,6 @@ dist/
 
 # Private: applications, contacts, salaries
 jobs/private/
+
+# The sample chapter, built for testing
+dist-sample/

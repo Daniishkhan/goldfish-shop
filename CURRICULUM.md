@@ -1,6 +1,6 @@
 # Curriculum: *The Goldfish Opens a Shop*
 
-Sixty chapters in nine parts. **This is a draft for Dan to change and sign off.** No chapter, site or runner is written until that's done.
+Sixty chapters in nine parts. Agreed on 26 December 2026. The titles and subtitles here are the ones the site uses, so change them here.
 
 How to read it:
 

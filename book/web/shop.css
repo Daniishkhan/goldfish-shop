@@ -1,0 +1,46 @@
+/* What this book adds to the Rust book's look */
+@font-face{font-family:"Familjen Grotesk";font-weight:400 700;font-display:swap;src:url(fonts/familjen-grotesk-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Literata";font-weight:200 900;font-display:swap;src:url(fonts/literata-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Literata";font-weight:200 900;font-style:italic;font-display:swap;src:url(fonts/literata-latin-wght-italic.woff2) format("woff2")}
+@font-face{font-family:"Spline Sans Mono";font-weight:300 700;font-display:swap;src:url(fonts/spline-sans-mono-latin-wght-normal.woff2) format("woff2")}
+@view-transition{navigation:auto} ::view-transition-group(root){animation-duration:.16s}
+@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}
+
+@layer parts{
+  /* In the wild: the same thing, in the frameworks */
+  .wild{margin:2.4em 0;padding:1.2rem 1.5rem 1.1rem;border-radius:1.1rem;border:2px solid var(--water);background:var(--raised)}
+  .wild h2,.aloud h2{margin:0 0 .5em;font-size:1.32em}
+  .wild ul{padding-left:1.2em;margin-bottom:.6em} .wild p{margin:0 0 .7em} .wild>:last-child{margin-bottom:0}
+  .wild .stamp{font:500 .9375rem/1.45 var(--head);color:var(--soft)}
+
+  /* Say it out loud: a question, and then an answer behind a reveal */
+  .aloud{margin:2.6em 0;padding:1.2rem 1.5rem .5rem;border-radius:1.1rem;background:var(--pale)}
+  .aloud>p{font-family:var(--head);font-weight:500;line-height:1.45;margin:0 0 .6em}
+  .aloud details{border-top:2px solid var(--page)} .aloud summary{cursor:pointer;padding:.8rem 0;font:600 1.125rem/1.4 var(--head)}
+  .aloud details>div{padding-bottom:.5rem}
+
+  /* Programs that need the real thing, on your own machine */
+  .code.local .codebar{border-left:.4rem solid var(--brass);padding-left:.85rem} .code .howto{margin:0;padding:.7rem 1.25rem .9rem;border-top:2px solid var(--page);font:500 .9375rem/1.45 var(--head);color:var(--soft)} .howto code{color:var(--ink)}
+
+  /* Chapters that aren't written yet */
+  .band .soon,#toc .soon{display:grid;grid-template-columns:2.6rem 1fr;gap:0 .4rem;padding:.7rem 0}
+  .band .soon .t{font-weight:500}
+  #toc .soon{display:flex;gap:.6rem;padding:.55rem 0;line-height:1.35;color:var(--soft)}
+  .band .sofar{font-size:1rem;margin-top:1rem;font-weight:600}
+  .turn .next.wait{background:none;border:2px dashed var(--metal);border-radius:1rem;font-family:var(--head)}
+  .turn .wait b{display:block}
+  .hid{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+  /* Nine parts, so nine depths of water */
+  :root{
+    --b1:light-dark(#c5e5e7,#174552);--b2:light-dark(#b1dadd,#15414e);--b3:light-dark(#9fd0d5,#143d4a);--b4:light-dark(#8ac3ca,#123946);--b5:light-dark(#76b5bd,#113542);
+    --b6:light-dark(#1f6472,#0e2d39);--b7:light-dark(#17505e,#0b2530);--b8:light-dark(#0e3845,#081c25);--b9:light-dark(#092833,#05141b)
+  }
+  .band.b4,.band.b5{color:light-dark(#10303b,#e3f0f0)}
+  .b8{background:var(--b8)} .b9{background:var(--b9)} .band.b8,.band.b9{color:#e6f3f3}
+  .colophon{background:var(--b9)}
+  /* The workshop on the quay */
+  .shop .wall{fill:light-dark(#fffaf0,#2b5562)} .shop .roof2{fill:var(--water)} .shop .wood{fill:light-dark(#2f5a66,#17404d)} .shop .pane{fill:light-dark(#fbe7b3,#ffe39c)} .shop .awn{fill:var(--fish)} .shop .awn2{fill:light-dark(#fff3e6,#f3dcc8)} .shop .sign{fill:light-dark(#14313b,#dceaea)} .shop text{font:700 17px var(--head);fill:light-dark(#f4faf9,#0d2731);letter-spacing:.06em}
+}
+.home .bed{background:var(--b9)}
+@media print{.wild,.aloud{break-inside:avoid}}

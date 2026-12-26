@@ -1,0 +1,17 @@
+{
+  "title": "The Goldfish Opens a Shop",
+  "subtitle": "Build the small set of primitives underneath agent runtimes and workflow engines, in Python, and then meet the real thing",
+  "store": "goldfishshop",
+  "pyodide": "314.0.8",
+  "blurbs": [
+    "What an AI engineer builds, what a model does, and the Python that the rest of the book stands on.",
+    "Everything that can happen in one conversation with a model, and what it costs.",
+    "The loop, the tools, the bowl and the seat belts: the software around one fish.",
+    "The state is a value, and it’s saved after every step. This is the LangGraph school.",
+    "The state isn’t saved at all. It’s worked out again from what happened. This is the Temporal school.",
+    "Many jobs at once: queues, crowds, streams, bills, and letting go of the rope.",
+    "How you find out whether any of it works, when nothing gives the same answer twice.",
+    "When to change the fish herself, and when to leave her alone.",
+    "What each round tests, and how to bring this book into the room."
+  ]
+}

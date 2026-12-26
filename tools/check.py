@@ -67,7 +67,7 @@ def links() -> None:
         if skip & set(page.relative_to(ROOT).parts):
             continue
         text = re.sub(r"(?s)```.*?```|<!--.*?-->", "", page.read_text())
-        for target in re.findall(r"\]\((?!https?:|mailto:)([^)\s]+)\)", text):
+        for target in re.findall(r"\]\((?!https?:|mailto:|ch:)([^)\s]+)\)", text):
             path, _, anchor = target.partition("#")
             other = (page.parent / path).resolve() if path else page
             where = f"{page.relative_to(ROOT)}: dead link to {target}"

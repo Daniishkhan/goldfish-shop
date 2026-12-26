@@ -1,0 +1,56 @@
+/* The front page: a dive from the lighthouse to the sea bed. From the Rust book. */
+body.home{--b1:light-dark(#c5e5e7,#174552)}
+.home .bar{background:transparent;position:absolute;inset:0 0 auto}
+.home .hero{min-height:min(54rem,100svh);background:linear-gradient(light-dark(#fdf6e6,#07171e),light-dark(#e6f4f5,#0f3140) 75%)}
+.home .title{padding-top:clamp(6rem,16vh,11rem)}
+.home .title p{max-width:34rem} .home .title .go{max-width:none} .pair{display:grid;gap:0 4rem} @media(min-width:900px){.pair{grid-template-columns:1fr 1fr}} .shallows>section:first-child h2{max-width:22ch}
+.home .since{font:500 1.0625rem/1.4 var(--head);color:var(--soft);margin:1rem 0 0;min-height:1.4em}
+.home .scene{height:clamp(19rem,46vw,40rem)}
+.home .beam{transform-origin:1262px 92px} .star{fill:light-dark(transparent,#cfe3e4)} .stars{position:absolute;inset:0 0 auto;width:100%;height:62%}
+.start{display:inline-block;font:600 1.1875rem/1.2 var(--head)}
+
+.shallows{background:var(--b1);color:light-dark(#10303b,#e3f0f0);margin-top:-2px;padding:clamp(3rem,7vw,6rem) clamp(1.25rem,6vw,6rem)}
+.shallows>section{max-width:72rem;margin:0 auto} .shallows>section+section{margin-top:clamp(5rem,11vw,9rem)}
+.shallows h2,.below h2,.bed h2{font-size:clamp(2.1rem,1.4rem + 2.9vw,3.9rem);font-weight:700;letter-spacing:-.032em;line-height:1.02;max-width:18ch}
+.lede{font-size:clamp(1.15rem,1.05rem + .5vw,1.4rem);line-height:1.55;max-width:36rem;margin:1.4rem 0 0}
+.shallows a{color:light-dark(#8d3307,#ffc296)}
+
+/* Biscuit's suit, and the chapter that builds each part */
+.kit{position:relative;margin-top:clamp(2rem,4vw,3rem)} .kit>svg{display:block;width:min(17rem,64vw);margin:0 auto;height:auto;overflow:visible} .kit .lines{display:none}
+.kit ul{list-style:none;margin:2rem 0 0;padding:0;display:grid;gap:.4rem;font-family:var(--head)} .kit li{margin:0;padding:0}
+.kit li a{display:block;color:inherit;text-decoration:none;padding:.7rem .9rem;margin:0 -.9rem;border-radius:.8rem} .kit li a:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
+.kit b{display:block;font-size:1.4rem;line-height:1.2;letter-spacing:-.015em} .kit span{display:block;font-size:1.0625rem;line-height:1.4;margin-top:.2rem} .kit u{display:block;font-size:1rem;margin-top:.3rem;text-decoration-thickness:.07em;text-underline-offset:.2em;color:light-dark(#8d3307,#ffc296)}
+@media(min-width:900px){
+  .kit{height:33rem} .kit>svg.body{position:absolute;left:50%;top:0;translate:-50% 0;width:auto;height:100%} .kit .lines{display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;margin:0}
+  .lines path{fill:none;stroke:light-dark(#4d7a84,#8db9c2);stroke-width:2;vector-effect:non-scaling-stroke}
+  .kit ul{display:block;margin:0} .kit li{position:absolute;width:29%} .kit li a{margin:0}
+  .kit .bowlpart{left:0;top:5%} .kit .hands{left:0;top:40%} .kit .notes{left:0;top:73%} .kit .light{right:0;top:11%} .kit .button{right:0;top:58%}
+}
+
+.demo{display:grid;gap:2rem 4rem} .demo .play{margin:0;color:var(--ink);border:0} .demo .lede{margin-top:1.2rem}
+@media(min-width:1000px){.demo{grid-template-columns:minmax(0,5fr) minmax(0,8fr);align-items:start}.demo.flip{grid-template-columns:minmax(0,8fr) minmax(0,5fr)}.demo.flip>.words{order:2}}
+.demo .code{margin:0;color:var(--ink);background:var(--raised)} .demo pre{font-size:.875rem;padding-inline:1.6rem} .demo .codebar{padding:1rem 1.6rem .2rem} .demo .out{border-color:var(--line)} .demo .out>span{padding-left:1.6rem}
+.demo .wrong{color:var(--stop);font-weight:500} .shallows a.pill{display:inline-block;margin-top:1.6rem;background:light-dark(#14313b,#dceaea);color:light-dark(#f4faf9,#0d2731);text-decoration:none;font:600 1.0625rem/1.2 var(--head);padding:.85rem 1.4rem;border-radius:2rem} .shallows a.pill:hover{background:light-dark(#2a5866,#ffffff)}
+
+/* The dive. The suit is sticky, so it goes down as you scroll. */
+.dive{display:grid;overflow:clip;view-timeline:--dive block} .dive>*{grid-area:1/1;min-width:0}
+.below{background:var(--b1);color:light-dark(#10303b,#e3f0f0);padding:clamp(2rem,5vw,4rem) max(clamp(1.25rem,6vw,6rem),calc((100% - 80rem)/2 + clamp(1.25rem,6vw,6rem))) clamp(1rem,2vw,2rem)}
+.line{z-index:2;justify-self:end;pointer-events:none;width:clamp(3.9rem,12vw,11rem);margin-right:max(.6rem,calc((100vw - 84rem)/2));padding:clamp(4rem,9vw,7rem) 0 2.2rem}
+.diver{position:sticky;top:34vh} .diver svg{position:relative;display:block;width:100%;height:auto;transform-origin:50% 0}
+.diver::before{content:"";position:absolute;left:calc(50% - 1.5px);bottom:calc(100% - .9rem);width:3px;height:900rem;background:var(--brass)}
+.diver::after{content:"";position:absolute;z-index:-1;left:82%;top:26%;width:34rem;height:34rem;translate:-50% -50%;border-radius:50%;background:radial-gradient(closest-side,#ffe39c80,#ffe39c2b 45%,transparent);opacity:.35}
+.dive .band{position:relative} .dive .band:not(.b1)::before{content:"";position:absolute;inset:auto 0 calc(100% - 1px);height:16px;background:inherit;-webkit-mask:var(--ripple) 0 0/160px 16px repeat-x;mask:var(--ripple) 0 0/160px 16px repeat-x}
+.dive{--ripple:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 16' preserveAspectRatio='none'%3E%3Cpath d='M0 9q20-9 40 0t40 0 40 0 40 0v7H0z'/%3E%3C/svg%3E")}
+.dive .band.b1{margin:0} .dive .band ol{padding-right:clamp(3.6rem,13vw,13rem)}
+.bed{position:relative;background:var(--b7);color:#e6f3f3;padding:clamp(4rem,9vw,8rem) clamp(4.6rem,16vw,15rem) 15rem max(clamp(1.25rem,6vw,6rem),calc((100% - 80rem)/2 + clamp(1.25rem,6vw,6rem)))}
+.bed .lede{margin-bottom:2rem} .bed a:not(.start){color:#ffc296} .floor{position:absolute;inset:auto 0 0;width:100%;height:9rem} .sand{fill:light-dark(#29525c,#17343c)} .weeds{fill:none;stroke:light-dark(#3d7d6a,#28594b);stroke-width:9;stroke-linecap:round}
+.home .colophon{background:light-dark(#29525c,#17343c);padding-top:0}
+@media(prefers-reduced-motion:no-preference){
+  .beam{animation:sweep 11s ease-in-out infinite alternate} @keyframes sweep{from{transform:rotate(-7deg)}to{transform:rotate(9deg)}}
+  .diver svg{animation:sway 7s ease-in-out infinite alternate} @keyframes sway{from{transform:rotate(-2.2deg)}to{transform:rotate(2.2deg)}}
+  @supports(animation-timeline:view()){.diver{animation:sink linear both;animation-timeline:--dive;animation-range:contain 0% contain 100%} @keyframes sink{from{top:20vh}85%{top:34vh}to{top:80vh}}.diver::after{animation:glow linear both;animation-timeline:--dive;animation-range:contain 0% contain 100%} @keyframes glow{from{opacity:.1}to{opacity:1}}}
+}
+@media(max-width:899px){.dive .band header,.below .lede{padding-right:3.4rem} .home .title{padding-bottom:21rem} .diver::after{width:15rem;height:15rem} .band .t{font-size:1.25rem} .diver{top:46vh}}
+/* The shop stands where the first book had open sea, so the title needs more room above it */
+@media(min-width:900px){.home .title{padding-bottom:16rem}}
+@media(max-width:620px){.shop{display:none}}

@@ -1,0 +1,51 @@
+@ number | How long can the job be?
+She gets each step right 95% of the time. Find the longest job that at least *half* of the time still finishes.
+```
+-|STEPS = 20  # <- change this number
++|STEPS = 13  # <- change this number
+
+finish = 0.95**STEPS
+print(f"{STEPS} steps: {finish:.0%} finish")
+//////
+check("at least half finish", finish >= 0.5, True)
+check("one more step would be too many", finish * 0.95 < 0.5, True)
+```
+hint: Try 10. Too short? Try 15.
+done: Thirteen steps. That isn't a long job.
+@ bug | Written down too late
+The power goes just after the ticket is bought. When it comes back, the diary is empty, so nobody knows that anything was going on. Write the decision down first.
+```
+def buy(diary: list[str], tickets: list[str], power_fails: bool) -> None:
++|    diary.append("decided: buy ticket")
+    tickets.append("ferry")
+    if power_fails:
+        return  # everything after this is lost
+-|    diary.append("decided: buy ticket")
+    diary.append("done: buy ticket")
+//////
+diary, tickets = [], []
+buy(diary, tickets, power_fails=True)
+check("tickets bought", len(tickets), 1)
+check("what the diary says", diary, ["decided: buy ticket"])
+```
+hint: Which line has to come before the power can go?
+done: 'Decided, and not done' is a clue that you can act on. An empty page isn't.
+@ build | Ask her until she stops
+Write `answer(fish, question)`. It asks the fish, and goes on asking for as long as she wants a tool. Then it gives back what she said.
+```
+from fish import Fish, call
+
+
+def answer(fish: Fish, question: str) -> str:
+    messages = [{"role": "user", "content": question}]
+-|    return ""  # <- write this part
++|    while (reply := fish.ask(messages)).stop_reason == "tool_use":
++|        messages.append({"role": "user", "content": "the tool says yes"})
++|    return reply.text
+//////
+fish = Fish(call("look"), call("look"), "All done.")
+check("what she said in the end", answer(fish, "Is the shop open?"), "All done.")
+check("how often she was asked", len(fish.asked), 3)
+```
+hint: `reply.stop_reason` is `"tool_use"` while she wants a tool.
+done: The loop belongs to you, and not to the fish.

@@ -66,12 +66,10 @@ A chapter written early mustn't lean on a word from a chapter that isn't written
 ## Steps
 
 - [x] **1. New home.** This repo, local only.
-- [ ] **2. STYLE.md.** Drafted. *Dan reviews.*
-- [ ] **3. CURRICULUM.md.** Drafted, after reading current postings, interview accounts and docs (see [research/](research/)). *Dan signs off.*
+- [x] **2. STYLE.md.** Agreed 26 December 2026.
+- [x] **3. CURRICULUM.md.** Written after reading current postings, interview accounts and docs (see [research/](research/)). Agreed 26 December 2026. Its four questions for Dan are still open, and don't hold anything up.
 
-**Nothing below this line starts until 2 and 3 are agreed.**
-
-- [ ] **4. Site and build.** Use the Rust book's generator if its repo is named, and otherwise a small one that reproduces the look. One source makes the site, the exercise files and the runner's list. Pure-Python primitives (parts 1 to 4) run in the page with Pyodide and a pretend fish. Real concurrency, real LangGraph, real Temporal and the capstone run locally with `uv`. One command serves it at `localhost`, and `dist/` opens without a server.
+- [x] **4. Site and build.** Adapted from the Rust book's own generator. One source makes the site, the exercise files and the runner's list. Pure-Python programs run in the page with Pyodide and a pretend fish. Real concurrency, real LangGraph, real Temporal and the capstone run locally with `uv`. `node book/build.mjs serve` shows it at `localhost`, and `dist/` opens without a server. How it works is in [book/README.md](book/README.md).
 - [ ] **5. Exercise runner.** A Python port of the Rust one: next, `hint`, `answer`, `list`, `progress.txt`.
 - [ ] **6. Pilot.** Chapters 1, 17 and 30, complete with drawings, a widget, exercises and answers. *Dan reviews voice and look.*
 - [ ] **7. The waves.** *Dan reviews each part.*
