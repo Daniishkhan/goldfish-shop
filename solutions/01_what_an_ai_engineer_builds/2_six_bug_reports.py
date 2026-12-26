@@ -9,7 +9,7 @@ look_at = {
     "We deployed. Three jobs vanished.": "runtime",
     "New prompt. Is it any better?": "eval",
     "Forty jobs at once. All stuck.": "runtime",
-    "Read the same file ninety times.": "harness",
+    "Read one file 90 times. No limit.": "harness",
 }
 
 
@@ -23,7 +23,7 @@ def check(what, got, wanted):
         raise SystemExit(1)
 
 
-letters = "".join(piece[:1] for piece in look_at.values())
-check("all six have an answer", len(letters), 6)
-check("the first three", letters[:3] == "hmr", True)
-check("the last three", letters[3:] == "erh", True)
+pieces = {"model", "harness", "runtime", "eval"}
+check("each is one of the four", set(look_at.values()) <= pieces, True)
+for (report, piece), first in zip(look_at.items(), "hmrerh"):
+    check(report, "right" if piece[0] == first else "another piece", "right")

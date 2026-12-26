@@ -151,7 +151,9 @@ def endless(home: Path) -> None:
     want("and so is what it started", child_is_gone())
     pid.unlink()
 
-    p = subprocess.Popen([sys.executable, str(ROOT / "runner/cli.py")], cwd=home, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    # A shell makes "command &" ignore Ctrl+C, and its children would too, so put that back first
+    listen = lambda: signal.signal(signal.SIGINT, signal.SIG_DFL)
+    p = subprocess.Popen([sys.executable, str(ROOT / "runner/cli.py")], cwd=home, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, preexec_fn=listen)
     while not pid.exists() or not pid.read_text():
         time.sleep(0.05)
     p.send_signal(signal.SIGINT)

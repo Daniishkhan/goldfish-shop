@@ -31,8 +31,8 @@ def check(what, got, wanted):
 
 step_1 = ["tools", "system", "refund order 812"]
 step_2 = step_1 + ["why was it late?"]
-time_1 = ["tools", "it's 09:41", "system"]
-time_2 = ["tools", "it's 09:42", "system", "refund"]
+time_1 = ["tools", "it's 09:41:07", "system"]
+time_2 = ["tools", "it's 09:42:07", "system", "refund"]
 
 check("one message added", shared_prefix(step_1, step_2), 3)
 check("a time in second place", shared_prefix(time_1, time_2), 1)

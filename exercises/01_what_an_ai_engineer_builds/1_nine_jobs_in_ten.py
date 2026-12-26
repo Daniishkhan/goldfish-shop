@@ -21,6 +21,8 @@ def check(what, got, wanted):
         raise SystemExit(1)
 
 
+fits = 0 < RIGHT <= 1 and RIGHT == round(RIGHT, 3)
+check("up to 1, and three decimal places", fits, True)
 check("nine jobs in ten finish", finish >= 0.9, True)
 less = (RIGHT - 0.001) ** STEPS
 check("a thousandth less wouldn't do", less < 0.9, True)

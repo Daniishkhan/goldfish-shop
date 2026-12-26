@@ -1,7 +1,8 @@
 # chapter|name|what it means|how it appears in the text
-1|model|A program, trained on a great deal of text, that takes in text and gives back text. It can't do anything else. One that works with language is a large language model, or LLM.|model,models,large language model,LLM
+1|model|A program, trained on a great deal of text, that takes in text, and often images, and gives back text. It can't act on anything itself. One that works with language is a large language model, or LLM.|model,models,large language model,LLM
 1|harness|The software around one model on one job. It decides what the model sees, does what it asks for, checks the result, and knows when to stop.|harness,harnesses
 1|agent|A model in a harness, going step by step towards a goal.|agent,agents
+1|worker|A process that takes jobs and runs them. It can die in the middle of one, and then another has to take over.|worker,workers
 1|runtime|The software that keeps many jobs going at once, through load, crashes and long waits.|runtime,runtimes
 1|eval|A test of the whole system: many jobs where you know what a good result looks like, and a count of how many came out right.|eval,evals
 1|AI engineer|Somebody who builds the harness, the runtime and the evals, and chooses the model that goes in them.|AI engineer,AI engineers

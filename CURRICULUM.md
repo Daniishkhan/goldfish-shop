@@ -27,7 +27,7 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 1. What an AI engineer builds
 *Model, harness, runtime and eval, and a job as a record.*
-- **Opener:** The demo is flawless. In production, one job in four fails, and the model gets 99% of its steps right.
+- **Opener:** The demo is flawless. In production, one 30-step job in four fails. Somebody checks 1,000 steps by hand, and 990 of them are right.
 - **Primitive:** The four pieces and who owns each. A job as a record with an id, a state and an owner.
 - **Sum:** An agent that gets 99% of its steps right finishes 74% of its 30-step jobs. At 40 jobs a day, that's 10 failed jobs, every day.
 - **Exercises:** 1. Raise the per-step accuracy until 90% of the jobs finish. 2. Fill in which piece (model, harness, runtime, eval) each bug report belongs to. 3. Build `next_state(job, event)` for a job that can be queued, running, waiting or done.
@@ -309,7 +309,7 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 30. Rebuild the state from history
 *Event history, replay, and workflow against activity.*
-- **Opener:** A refund agent has looked up the order, chosen an amount and sent the money. Then its server dies, before the customer gets the email. Nobody saved a checkpoint. A new worker picks the job up, sends the email, and doesn't refund twice.
+- **Opener:** A refund agent has looked up the order, chosen an amount and sent the customer $40. Then its server dies, before the email goes out. Nobody had saved how far it had got. A new worker picks the job up, sends the email, and doesn't refund twice.
 - **Primitive:** A workflow is an ordinary function. Each thing it asks the outside world for (an activity) is recorded in the history with its result. After a crash, run the function from the top and give it the results from the history.
 - **Sum:** 300 model calls at 6 seconds each took 30 minutes. After a crash, replaying them from the history at a tenth of a millisecond each takes 0.03 seconds, and costs nothing.
 - **Exercises:** 1. Change where the crash comes, and count what's done again. 2. Find the bug: the refund is sent before the decision is recorded. 3. Build `replay(workflow, history)` with a generator.

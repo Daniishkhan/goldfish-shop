@@ -49,3 +49,7 @@ All on 26 December 2026.
 - Real Temporal hasn't been run. The package installs and imports, but it needs a local server, which is a separate download.
 - Names in "In the wild" that aren't in the lists above, such as eval tools and gateways, are from general knowledge.
 - Whether today's Pyodide runs everything that parts 1 to 4 need. The three pilot chapters all run in it.
+
+## Added after the second cold read, 26 December 2026
+
+- On Claude models with preserved thinking, changing `system`, `tools` or an earlier message fails a [prefix check](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks) when thinking blocks are sent back. Fable 5.2, Opus 5.6 and Sonnet 5.6 answer with a 400 error by default. Fable 5.1 and the 5.5 models may. The beta setting `prefix_mismatch_behavior` can drop the thinking instead. Chapters 18 (compaction) and 44 (switching models) need this too.

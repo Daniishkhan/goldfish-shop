@@ -45,3 +45,13 @@ for event, wanted in [
 ]:
     job["state"] = next_state(job, event)
     check(event, job["state"], wanted)
+
+for state, event in [  # none of these should move it
+    ("waiting", "claimed"),
+    ("waiting", "finished"),
+    ("queued", "needs approval"),
+    ("queued", "approved"),
+    ("done", "needs approval"),
+    ("done", "approved"),
+]:
+    check(f"{event}, when {state}", next_state({"state": state}, event), state)

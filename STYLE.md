@@ -145,10 +145,15 @@ def check(what, got, wanted):
         raise SystemExit(1)
 
 
-history, sent = [], []
+class Payments(list):
+    def append(self, amount):  # also notes what the history said
+        super().append((amount, list(history)))
+
+
+history, sent = [], Payments()
 refund(history, sent, dies=True)
 check("refunds sent", len(sent), 1)
-check("what the history says", history, ["scheduled: refund"])
+check("the history, as the money went", sent[0][1], ["scheduled: refund"])
 ```
 
 `check` is copied into each file on purpose, so that a file runs by itself, in the page or in a terminal. An exercise must fail before it's solved, and with `not yet` rather than a traceback, unless the traceback is the lesson. Try the wrong answers too: a check that lets one through is a bug.

@@ -23,12 +23,17 @@ def refund(history: list[str], sent: list[str], dies: bool) -> None:
 -|    history.append("scheduled: refund")
     history.append("completed: refund")
 //////
-history, sent = [], []
+class Payments(list):
+    def append(self, amount):  # also notes what the history said
+        super().append((amount, list(history)))
+
+
+history, sent = [], Payments()
 refund(history, sent, dies=True)
-check("refunds sent", len(sent), 1)
+check("the history, as the money went", sent[0][1], ["scheduled: refund"])
 check("what the history says", history, ["scheduled: refund"])
 ```
-hint: Which line has to come before the server can die?
+hint: What should the history already say when the money goes?
 done: 'Scheduled, and not completed' is something you can act on. An empty history isn't.
 @ build | Ask until it stops
 Write `answer(model, question)`. It asks the model, and goes on asking for as long as it wants a tool. Then it gives back what the model said.

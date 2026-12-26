@@ -8,6 +8,8 @@ STEPS = 30
 finish = RIGHT**STEPS
 print(f"right {RIGHT:.1%}: {finish:.1%} of jobs finish")
 //////
+fits = 0 < RIGHT <= 1 and RIGHT == round(RIGHT, 3)
+check("up to 1, and three decimal places", fits, True)
 check("nine jobs in ten finish", finish >= 0.9, True)
 less = (RIGHT - 0.001) ** STEPS
 check("a thousandth less wouldn't do", less < 0.9, True)
@@ -23,19 +25,19 @@ look_at = {
 -|    "We deployed. Three jobs vanished.": "",
 -|    "New prompt. Is it any better?": "",
 -|    "Forty jobs at once. All stuck.": "",
--|    "Read the same file ninety times.": "",
+-|    "Read one file 90 times. No limit.": "",
 +|    "Says it sent the email. It didn't.": "harness",
 +|    "Doesn't know a word of Faroese.": "model",
 +|    "We deployed. Three jobs vanished.": "runtime",
 +|    "New prompt. Is it any better?": "eval",
 +|    "Forty jobs at once. All stuck.": "runtime",
-+|    "Read the same file ninety times.": "harness",
++|    "Read one file 90 times. No limit.": "harness",
 }
 //////
-letters = "".join(piece[:1] for piece in look_at.values())
-check("all six have an answer", len(letters), 6)
-check("the first three", letters[:3] == "hmr", True)
-check("the last three", letters[3:] == "erh", True)
+pieces = {"model", "harness", "runtime", "eval"}
+check("each is one of the four", set(look_at.values()) <= pieces, True)
+for (report, piece), first in zip(look_at.items(), "hmrerh"):
+    check(report, "right" if piece[0] == first else "another piece", "right")
 ```
 hint: Is it about what the model knows, about one job, about many jobs at once, or about how you'd find out? Two pieces come up twice.
 done: Only one of the six is about the model. The other five are yours to fix.
@@ -72,6 +74,16 @@ for event, wanted in [
 ]:
     job["state"] = next_state(job, event)
     check(event, job["state"], wanted)
+
+for state, event in [  # none of these should move it
+    ("waiting", "claimed"),
+    ("waiting", "finished"),
+    ("queued", "needs approval"),
+    ("queued", "approved"),
+    ("done", "needs approval"),
+    ("done", "approved"),
+]:
+    check(f"{event}, when {state}", next_state({"state": state}, event), state)
 ```
 hint: A dictionary can have a pair as its key: `("queued", "claimed"): "running"`. Then `.get(pair, something_else)` covers every pair that isn't in it.
 done: All the moves that are allowed fit in five lines that you can read. When a job turns up in a state it shouldn't be in, that's where you look.

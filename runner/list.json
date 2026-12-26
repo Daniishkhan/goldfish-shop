@@ -9,7 +9,7 @@
     "solution": "solutions/01_what_an_ai_engineer_builds/1_nine_jobs_in_ten.py",
     "hint": "Try 0.995. If that isn't enough, go up a thousandth at a time.",
     "done": "Three mistakes in a thousand steps. That's what \"nine jobs in ten\" asks of a model when nothing checks its work.",
-    "made": "e66760ee60e24a82"
+    "made": "63660e88a5e0aece"
   },
   {
     "id": "1.2",
@@ -21,7 +21,7 @@
     "solution": "solutions/01_what_an_ai_engineer_builds/2_six_bug_reports.py",
     "hint": "Is it about what the model knows, about one job, about many jobs at once, or about how you'd find out? Two pieces come up twice.",
     "done": "Only one of the six is about the model. The other five are yours to fix.",
-    "made": "d4c119400362913c"
+    "made": "74df1ce8ecfb1098"
   },
   {
     "id": "1.3",
@@ -33,7 +33,7 @@
     "solution": "solutions/01_what_an_ai_engineer_builds/3_move_the_job_along.py",
     "hint": "A dictionary can have a pair as its key: `(\"queued\", \"claimed\"): \"running\"`. Then `.get(pair, something_else)` covers every pair that isn't in it.",
     "done": "All the moves that are allowed fit in five lines that you can read. When a job turns up in a state it shouldn't be in, that's where you look.",
-    "made": "7f9d39df83e006cd"
+    "made": "779936ebbfb23621"
   },
   {
     "id": "17.1",
@@ -43,9 +43,9 @@
     "local": false,
     "file": "exercises/17_keep_the_prefix_still/1_a_timestamp_on_line_1.py",
     "solution": "solutions/17_keep_the_prefix_still/1_a_timestamp_on_line_1.py",
-    "hint": "What changes most often goes last.",
+    "hint": "What changes most often goes last, after the new message.",
     "done": "One line, moved to the bottom. The answers didn't change, and the bill did.",
-    "made": "88fe83a4b5b92bed"
+    "made": "bdedc16c163e7acd"
   },
   {
     "id": "17.2",
@@ -69,7 +69,7 @@
     "solution": "solutions/17_keep_the_prefix_still/3_find_what_moved.py",
     "hint": "`zip(a, b)` walks down both lists together, and stops when the shorter one ends. For the second function, how many parts have to match?",
     "done": "Put that second function in your tests, with two real requests from one job. A timestamp can come back in any release, and this is what will catch it.",
-    "made": "caa216f23f40ea92"
+    "made": "224d5301c43caaeb"
   },
   {
     "id": "30.1",
@@ -91,9 +91,9 @@
     "local": false,
     "file": "exercises/30_rebuild_the_state_from_history/2_written_down_too_late.py",
     "solution": "solutions/30_rebuild_the_state_from_history/2_written_down_too_late.py",
-    "hint": "Which line has to come before the server can die?",
+    "hint": "What should the history already say when the money goes?",
     "done": "\"Scheduled, and not completed\" is something you can act on. An empty history isn't.",
-    "made": "560fd6cc81bd0fcf"
+    "made": "d7e5d8876b4ba79c"
   },
   {
     "id": "30.3",
