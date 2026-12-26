@@ -1,0 +1,16 @@
+# Python / uv
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Runner progress & built site
+progress.txt
+dist/
+
+# macOS / editors
+.DS_Store
+.vscode/
+.idea/
