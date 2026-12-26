@@ -1,14 +1,14 @@
-# Exercise 1.2: Six angry customers
+# Exercise 1.2: Six bug reports
 #
-# Six complaints came in on the same morning. For each one, write which piece to look at
+# Six reports came in on the same morning. For each one, write which piece to look at
 # first: `"model"`, `"harness"`, `"runtime"` or `"eval"`.
 
 look_at = {
-    "Says she's posted it. She hasn't.": "",
+    "Says it sent the email. It didn't.": "",
     "Doesn't know a word of Faroese.": "",
-    "Power cut. Three jobs vanished.": "",
-    "New instructions. Any better?": "",
-    "Forty jobs at once. All stopped.": "",
+    "We deployed. Three jobs vanished.": "",
+    "New prompt. Is it any better?": "",
+    "Forty jobs at once. All stuck.": "",
     "Read the same file ninety times.": "",
 }
 

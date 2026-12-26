@@ -1,103 +1,91 @@
 # Style
 
-How to write *The Goldfish Opens a Shop*. The rules come from reading *A Harness for a Goldfish*, and the examples are from there.
+How to write this book. The way of teaching comes from *A Harness for a Goldfish*. The story doesn't: Dan cut the island and its cast after the pilot, on 26 December 2026.
 
-## The world
+## Who's reading
 
-One world, one cast, one job. Gull Island has a quay, a workshop, a café, a lighthouse, a harbour and a post boat to the mainland. In the first book the job was to find the treasure in the lighthouse. In this one, the workshop has opened its door and **customers bring in jobs**.
+A working software engineer who wants a senior AI engineer's job. They're new to AI and not to engineering. The second reader is a hiring manager who skims one page for two minutes. Neither should have to decode anything: **call every thing by the name it has at work.**
 
-| Who | What they're like | What they stand for |
-| --- | --- | --- |
-| **Juno** | Runs the workshop. Practical, dry, wants to go home at six. | The engineer, and the person in the loop |
-| **Biscuit** | A goldfish who has read everything and remembers nothing. | The model |
-| **The suit** | A walking machine with a bowl for a head. | The harness |
-| **The workshop** | Keeps a hundred suits going at once. | The runtime |
-| **Otto** | The apprentice. Never tired, and does exactly what you say. | Ordinary code. In this book he also stands at the counter and checks: tests, types, sums. |
-| **Mr Pell** | From the tourist board. Very polite, asks the hard question. | The customer: requests, questions about progress, changes of mind |
-| **Crumb** | A very small, very quick fish who came on a postcard. | The small, cheap model |
-| **Tench** *(new)* | A slow old fish who thinks for a long time and is usually right. | The reasoning model |
-| **The harbourmaster** *(new)* | Signs for anything that leaves the island. Only in on Thursdays. | Approvals and signals from outside |
+So there are no characters, no made-up world and no running story. A model is *the model*, and *it*.
 
-Helper fish have no names. They get a clean bowl and a brief, and they're gone by the evening.
+## The opener
 
-Don't add anybody else without a reason that a reader would notice.
+Every chapter opens with something going wrong in production, in 2 to 4 sentences, and never with a definition.
 
-### What goes wrong on Gull Island
+> A 40-step agent starts with a 20,000-token system prompt and tool list. Someone puts the current timestamp on line 1 so the model knows what day it is. Every test passes, the answers look great, and the input bill jumps nearly 9x.
 
-Each kind of trouble has one picture, and it's always the same one.
-
-| On the island | In the runtime |
-| --- | --- |
-| A power cut | A process crash |
-| The phone line goes dead in the middle of a sentence | A lost reply |
-| The second ferry ticket | A side effect done twice |
-| A bottle on the beach with a note in it | Prompt injection |
-| A suit that's gone quiet, and may only be slow | A lost worker, an expired lease |
-| Saturday's queue | Load near capacity |
-| The harbourmaster's day off | A job waiting on a person |
-| New rules pinned up while a job's half done | Changing code under a running workflow |
+- **It stands alone.** You can paste it into a post on X, and it makes sense to somebody who's never seen the book.
+- **It has a number, or a thing that broke.** Preferably both.
+- **It's typical, and we don't pretend it's news.** These are the kinds of incident that happen, written as examples. Never say or hint that one happened at a named company, or to Dan, unless it did and there's a public write-up to link to.
 
 ## Ten rules for teaching
 
-1. **Open with a scene, never a definition.** "The lights go out. In the dark, two hundred suits stop with one foot in the air." (Chapter 25.) A scene is two to five sentences, and something in it is odd.
-2. **Guess before you're told.** An `ask` box stops the reader: "Guess a number before you go on." Then the answer comes straight after, and says what most people guess.
-3. **Idea first, name second.** The bold term arrives once the reader already has the idea. "To know where you are, start from nothing and go through them. That's called **replay**." It's defined once, and goes on the *Words you've met* page. Nothing is used before it's explained.
-4. **Recall at the door.** Each chapter opens with three earlier terms: "Say it in your own words, and then look." Take one from the last chapter, one from about five back, and one from much earlier.
-5. **Build it small, then name the big one.** First a write-ahead log in 40 lines. Only then: there are ready-made systems for it.
-6. **A sum that surprises.** 95% a step over 20 steps is 36%. Numbers, not adjectives. Every sum is in `tools/sums.py`, and an assumption is always said out loud.
-7. **Tables of cases.** "The log ends with / It means / So." If the reader has to hold three cases in their head, draw the table.
-8. **Where the comparison stops.** Every chapter says honestly where its picture fails.
-9. **Chapters lean on each other.** "That's the second ferry ticket from chapter 32." The last lines ask a question that the next chapter answers.
-10. **Short.** 7 to 9 minutes. One drawing, and at most one interactive piece.
+1. **Open with an incident, never a definition.**
+2. **Guess before you're told.** An `ask` box stops the reader: "Guess before you read on." The answer comes straight after.
+3. **Idea first, name second.** The bold term arrives once the reader has the idea. It's defined once, and goes on the *Words you've met* page. Nothing is used before it's explained.
+4. **Recall at the door.** Each chapter opens with three earlier terms. The build picks them.
+5. **Build it in 40 lines, then name the big one.** First a small replay engine. Only then: this is what Temporal does.
+6. **A sum that surprises.** 99% a step over 30 steps is 74%. Numbers, not adjectives. Every sum is in `tools/sums.py`, and an assumption is always stated.
+7. **Tables of cases.** "The history ends with / It means / So." If the reader has to hold three cases in their head, draw the table.
+8. **Where it breaks down.** Every chapter says what its small version leaves out, and when the idea is the wrong one.
+9. **Chapters lean on each other.** The last lines raise the problem that the next chapter solves.
+10. **Short.** 5 to 8 minutes. One drawing, and at most one interactive piece.
 
 ## Sentences
 
-- Short ones, in plain British words. Read it aloud. If you run out of breath, cut it.
-- Say *you* to the reader. Use contractions. *We* means the reader and the writer, building something.
-- Biscuit is *she*. She "says", "asks" and "wants", and chapter 1 explains what that really means. Suits are *it*.
-- Say what a thing does before what it's called.
-- One joke at most in a scene, and never at the reader's expense.
-- Prices, speeds and versions go out of date. Give them with a date, or as "say, 3 dollars a million".
-- British spelling (*colour*, *behaviour*, *judgement*), but technical terms keep the spelling that the reader will search for: *tokenizer*, *authorization*, *quantization*.
-- Commas and full stops do the work. Go easy on dashes, brackets and exclamation marks.
+- Short, direct and technical. If a paragraph can't be posted on its own, ask whether it needs to be there.
+- Say *you* to the reader. Use contractions.
+- Use the real term: *checkpoint*, *event history*, *worker*, *idempotency key*. Explain it once, and then use it.
+- An analogy is allowed for one sentence, if it's shorter than the explanation. It never comes back.
+- Give numbers with units and assumptions: "at $2 a million input tokens".
+- Prices, speeds and versions go out of date, so give them with a date.
+- British spelling (*colour*, *behaviour*), except where the reader will search for the term: *tokenizer*, *authorization*, *quantization*.
+- No jokes at the reader's expense, and no hype.
 
 ### Words
 
 | Say | Rather than |
 | --- | --- |
-| job | task, workload, use case |
-| suit | agent instance (until *agent* has been met) |
-| the diary | event history, the first time |
-| a bookmark | checkpoint, the first time |
+| the model | the AI, *he*, *she* |
+| job, run, step | task (which means an eval task, from chapter 46) |
 | what it cost | spend, cost profile |
-| about, roughly | approximately |
 | use | leverage, utilise |
-| goes wrong | failure mode (fine once met) |
 | strong, or a number | robust, powerful, seamless, production-grade |
 | *(leave it out)* | simply, just, obviously, of course, note that |
 
-**Diary, bookmark, logbook.** These three are easy to mix up, so they're fixed. The *bookmark* (chapter 26) is a copy of the state after a step. The *diary* (chapter 30) is the list of what happened, which nobody may change. The *flight recorder* (chapter 43) is for people to read, and nothing is ever rebuilt from it.
+### Examples to reuse
+
+Four systems turn up all through the book, so that a reader doesn't have to learn a new one each time. They're examples, and they have no story.
+
+| System | Good for |
+| --- | --- |
+| **A support agent** that can issue refunds | Side effects, approvals, idempotency, evals |
+| **A coding agent** that fixes a failing test | Verifiers, tools, sandboxes, context |
+| **A research agent** that runs for days | Durability, timers, streaming, helpers |
+| **Document Q&A** over contracts and policies | Retrieval, permissions, Arabic and English |
+
+**Checkpoint, event history, trace.** These three are easy to mix up. A *checkpoint* (chapter 26) is a copy of the state after a step. An *event history* (chapter 30) is the append-only list of what happened, and the state is rebuilt from it. A *trace* (chapter 43) is for people to read, and nothing is ever rebuilt from it.
 
 ## The shape of a chapter
 
 ```text
 Chapter N, from part P: <part title>
-<Title>                      a thing or a moment, not a topic: "A bookmark after every step"
-<Sub>                        what it really covers, and the minutes
+<Title>                      plain words, and a claim if there is one: "Undo in reverse"
+<Sub>                        what it covers, and the minutes
 [recall]                     three earlier terms
-Scene                        2 to 5 sentences
-[ask]                        what would you do?
+Opener                       an incident, in 2 to 4 sentences
+[ask]                        what's wrong, or what would you do?
 The idea, built small        code that runs, with "It prints"
 [ask] + the sum              guess, then the number
 Table of cases
 The name of it               the bold term, once
 [drawing] and maybe [play]
 In the wild                  2 or 3 lines, with versions, and at most one paper
-Where the comparison stops
+Where it breaks down
 Your turn                    three questions, with answers behind a reveal
 Say it out loud              two interview questions, with answers behind a reveal
 Hands on                     three exercises
-The last lines               a question that the next chapter answers
+The last lines               the problem that the next chapter solves
 ```
 
 A blank one is in [book/chapter-template.md](book/chapter-template.md).
@@ -110,7 +98,7 @@ Then **at most one** optional line for a paper, and only if that paper coined th
 
 ### Say it out loud
 
-Two questions that a real interviewer might ask. The answer is what you'd say in about a minute: the short answer first, then why, then one thing that goes wrong. Not an essay.
+Two questions that an interviewer might ask. The answer is what you'd say in about a minute: the short answer first, then why, then one thing that goes wrong. Not an essay.
 
 ## Exercises
 
@@ -122,29 +110,29 @@ Three for each chapter, and they rise:
 
 Each has:
 
-- a title that's a small story of its own ("Written down too late")
-- two or three lines of story, saying what's wanted
+- a title that says what's wrong, or what you'll make ("Written down too late")
+- two or three lines that set it up, and say what's wanted
 - one marked place to change
 - checks below `# ---- The checks: leave these as they are ----`
 - a hint that helps without giving it away
 - one answer
-- a *done* line that says what was learned, in a sentence: "'Decided, and not done' is a clue that you can act on. An empty page isn't."
+- a *done* line that says what was learned, in a sentence: "'Scheduled, and not completed' is something you can act on. An empty history isn't."
 
 The file looks like this:
 
 ```python
 # Exercise 30.2: Written down too late
 #
-# The power goes just after the ticket is bought. When it comes back, the diary is empty,
-# so nobody knows that anything was going on. Write the decision down first.
+# The server dies just after the refund is sent. When the job is picked up, its history
+# is empty, so nothing knows that a refund was under way. Record the decision first.
 
 
-def buy(diary: list[str], tickets: list[str], power_fails: bool) -> None:
-    tickets.append("ferry")
-    if power_fails:
+def refund(history: list[str], sent: list[str], dies: bool) -> None:
+    sent.append("$40")
+    if dies:
         return  # everything after this is lost
-    diary.append("decided: buy ticket")
-    diary.append("done: buy ticket")
+    history.append("scheduled: refund")
+    history.append("completed: refund")
 
 
 # ---- The checks: leave these as they are ----
@@ -157,23 +145,23 @@ def check(what, got, wanted):
         raise SystemExit(1)
 
 
-diary, tickets = [], []
-buy(diary, tickets, power_fails=True)
-check("tickets bought", len(tickets), 1)
-check("what the diary says", diary, ["decided: buy ticket"])
+history, sent = [], []
+refund(history, sent, dies=True)
+check("refunds sent", len(sent), 1)
+check("what the history says", history, ["scheduled: refund"])
 ```
 
-`check` is copied into each file on purpose, so that a file runs by itself, in the page or in a terminal. An exercise must fail before it's solved, and with `not yet` rather than a traceback, unless the traceback is the lesson.
+`check` is copied into each file on purpose, so that a file runs by itself, in the page or in a terminal. An exercise must fail before it's solved, and with `not yet` rather than a traceback, unless the traceback is the lesson. Try the wrong answers too: a check that lets one through is a bug.
 
-Exercises never call a real model. They use a pretend fish, so that they're free and give the same answer twice.
+Exercises never call a real model. They use `FakeModel`, which follows a script, so they're free and give the same answer twice.
 
 ## Look
 
-Taken from the Rust book's stylesheet, unchanged.
+The type, the colours and the parts of a page come from the Rust book. The scenery doesn't.
 
 - **Type:** Literata for text, Familjen Grotesk for headings, Spline Sans Mono for code.
-- **Colour:** teal water and an orange fish, in `light-dark()` pairs. Page `#f4faf9` / `#0d2731`, ink `#14313b` / `#dceaea`, water `#2a8592` / `#58b4bf`, fish `#ef6c2b` / `#ff9150`.
-- **Drawings:** inline SVG, in the same colours, with a caption that states the point.
-- **Parts of a page:** `.recall`, `.ask`, `.drawing`, `.play`, `.ex`, `.hint`, `.answers`. New for this book: `.wild` and `.aloud`.
+- **Colour:** teal and orange, in `light-dark()` pairs. Page `#f4faf9` / `#0d2731`, ink `#14313b` / `#dceaea`, teal `#2a8592` / `#58b4bf`, orange `#ef6c2b` / `#ff9150`. In a drawing, orange means "this is new, or costs you", and teal means "this is saved".
+- **Drawings:** inline SVG of the real thing (requests, histories, workers), with a caption that states the point.
+- **Parts of a page:** `.recall`, `.ask`, `.drawing`, `.play`, `.ex`, `.hint`, `.answers`, `.wild` and `.aloud`.
 
 Every page works in light and dark, at phone width, from the keyboard, and with the largest text. If a page is read without JavaScript, only the interactive piece is missing.

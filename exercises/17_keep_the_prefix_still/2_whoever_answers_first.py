@@ -9,7 +9,7 @@ def tool_list(answers: list[list[str]]) -> list[str]:
     tools = []
     for server in answers:
         tools += server
-    return sorted(tools)
+    return tools
 
 
 # ---- The checks: leave these as they are ----
@@ -23,11 +23,11 @@ def check(what, got, wanted):
 
 
 files = ["read_file", "write_file"]
-post = ["send_letter", "find_address"]
+mail = ["send_email", "find_contact"]
 
-before = tool_list([files, post])
-after = tool_list([post, files])
+before = tool_list([files, mail])
+after = tool_list([mail, files])
 print("one step: ", before)
 print("the next: ", after)
-check("in order", before, ["find_address", "read_file", "send_letter", "write_file"])
+check("in order", before, ["find_contact", "read_file", "send_email", "write_file"])
 check("the same both times", after, before)

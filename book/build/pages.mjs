@@ -1,7 +1,7 @@
 // Turns the book's markdown into HTML. Links inside the book are written "@/page.html#place", and made relative at the end.
 import fs from 'node:fs';
 import path from 'node:path';
-import { figures, symbols } from './figures.mjs';
+import { figures, symbols, icon } from './figures.mjs';
 import { KINDS, LINE, shown, slug } from './source.mjs';
 import { uses } from './programs.mjs';
 
@@ -43,7 +43,7 @@ export function maker({ chapters, terms, modules, versions, playNames, problem }
       const has = f => flags.includes(f), lines = body.split('\n'); let k = 0; const hidden = [];
       while (/^#~/.test(lines[k] || '')) hidden.push(lines[k++].replace(/^#~ ?/, ''));
       const code = lines.slice(k).join('\n').trim(); if (/^#~/m.test(code)) bad('hidden "#~" lines must come first in a program');
-      if (/^from fish import|^import fish/m.test(code) && has('skip')) bad('a program with the pretend fish can always be run');
+      if (/^from fake_model import|^import fake_model/m.test(code) && has('skip')) bad('a program with the fake model can always be run');
       const id = `p${++count}`, out = prints == null ? '' : `<div class="out"><span>${has('fails') ? 'It stops with' : 'It prints'}</span><pre tabindex="0"><code>${esc(prints)}</code></pre></div>`;
       if (has('skip')) return `<div class="code skip">${bar('Shown, not run')}${pre(code)}${out}</div>`;
       if (prints == null) bad(`program ${count} has no \`\`\`text block after it to say what it prints`);
@@ -135,7 +135,7 @@ export function maker({ chapters, terms, modules, versions, playNames, problem }
       const need = (ok, m) => ok || bad(m), mine = exercises.filter(e => e.ch == c.n);
       need(seen.ask >= 1, 'it never stops to ask the reader anything (?>)'); need(seen.figure >= 1, 'it has no drawing (!figure)'); need(seen.play <= 1, 'it has more than one thing to play with');
       need(jobs.some(j => !j.exercise), 'it has no program that runs'); need(seen.wild == 1, 'it needs one "In the wild" (::: wild)'); need(seen.papers <= 1, 'it names more than one paper');
-      need(heads.includes('where-the-comparison-stops'), 'it needs "## Where the comparison stops"'); need(heads.includes('your-turn') && seen.answers >= 1, 'it needs "## Your turn" and ::: answers');
+      need(heads.includes('where-it-breaks-down'), 'it needs "## Where it breaks down"'); need(heads.includes('your-turn') && seen.answers >= 1, 'it needs "## Your turn" and ::: answers');
       need(seen.aloud == 2, 'it needs two questions in ::: aloud'); need(seen.exercises == 1 && mine.length == 3, 'it needs !exercises, and three of them');
       need(mine[0]?.kind == 'number' && ['bug', 'fill'].includes(mine[1]?.kind) && mine[2]?.kind == 'build', 'its exercises should rise: number, then bug or fill, then build');
     }
@@ -173,4 +173,4 @@ export function maker({ chapters, terms, modules, versions, playNames, problem }
   const where = n => written(n) ? `<a href="@/${urlOf(written(n))}">Chapter ${n}</a>` : `Chapter ${n}`;
   return { inline, chapter, recall, where, written };
 }
-export { symbols };
+export { symbols, icon };

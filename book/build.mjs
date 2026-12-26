@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { curriculum, glossary, exercises as readExercises, chapterFile, slug, KINDS, LINE } from './build/source.mjs';
 import { sharedCode, pins, fullFile, runAll, writeExercises } from './build/programs.mjs';
-import { maker, symbols, urlOf, curl as q, esc, plain } from './build/pages.mjs';
+import { maker, symbols, icon, urlOf, curl as q, esc, plain } from './build/pages.mjs';
 import { home } from './build/home.mjs';
 import { serve } from './build/serve.mjs';
 
@@ -57,12 +57,12 @@ for (const j of jobs) {
 /* ---------- Write the site ---------- */
 fs.rmSync(out, { recursive: true, force: true }); for (const d of ['assets/fonts', 'chapters']) fs.mkdirSync(path.join(out, d), { recursive: true });
 const asset = (name, text) => fs.writeFileSync(path.join(out, 'assets', name), text);
-asset('book.css', web('style.css') + web('shop.css')); asset('home.css', web('home.css'));
+asset('book.css', web('style.css') + web('extra.css')); asset('home.css', web('home.css'));
 asset('site.js', web('site.js')); asset('programs.js', [web('highlight.js'), web('python.js'), web('run.js')].join('\n')); asset('play.js', web('play.js'));
 fs.cpSync(path.join(shared, 'fonts'), path.join(out, 'assets/fonts'), { recursive: true });
-asset('icon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><style>.fish{fill:#ef6c2b}.fin{fill:#f79a5c}</style><g transform="translate(2 18)">${symbols.match(/<symbol id="fish"[^>]*>([\s\S]*?)<\/symbol>/)[1]}</g></svg>`);
+asset('icon.svg', icon);
 
-const choices = [['size', 'Text size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['x', 'Largest']]], ['theme', 'Water', [['auto', 'Match device'], ['light', 'Shallow'], ['dark', 'Deep']]]]
+const choices = [['size', 'Text size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['x', 'Largest']]], ['theme', 'Theme', [['auto', 'Match device'], ['light', 'Light'], ['dark', 'Dark']]]]
   .map(([n, l, o]) => `<fieldset><legend>${l}</legend><div class="seg">${o.map(([v, t]) => `<label><input type="radio" name="${n}" value="${v}"><span>${t}</span></label>`).join('')}</div></fieldset>`).join('');
 const contents = n => parts.map(p => `<h3>Part ${p.n}. ${q(p.name)}</h3><ol>${p.chapters.map(c => c.md
   ? `<li><a href="@/${urlOf(c)}" data-n="${c.n}"${c.n == n ? ' aria-current="page"' : ''}><span class="num">${c.n}</span>${q(c.title)}</a></li>`
@@ -78,8 +78,7 @@ function page(file, { title, desc, body, cls = '', n = 0, crumb = info.title, cs
 ${['book.css', ...css].map(f => `<link rel="stylesheet" href="@/assets/${f}">`).join('')}</head><body class="${cls}"${n ? ` data-n="${n}"` : ''}>
 ${symbols}
 <a class="skip" href="#main">Skip to the text</a>
-<header class="bar"><button type="button" id="open-toc">Contents</button><a class="crumb" href="@/index.html">${crumb}</a><span class="tools"><button type="button" id="open-search">Search</button><button type="button" id="open-look" popovertarget="look">Display</button></span>${n ? '<span class="wave" aria-hidden="true"><i></i><svg><use href="#fish"/></svg></span>' : ''}</header>
-${n ? '<div class="tank" aria-hidden="true"><div class="water"><svg><use href="#fish"/></svg></div></div>' : ''}
+<header class="bar"><button type="button" id="open-toc">Contents</button><a class="crumb" href="@/index.html">${crumb}</a><span class="tools"><button type="button" id="open-search">Search</button><button type="button" id="open-look" popovertarget="look">Display</button></span>${n ? '<span class="along" aria-hidden="true"><i></i></span>' : ''}</header>
 <main id="main">${body}</main>
 <dialog id="toc" aria-labelledby="toch"><div class="dhead"><h2 id="toch">Contents</h2><button type="button" class="close">Close</button></div><nav aria-label="Contents"><p><a href="@/index.html">Front page</a> <a href="@/exercises.html">All the exercises</a> <a href="@/words.html">Words you’ve met</a></p>${contents(n)}</nav></dialog>
 <dialog id="search" aria-labelledby="sh"><div class="dhead"><h2 id="sh">Search the book</h2><button type="button" class="close">Close</button></div><label for="q">Word or phrase</label><input id="q" type="search" autocomplete="off"><p id="scount" role="status"></p><ol id="hits"></ol></dialog>

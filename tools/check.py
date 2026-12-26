@@ -14,7 +14,7 @@ from sums import SUMS
 
 ROOT = Path(__file__).resolve().parent.parent
 PARTS = {1: 6, 2: 6, 3: 10, 4: 7, 5: 9, 6: 7, 7: 7, 8: 2, 9: 6}
-FIELDS = ["Scene", "Primitive", "Sum", "Exercises", "Out loud", "In the wild"]
+FIELDS = ["Opener", "Primitive", "Sum", "Exercises", "Out loud", "In the wild"]
 
 problems: list[str] = []
 

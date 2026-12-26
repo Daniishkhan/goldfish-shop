@@ -1,8 +1,8 @@
 # Exercise 1.1: Nine jobs in ten
 #
-# Juno would like nine jobs in ten to finish, and nobody's checking the work yet. How
-# often does Biscuit have to be right at each step? Find the smallest number that does it,
-# to three decimal places.
+# You'd like nine jobs in ten to finish, and nothing's checking the work yet. How often
+# does the model have to be right at each step? Find the smallest number that does it, to
+# three decimal places.
 
 RIGHT = 0.990  # <- change this number
 STEPS = 30

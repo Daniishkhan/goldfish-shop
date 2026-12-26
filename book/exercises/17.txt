@@ -1,22 +1,22 @@
-@ number | A clock in the first line
+@ number | A timestamp on line 1
 Every request starts with the time, so none of it's ever read from the cache. Move one line, and bring the bill down. (The old time stays where it was, in the history.)
 ```
-TOOLS = [("read a file", 2_000), ("send a letter", 3_000)]
-RULES = [("the rule book", 15_000)]
+TOOLS = [("read_file", 2_000), ("send_email", 3_000)]
+SYSTEM = [("the system prompt", 15_000)]
 
 
-def request(history, card, time):
-    page = []
--|    page.append((time, 10))  # <- move this line
-    page += TOOLS
-    page += RULES
-    page += history
-    page.append(card)
-+|    page.append((time, 10))  # <- move this line
-    return page
+def request(history, message, time):
+    parts = []
+-|    parts.append((time, 10))  # <- move this line
+    parts += TOOLS
+    parts += SYSTEM
+    parts += history
+    parts.append(message)
++|    parts.append((time, 10))  # <- move this line
+    return parts
 //////
-one = ("a sign, please", 500)
-two = ("which languages?", 500)
+one = ("refund order 812", 500)
+two = ("why was it late?", 500)
 first = request([], one, "09:41")
 second = request([one, ("09:41", 10)], two, "09:42")
 
@@ -25,10 +25,10 @@ reused = sum(size for (_, size), ok in zip(second, same) if ok)
 print(f"{reused:,} tokens reused, out of {sum(size for _, size in second):,}")
 check("tokens reused", reused, 20_510)
 check("nothing sent before has changed", second[: len(first)] == first, True)
-check("she still gets the time", ("09:42", 10) in second, True)
+check("the model still gets the time", ("09:42", 10) in second, True)
 ```
 hint: What changes most often goes last.
-done: One line, moved to the bottom. Nobody's answers changed, and the bill did.
+done: One line, moved to the bottom. The answers didn't change, and the bill did.
 @ bug | Whoever answers first
 The tools come from two servers. Whichever answers first goes first, so the list comes out in a different order from one step to the next. Put it in alphabetical order, so that it's the same every time.
 ```
@@ -40,19 +40,19 @@ def tool_list(answers: list[list[str]]) -> list[str]:
 +|    return sorted(tools)
 //////
 files = ["read_file", "write_file"]
-post = ["send_letter", "find_address"]
+mail = ["send_email", "find_contact"]
 
-before = tool_list([files, post])
-after = tool_list([post, files])
+before = tool_list([files, mail])
+after = tool_list([mail, files])
 print("one step: ", before)
 print("the next: ", after)
-check("in order", before, ["find_address", "read_file", "send_letter", "write_file"])
+check("in order", before, ["find_contact", "read_file", "send_email", "write_file"])
 check("the same both times", after, before)
 ```
 hint: `sorted` gives back a new list. A `set` won't do, because its order can change each time Python starts.
 done: The tools are the very first thing in the request, so a swap there loses all of it. Anything that has no order of its own needs to be given one.
-@ build | Find the clock
-Write `shared_prefix(a, b)`: how many cards are the same in both, counting from the top and stopping at the first that differs.
+@ build | Find what moved
+Write `shared_prefix(a, b)`: how many parts are the same in both requests, counting from the start and stopping at the first that differs.
 
 Then use it to write `stays_still(before, after)`, which is true if nothing that was sent before has been changed.
 ```
@@ -70,17 +70,17 @@ def stays_still(before: list[str], after: list[str]) -> bool:
 -|    return False  # <- and this one
 +|    return shared_prefix(before, after) == len(before)
 //////
-step_1 = ["tools", "rules", "a sign, please"]
-step_2 = step_1 + ["which languages?"]
-clock_1 = ["tools", "it's 09:41", "rules"]
-clock_2 = ["tools", "it's 09:42", "rules", "a sign"]
+step_1 = ["tools", "system", "refund order 812"]
+step_2 = step_1 + ["why was it late?"]
+time_1 = ["tools", "it's 09:41", "system"]
+time_2 = ["tools", "it's 09:42", "system", "refund"]
 
-check("one card added", shared_prefix(step_1, step_2), 3)
-check("a clock in second place", shared_prefix(clock_1, clock_2), 1)
+check("one message added", shared_prefix(step_1, step_2), 3)
+check("a time in second place", shared_prefix(time_1, time_2), 1)
 check("nothing in common", shared_prefix(["a"], ["b", "a"]), 0)
 check("adding is fine", stays_still(step_1, step_2), True)
-check("a clock isn't", stays_still(clock_1, clock_2), False)
+check("a new time isn't", stays_still(time_1, time_2), False)
 check("nor is cutting the end off", stays_still(step_2, step_1), False)
 ```
-hint: `zip(a, b)` walks down both lists together, and stops when the shorter one ends. For the second function, how many cards have to match?
-done: Put that second function in your tests, with two real requests from one job. The clock can come back in any release, and this is what will catch it.
+hint: `zip(a, b)` walks down both lists together, and stops when the shorter one ends. For the second function, how many parts have to match?
+done: Put that second function in your tests, with two real requests from one job. A timestamp can come back in any release, and this is what will catch it.

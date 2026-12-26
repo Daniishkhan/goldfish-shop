@@ -1,6 +1,6 @@
-# Plan: The Goldfish Opens a Shop
+# Plan: Agent Runtimes from Scratch
 
-A Python guide to getting hired as a senior AI engineer. It's the sibling of *A Harness for a Goldfish* ([rusticgoldfish.quest](https://rusticgoldfish.quest), 50 chapters, 150 exercises, Rust), and it keeps the same tone, look and flow.
+A Python guide to getting hired as a senior AI engineer. It's the sibling of *A Harness for a Goldfish* ([rusticgoldfish.quest](https://rusticgoldfish.quest), 50 chapters, 150 exercises, Rust), and it keeps the same way of teaching, the same look and the same flow. It doesn't keep the story.
 
 This file merges two plans from 26 December 2026: the short one that was already in this folder, and the longer one with the full curriculum. [Where the two disagreed](#where-the-two-plans-disagreed) says what was decided.
 
@@ -12,7 +12,7 @@ The two want overlapping things, but not the same ones. In [the 38 postings we r
 
 The spine is **the small set of primitives underneath frameworks like LangGraph and Temporal**. Few postings name those two, but many ask for what's underneath: state, queues, recovery, checks. The reader makes each primitive by hand in Python, and then meets it in the real framework.
 
-Juno's workshop starts taking customers. Jobs now last for days, need a signature on Thursday, and must survive a power cut.
+The problem is always the same one: jobs that last for days, need an approval on Thursday, and must survive a restart.
 
 ## Four pillars
 
@@ -33,14 +33,14 @@ Sixty chapters in nine parts. Each one is described in [CURRICULUM.md](CURRICULU
 
 | Part | Chapters | |
 | --- | --- | --- |
-| 1. The fish and the shop | 1–6 | What the pieces are, and the Python you need |
+| 1. Foundations | 1–6 | What the pieces are, and the Python you need |
 | 2. One call | 7–12 | Everything about asking a model once |
-| 3. The harness | 13–22 | The loop, checks, tools, context, retrieval, seat belts |
+| 3. The harness | 13–22 | The loop, checks, tools, context, retrieval, permissions |
 | 4. Primitives I: the graph | 23–29 | The LangGraph school |
 | 5. Primitives II: durable execution | 30–38 | The Temporal school |
-| 6. The workshop | 39–45 | Many jobs at once |
-| 7. Is it any good? | 46–52 | Evals |
-| 8. Changing the fish | 53–54 | Fine-tuning and distillation |
+| 6. Many jobs at once | 39–45 | Queues, limits, streams, traces, releases |
+| 7. Evals | 46–52 | Finding out whether it works |
+| 8. Changing the model | 53–54 | Fine-tuning and distillation |
 | 9. The interview | 55–60 | Rounds, designs, coding, stories |
 
 Parts 4 and 5 are the heart.
@@ -69,9 +69,9 @@ A chapter written early mustn't lean on a word from a chapter that isn't written
 - [x] **2. STYLE.md.** Agreed 26 December 2026.
 - [x] **3. CURRICULUM.md.** Written after reading current postings, interview accounts and docs (see [research/](research/)). Agreed 26 December 2026. Its four questions for Dan are still open, and don't hold anything up.
 
-- [x] **4. Site and build.** Adapted from the Rust book's own generator. One source makes the site, the exercise files and the runner's list. Pure-Python programs run in the page with Pyodide and a pretend fish. Real concurrency, real LangGraph, real Temporal and the capstone run locally with `uv`. `node book/build.mjs serve` shows it at `localhost`, and `dist/` opens without a server. How it works is in [book/README.md](book/README.md).
+- [x] **4. Site and build.** Adapted from the Rust book's own generator. One source makes the site, the exercise files and the runner's list. Pure-Python programs run in the page with Pyodide and a fake model. Real concurrency, real LangGraph, real Temporal and the capstone run locally with `uv`. `node book/build.mjs serve` shows it at `localhost`, and `dist/` opens without a server. How it works is in [book/README.md](book/README.md).
 - [x] **5. Exercise runner.** A Python port of the Rust one: `uv run goldfish`, with `hint`, `answer` and `list`, and your place in `progress.txt`. `tools/check_runner.py` checks it, and puts every exercise and every answer through it.
-- [ ] **6. Pilot.** Chapters 1, 17 and 30, complete with drawings, a widget, exercises and answers. *Dan reviews voice and look.* **Written on 26 December 2026, and waiting for Dan.**
+- [ ] **6. Pilot.** Chapters 1, 17 and 30, complete with drawings, a widget, exercises and answers. *Dan reviews voice and look.* **First review, 26 December 2026: cut the island, the cast and the running story completely, and keep the way of teaching.** All three are rewritten in plain engineering terms, with the style guide, the curriculum and the site to match, and are waiting for a second look.
 - [ ] **7. The waves.** *Dan reviews each part.*
 - [ ] **8. Capstone, Rosetta page, Shelf page, interview kit.**
 
@@ -95,3 +95,4 @@ A chapter written early mustn't lean on a word from a chapter that isn't written
 | Order of writing | Waves | Parts 1, 2, 3, 4, 5, 7, 6, 9, 8 | Waves |
 | Chapter detail, shelf, checks | Short | Full | Full |
 | Posts on X | Yes | Not mentioned | Yes |
+| Voice | The Rust book's tone | The Rust book's world and cast | Plain engineering, after the pilot |

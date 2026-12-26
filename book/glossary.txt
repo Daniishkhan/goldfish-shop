@@ -1,18 +1,18 @@
 # chapter|name|what it means|how it appears in the text
 1|model|A program, trained on a great deal of text, that takes in text and gives back text. It can't do anything else. One that works with language is a large language model, or LLM.|model,models,large language model,LLM
 1|harness|The software around one model on one job. It decides what the model sees, does what it asks for, checks the result, and knows when to stop.|harness,harnesses
-1|agent|A model in a harness, going step by step towards something.|agent,agents
-1|runtime|The software that keeps many jobs going at once, through crowds, crashes and long waits.|runtime,runtimes
-1|eval|An exam for the whole system: many jobs where you know what a good result looks like, and a count of how many came out right.|eval,evals
+1|agent|A model in a harness, going step by step towards a goal.|agent,agents
+1|runtime|The software that keeps many jobs going at once, through load, crashes and long waits.|runtime,runtimes
+1|eval|A test of the whole system: many jobs where you know what a good result looks like, and a count of how many came out right.|eval,evals
 1|AI engineer|Somebody who builds the harness, the runtime and the evals, and chooses the model that goes in them.|AI engineer,AI engineers
 # When chapters 2, 8 and 12 are written, these first four belong to them, and chapter 17 can lean on them
 17|token|A piece of a word, and about four letters of English. Models read, write and charge by the token.|token,tokens
-17|prompt cache|Work that the model service keeps from reading the beginning of a request, so that the next one that begins in the same way costs less.|prompt cache,prompt caching
+17|prompt cache|Work that a model provider keeps from reading the beginning of a request, so that the next one that begins in the same way costs less.|prompt cache,prompt caching
 17|prefix|The part at the beginning of a request that's exactly the same as last time.|prefix
 17|system prompt|The standing instructions, which go before everything that's said in the job.|system prompt
 17|cache hit rate|Of all the tokens that went in, the share that was read from the cache.|cache hit rate
-30|workflow|The script of a job: ordinary code that decides what happens next. It may be run from the top any number of times, so it doesn't touch the outside world itself.|workflow,workflows
-30|activity|One thing that a workflow asks the outside world for. It's done, and its answer is written down, so that it needn't be done again.|activity,activities
-30|event history|The diary of a job: what was decided and what came back, in order. It's only ever added to.|event history
-30|replay|Running a workflow from the top and giving it the answers that are already in the event history, to get back to where it was.|replay,replays,replayed
+30|workflow|The code that decides what a job does next. It may be run from the top any number of times, so it doesn't touch the outside world itself.|workflow,workflows
+30|activity|One thing that a workflow asks the outside world for. It's done, and its result is recorded, so that it needn't be done again.|activity,activities
+30|event history|The list of what a job asked for and what came back, in order. It's only ever added to.|event history
+30|replay|Running a workflow from the top and giving it the results that are already in the event history, to get back to where it was.|replay,replays,replayed
 30|durable execution|Running a job so that it outlives the machine it's on, by keeping an event history and replaying it.|durable execution

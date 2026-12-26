@@ -2,9 +2,9 @@
 
 !draft
 
-<!-- The scene: 2 to 5 sentences, and something in it is odd. The three words from earlier are put above it by the build. -->
+<!-- The opener: something goes wrong in production, in 2 to 4 sentences. It has to make sense as a post on its own. The build puts three earlier words above it. -->
 
-?> What would you do?
+?> What's wrong? Guess before you read on.
 
 ## The idea, built small
 
@@ -39,7 +39,9 @@ ok
 <!-- 2 or 3 lines. At most one paper, in a paragraph that starts with "Paper:" -->
 :::
 
-## Where the comparison stops
+## Where it breaks down
+
+<!-- What the small version leaves out, and when the idea is the wrong one. -->
 
 ## Your turn
 
@@ -60,7 +62,7 @@ What you'd say.
 
 !exercises
 
-<!-- The last lines: a question that the next chapter answers. -->
+<!-- The last lines: the problem that the next chapter solves. -->
 
 <!--
 Programs:  ```python          runs in the page, and in the build

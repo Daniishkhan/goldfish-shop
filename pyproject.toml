@@ -1,7 +1,7 @@
 [project]
 name = "goldfish-shop"
 version = "0.1.0"
-description = "The Goldfish Opens a Shop — exercises, durable agent runtime primitives, and tiny-shop capstone."
+description = "Agent Runtimes from Scratch: the exercises, the primitives of a durable agent runtime, and the tiny-shop capstone."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []

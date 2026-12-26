@@ -1,5 +1,5 @@
 @ number | How long can the job be?
-She gets each step right 95% of the time. Find the longest job that at least *half* of the time still finishes.
+The model gets each step right 95% of the time. Find the longest job that at least *half* of the time still finishes.
 ```
 -|STEPS = 20  # <- change this number
 +|STEPS = 13  # <- change this number
@@ -13,39 +13,39 @@ check("one more step would be too many", finish * 0.95 < 0.5, True)
 hint: Try 10. Too short? Try 15.
 done: Thirteen steps. That isn't a long job.
 @ bug | Written down too late
-The power goes just after the ticket is bought. When it comes back, the diary is empty, so nobody knows that anything was going on. Write the decision down first.
+The server dies just after the refund is sent. When the job is picked up, its history is empty, so nothing knows that a refund was under way. Record the decision first.
 ```
-def buy(diary: list[str], tickets: list[str], power_fails: bool) -> None:
-+|    diary.append("decided: buy ticket")
-    tickets.append("ferry")
-    if power_fails:
+def refund(history: list[str], sent: list[str], dies: bool) -> None:
++|    history.append("scheduled: refund")
+    sent.append("$40")
+    if dies:
         return  # everything after this is lost
--|    diary.append("decided: buy ticket")
-    diary.append("done: buy ticket")
+-|    history.append("scheduled: refund")
+    history.append("completed: refund")
 //////
-diary, tickets = [], []
-buy(diary, tickets, power_fails=True)
-check("tickets bought", len(tickets), 1)
-check("what the diary says", diary, ["decided: buy ticket"])
+history, sent = [], []
+refund(history, sent, dies=True)
+check("refunds sent", len(sent), 1)
+check("what the history says", history, ["scheduled: refund"])
 ```
-hint: Which line has to come before the power can go?
-done: 'Decided, and not done' is a clue that you can act on. An empty page isn't.
-@ build | Ask her until she stops
-Write `answer(fish, question)`. It asks the fish, and goes on asking for as long as she wants a tool. Then it gives back what she said.
+hint: Which line has to come before the server can die?
+done: 'Scheduled, and not completed' is something you can act on. An empty history isn't.
+@ build | Ask until it stops
+Write `answer(model, question)`. It asks the model, and goes on asking for as long as it wants a tool. Then it gives back what the model said.
 ```
-from fish import Fish, call
+from fake_model import FakeModel, call
 
 
-def answer(fish: Fish, question: str) -> str:
+def answer(model: FakeModel, question: str) -> str:
     messages = [{"role": "user", "content": question}]
 -|    return ""  # <- write this part
-+|    while (reply := fish.ask(messages)).stop_reason == "tool_use":
++|    while (reply := model.ask(messages)).stop_reason == "tool_use":
 +|        messages.append({"role": "user", "content": "the tool says yes"})
 +|    return reply.text
 //////
-fish = Fish(call("look"), call("look"), "All done.")
-check("what she said in the end", answer(fish, "Is the shop open?"), "All done.")
-check("how often she was asked", len(fish.asked), 3)
+model = FakeModel(call("look"), call("look"), "All done.")
+check("what it said in the end", answer(model, "Is it done?"), "All done.")
+check("how often it was asked", len(model.asked), 3)
 ```
-hint: `reply.stop_reason` is `"tool_use"` while she wants a tool.
-done: The loop belongs to you, and not to the fish.
+hint: `reply.stop_reason` is `"tool_use"` while the model wants a tool.
+done: The loop belongs to you, and not to the model.

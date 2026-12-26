@@ -1,8 +1,9 @@
-# Exercise 17.3: Find the clock
+# Exercise 17.3: Find what moved
 #
-# Write `shared_prefix(a, b)`: how many cards are the same in both, counting from the top
-# and stopping at the first that differs. Then use it to write `stays_still(before,
-# after)`, which is true if nothing that was sent before has been changed.
+# Write `shared_prefix(a, b)`: how many parts are the same in both requests, counting from
+# the start and stopping at the first that differs. Then use it to write
+# `stays_still(before, after)`, which is true if nothing that was sent before has been
+# changed.
 
 
 def shared_prefix(a: list[str], b: list[str]) -> int:
@@ -23,14 +24,14 @@ def check(what, got, wanted):
         raise SystemExit(1)
 
 
-step_1 = ["tools", "rules", "a sign, please"]
-step_2 = step_1 + ["which languages?"]
-clock_1 = ["tools", "it's 09:41", "rules"]
-clock_2 = ["tools", "it's 09:42", "rules", "a sign"]
+step_1 = ["tools", "system", "refund order 812"]
+step_2 = step_1 + ["why was it late?"]
+time_1 = ["tools", "it's 09:41", "system"]
+time_2 = ["tools", "it's 09:42", "system", "refund"]
 
-check("one card added", shared_prefix(step_1, step_2), 3)
-check("a clock in second place", shared_prefix(clock_1, clock_2), 1)
+check("one message added", shared_prefix(step_1, step_2), 3)
+check("a time in second place", shared_prefix(time_1, time_2), 1)
 check("nothing in common", shared_prefix(["a"], ["b", "a"]), 0)
 check("adding is fine", stays_still(step_1, step_2), True)
-check("a clock isn't", stays_still(clock_1, clock_2), False)
+check("a new time isn't", stays_still(time_1, time_2), False)
 check("nor is cutting the end off", stays_still(step_2, step_1), False)

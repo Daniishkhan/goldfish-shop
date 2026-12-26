@@ -1,13 +1,13 @@
-# The Goldfish Opens a Shop
+# Agent Runtimes from Scratch
 
-A guide to getting hired as a senior AI engineer, in Python. It's the sibling of *A Harness for a Goldfish* ([rusticgoldfish.quest](https://rusticgoldfish.quest)), and it's about the small set of primitives underneath agent runtimes and workflow engines such as LangGraph and Temporal. You build each one by hand, and then meet the real thing.
+A guide to getting hired as a senior AI engineer, in Python. It teaches in the same way as *A Harness for a Goldfish* ([rusticgoldfish.quest](https://rusticgoldfish.quest)), without the story, and it's about the small set of primitives underneath agent runtimes and workflow engines such as LangGraph and Temporal. You build each one by hand, and then meet the real thing.
 
-**Where it stands:** the plan, the style guide and the curriculum are agreed, and the site and the exercise runner work. The three pilot chapters (1, 17 and 30) are written, with their nine exercises, and are waiting for Dan's review. The other 57 come after that.
+**Where it stands:** the plan, the style guide and the curriculum are agreed, and the site and the exercise runner work. The three pilot chapters (1, 17 and 30) are written, with their nine exercises. Dan's first review cut the story, so they've been rewritten in plain engineering terms, and are waiting for a second look. The other 57 come after that. The title is a working one.
 
 ## Read in this order
 
 1. [PLAN.md](PLAN.md): what this is, the steps, and what's done
-2. [STYLE.md](STYLE.md): how it's written, who's in it, and the shape of a chapter
+2. [STYLE.md](STYLE.md): how it's written, and the shape of a chapter
 3. [CURRICULUM.md](CURRICULUM.md): all sixty chapters, one by one
 
 ## Things to type

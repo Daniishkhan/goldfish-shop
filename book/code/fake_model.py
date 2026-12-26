@@ -1,10 +1,9 @@
-"""Biscuit, pretending.
+"""A model that costs nothing, needs no key, and says exactly what you told it to.
 
-A model that costs nothing, needs no key, and says exactly what you told her to say.
-Give her a script, one item for each time she'll be asked:
+Give it a script, one item for each time it'll be asked:
 
-    fish = Fish(call("read_file", path="sign.txt"), "The sign says OPEN.")
-    fish.ask([{"role": "user", "content": "What does the sign say?"}])
+    model = FakeModel(call("read_file", path="log.txt"), "The build failed.")
+    model.ask([{"role": "user", "content": "What does the log say?"}])
 """
 
 from dataclasses import dataclass
@@ -27,7 +26,7 @@ class Reply:
 
 
 def call(name: str, **arguments) -> ToolCall:
-    """Something for the script: she asks for a tool."""
+    """Something for the script: the model asks for a tool."""
     return ToolCall(name, arguments)
 
 
@@ -36,15 +35,15 @@ def tokens(text: str) -> int:
     return max(1, round(len(text) / 4))
 
 
-class Fish:
+class FakeModel:
     def __init__(self, *script):
         self.script = list(script)
-        self.asked = []  # everything she's been shown, one item for each call
+        self.asked = []  # everything it's been shown, one item for each call
 
     def ask(self, messages: list[dict], tools: tuple = ()) -> Reply:
-        """Her next line. An exception in the script is raised, like a line that goes dead."""
+        """The next line of the script. An exception in the script is raised, like a call that fails."""
         if not self.script:
-            raise RuntimeError("the fish has nothing left to say: her script is too short")
+            raise RuntimeError("the fake model has nothing left to say: its script is too short")
         self.asked.append(list(messages))
         line = self.script.pop(0)
         if isinstance(line, Exception):

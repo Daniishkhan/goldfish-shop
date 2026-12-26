@@ -1,82 +1,82 @@
-@ number | When the lights go out
-Each step has two moments: it's done, and then it's written down. Six moments in all, and the power can fail after any of them. Find the *latest* one where the job isn't finished yet, and nothing has to be done twice.
+@ number | When the server dies
+Each step has two moments: it's done, and then it's recorded. Six moments in all, and the server can die after any of them. Find the *latest* one where the job isn't finished yet, and nothing has to be done twice.
 ```
--|POWER_FAILS_AFTER = 3  # <- change this number
-+|POWER_FAILS_AFTER = 4  # <- change this number
+-|DIES_AFTER = 3  # <- change this number
++|DIES_AFTER = 4  # <- change this number
 
-script = ["pick a town", "buy a ticket", "write a letter"]
+steps = ["look up order", "send refund", "send email"]
 
 
-def run(done, diary, fails_after=99):
+def run(done, history, dies_after=99):
     moment = 0
-    for step in script[len(diary) :]:
-        for place in (done, diary):  # do it, then write it down
+    for step in steps[len(history) :]:
+        for place in (done, history):  # do it, then record it
             place.append(step)
             moment += 1
-            if moment == fails_after:
+            if moment == dies_after:
                 return
 //////
-done, diary = [], []
-run(done, diary, POWER_FAILS_AFTER)
+done, history = [], []
+run(done, history, DIES_AFTER)
 before = len(done)
-run(done, diary)  # the lights come back
+run(done, history)  # a new worker picks it up
 print("done, in the end:", done)
 check("things done twice", len(done) - len(set(done)), 0)
-check("things done before the power went", before, 2)
+check("things done before it died", before, 2)
 ```
-hint: After an odd moment, something's been done that isn't in the diary yet.
-done: Half of the moments do no harm. The other half fall between doing a thing and writing it down, and no program can get rid of those.
+hint: After an odd moment, something's been done that isn't in the history yet.
+done: Half of the moments do no harm. The other half fall between doing a thing and recording it, and no program can get rid of those.
 @ bug | Written down too late
-The power goes just after the ticket is bought. When it comes back, the diary is empty, so nobody knows that anything was going on. Write the decision down first.
+The server dies just after the refund is sent. When the job is picked up, its history is empty, so nothing knows that a refund was under way. Record the decision first.
 ```
-def buy(diary: list[str], tickets: list[str], power_fails: bool) -> None:
-+|    diary.append("decided: buy ticket")
-    tickets.append("ferry")
-    if power_fails:
+def refund(history: list[str], sent: list[str], dies: bool) -> None:
++|    history.append("scheduled: refund")
+    sent.append("$40")
+    if dies:
         return  # everything after this is lost
--|    diary.append("decided: buy ticket")
-    diary.append("done: buy ticket")
+-|    history.append("scheduled: refund")
+    history.append("completed: refund")
 //////
-diary, tickets = [], []
-buy(diary, tickets, power_fails=True)
-check("tickets bought", len(tickets), 1)
-check("what the diary says", diary, ["decided: buy ticket"])
-diary = []
-buy(diary, tickets, power_fails=False)
-check("on a good day", diary, ["decided: buy ticket", "done: buy ticket"])
+history, sent = [], []
+refund(history, sent, dies=True)
+check("refunds sent", len(sent), 1)
+check("what the history says", history, ["scheduled: refund"])
+history = []
+refund(history, sent, dies=False)
+check("on a good day", history, ["scheduled: refund", "completed: refund"])
 ```
-hint: Which line has to come before the power can go?
-done: "Decided, and not done" is a clue that you can act on. An empty page isn't.
-@ build | Read it from the top
-This script is a generator. At each `yield` it asks for something, and stops until somebody sends it the answer.
+hint: Which line has to come before the server can die?
+done: "Scheduled, and not completed" is something you can act on. An empty history isn't.
+@ build | Replay it from the top
+This workflow is a generator. At each `yield` it asks for something, and stops until it's sent the result.
 
-Write `replay(workflow, diary)`. Start the script, and send it the answers in the diary, one by one. Give back `("asks", what)` with the first thing that has no answer yet, or `("finished", result)` if it gets to the end.
+Write `replay(workflow, history)`. Start the workflow, and send it the results in the history, one by one. Give back `("asks", what)` with the first thing that has no result yet, or `("finished", result)` if it gets to the end.
 ```
-def trip():
-    town = yield "which town?"
-    ticket = yield f"a ticket to {town}"
-    return f"{ticket}, for {town}"
+def refund_job():
+    amount = yield "how much?"
+    refund = yield f"send {amount}"
+    return f"{refund}, for {amount}"
 
 
-def replay(workflow, diary: list[str]) -> tuple[str, str]:
+def replay(workflow, history: list[str]) -> tuple[str, str]:
 -|    return ("", "")  # <- write this part
-+|    script = workflow()
++|    job = workflow()
 +|    try:
-+|        what = next(script)
-+|        for answer in diary:
-+|            what = script.send(answer)
++|        what = next(job)
++|        for result in history:
++|            what = job.send(result)
 +|    except StopIteration as end:
 +|        return ("finished", end.value)
 +|    return ("asks", what)
 //////
-check("an empty diary", replay(trip, []), ("asks", "which town?"))
+check("no history", replay(refund_job, []), ("asks", "how much?"))
 
-diary = ["Northquay"]
-check("one answer", replay(trip, diary), ("asks", "a ticket to Northquay"))
-check("and again", replay(trip, diary), ("asks", "a ticket to Northquay"))
+history = ["$40"]
+check("one result", replay(refund_job, history), ("asks", "send $40"))
+check("and again", replay(refund_job, history), ("asks", "send $40"))
 
-diary.append("ticket 1")
-check("all of them", replay(trip, diary), ("finished", "ticket 1, for Northquay"))
+history.append("re_1")
+check("all of them", replay(refund_job, history), ("finished", "re_1, for $40"))
 ```
-hint: `script = workflow()` makes it, and `next(script)` runs it as far as the first `yield`. `script.send(answer)` hands over an answer, and gives you what it asks for next. At the end it raises `StopIteration`, and the result is in that error's `.value`.
+hint: `job = workflow()` makes it, and `next(job)` runs it as far as the first `yield`. `job.send(result)` hands over a result, and gives you what it asks for next. At the end it raises `StopIteration`, and the return value is in that error's `.value`.
 done: That's the heart of a durable engine, in nine lines. The function was thrown away and started again each time, and it always knew where it was.

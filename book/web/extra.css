@@ -8,7 +8,7 @@
 
 @layer parts{
   /* In the wild: the same thing, in the frameworks */
-  .wild{margin:2.4em 0;padding:1.2rem 1.5rem 1.1rem;border-radius:1.1rem;border:2px solid var(--water);background:var(--raised)}
+  .wild{margin:2.4em 0;padding:1.2rem 1.5rem 1.1rem;border-radius:1.1rem;border:2px solid var(--teal);background:var(--raised)}
   .wild h2,.aloud h2{margin:0 0 .5em;font-size:1.32em}
   .wild ul{padding-left:1.2em;margin-bottom:.6em} .wild p{margin:0 0 .7em} .wild>:last-child{margin-bottom:0}
   .wild .stamp{font:500 .9375rem/1.45 var(--head);color:var(--soft)}
@@ -20,7 +20,7 @@
   .aloud details>div{padding-bottom:.5rem}
 
   /* Programs that need the real thing, on your own machine */
-  .code.local .codebar{border-left:.4rem solid var(--brass);padding-left:.85rem} .code .howto{margin:0;padding:.7rem 1.25rem .9rem;border-top:2px solid var(--page);font:500 .9375rem/1.45 var(--head);color:var(--soft)} .howto code{color:var(--ink)}
+  .code.local .codebar{border-left:.4rem solid var(--amber);padding-left:.85rem} .code .howto{margin:0;padding:.7rem 1.25rem .9rem;border-top:2px solid var(--page);font:500 .9375rem/1.45 var(--head);color:var(--soft)} .howto code{color:var(--ink)}
 
   /* Chapters that aren't written yet */
   .band .soon,#toc .soon{display:grid;grid-template-columns:2.6rem 1fr;gap:0 .4rem;padding:.7rem 0}
@@ -31,7 +31,7 @@
   .turn .wait b{display:block}
   .hid{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-  /* Nine parts, so nine depths of water */
+  /* Nine parts, so nine shades, from light to dark */
   :root{
     --b1:light-dark(#c5e5e7,#174552);--b2:light-dark(#b1dadd,#15414e);--b3:light-dark(#9fd0d5,#143d4a);--b4:light-dark(#8ac3ca,#123946);--b5:light-dark(#76b5bd,#113542);
     --b6:light-dark(#1f6472,#0e2d39);--b7:light-dark(#17505e,#0b2530);--b8:light-dark(#0e3845,#081c25);--b9:light-dark(#092833,#05141b)
@@ -39,12 +39,9 @@
   .band.b4,.band.b5{color:light-dark(#10303b,#e3f0f0)}
   .b8{background:var(--b8)} .b9{background:var(--b9)} .band.b8,.band.b9{color:#e6f3f3}
   .colophon{background:var(--b9)}
-  /* The workshop on the quay */
-  .shop .wall{fill:light-dark(#fffaf0,#2b5562)} .shop .roof2{fill:var(--water)} .shop .wood{fill:light-dark(#2f5a66,#17404d)} .shop .pane{fill:light-dark(#fbe7b3,#ffe39c)} .shop .awn{fill:var(--fish)} .shop .awn2{fill:light-dark(#fff3e6,#f3dcc8)} .shop .sign{fill:light-dark(#14313b,#dceaea)} .shop text{font:700 17px var(--head);fill:light-dark(#f4faf9,#0d2731);letter-spacing:.06em}
 }
 @layer play{
-  .script{list-style:none;margin:1rem 0;padding:.4rem 1.1rem;background:var(--code);border-radius:.8rem} .script li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 1rem;margin:0;padding:.55rem 0 .55rem 1.6rem;position:relative;color:var(--soft)} .script li+li{border-top:2px solid var(--raised)}
-  .script li::before{content:"";position:absolute;left:.1rem;top:.98rem;width:.7rem;height:.7rem;border:2px solid var(--metal2);border-radius:50%} .script .read{color:var(--ink)} .script .read::before{background:var(--fish);border-color:var(--fish)} .script b{color:var(--weed);font-weight:600}
+  .steps{list-style:none;margin:1rem 0;padding:.4rem 1.1rem;background:var(--code);border-radius:.8rem} .steps li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 1rem;margin:0;padding:.55rem 0 .55rem 1.6rem;position:relative;color:var(--soft)} .steps li+li{border-top:2px solid var(--raised)}
+  .steps li::before{content:"";position:absolute;left:.1rem;top:.98rem;width:.7rem;height:.7rem;border:2px solid var(--metal2);border-radius:50%} .steps .did-it{color:var(--ink)} .steps .did-it::before{background:var(--orange);border-color:var(--orange)} .steps b{color:var(--green);font-weight:600}
 }
-.home .bed{background:var(--b9)}
 @media print{.wild,.aloud{break-inside:avoid}}

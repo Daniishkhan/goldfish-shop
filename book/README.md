@@ -35,7 +35,7 @@ If anything's wrong, the build says what, and leaves the exercise files alone. I
 | | |
 | --- | --- |
 | `chapters/`, `exercises/`, `glossary.txt` | The words. Three chapters so far: 1, 17 and 30 |
-| `code/` | Python that chapters share: `check`, and `fish.py`, the pretend fish |
+| `code/` | Python that chapters share: `check`, and `fake_model.py`, a model that follows a script |
 | `build.mjs`, `build/` | The build. Drawings are in `build/figures.mjs` |
 | `web/` | Styles, fonts, and the scripts in the page. Things to play with are in `web/play.js` |
 | `sample/` | A small book for testing the build. None of it is in the real one |
@@ -46,4 +46,4 @@ Programs in the page run in the reader's browser, with [Pyodide](https://pyodide
 
 A program marked `python local` needs the real LangGraph, or real concurrency. The page shows it, and says which version it was run with, and the reader runs it on their own machine.
 
-The look, the drawings and much of the build come from *A Harness for a Goldfish*. The fonts are under the SIL Open Font License, and their licences are beside them.
+The look and much of the build come from *A Harness for a Goldfish*. The fonts are under the SIL Open Font License, and their licences are beside them.
