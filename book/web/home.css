@@ -52,5 +52,5 @@ body.home{--b1:light-dark(#c5e5e7,#174552)}
 }
 @media(max-width:899px){.dive .band header,.below .lede{padding-right:3.4rem} .home .title{padding-bottom:21rem} .diver::after{width:15rem;height:15rem} .band .t{font-size:1.25rem} .diver{top:46vh}}
 /* The shop stands where the first book had open sea, so the title needs more room above it */
-@media(min-width:900px){.home .title{padding-bottom:16rem}}
+@media(min-width:900px){.home .title{padding-bottom:16rem} .home .title .go{max-width:34rem}}
 @media(max-width:620px){.shop{display:none}}
