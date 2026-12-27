@@ -88,3 +88,4 @@
   .bars.wide i{width:100%;background:linear-gradient(90deg,var(--teal) var(--w,0%),var(--orange) 0)}
   .chart .hold{fill:none;stroke:var(--metal2);stroke-width:3} .chart .beat{fill:var(--metal2)} .chart .who{fill:var(--ink);font-weight:600} .play svg+.row{margin-top:.4rem} .play input:disabled{opacity:.4} .play label:has(input:disabled){color:var(--soft)}
 }
+  .wild .code{margin-inline:0}
