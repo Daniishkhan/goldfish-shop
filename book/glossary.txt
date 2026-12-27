@@ -210,10 +210,11 @@
 52|smoke suite|A small, fast set of tests that runs on every change. It catches what's plainly broken in about a minute, so that nobody has to wait for the big set.|smoke suite,smoke suites
 52|shadow run|Giving a new version real requests while customers only see the old version's answers. Its tools have to be swapped too, or it still sends real emails.|shadow run,shadow runs
 52|A/B test|Giving one half of your customers the new version and the other half the old one, and comparing what they do. It tells you whether the change helped them, which no test of your own can.|A/B test,A/B tests
-53|fine-tuning|Training a finished model a bit further on your own examples. It changes how the model behaves, and it's a poor way to teach it facts that change.|fine-tuning,fine-tune,fine-tuned
-53|loss|One number for how wrong a model was on its training examples. Training makes it go down, and if it goes down only on the examples it has seen, the model is learning them by heart.|training loss,validation loss
-53|LoRA|A cheap way to fine-tune: leave the big model as it is, and train a small add-on beside it. One big model can then serve many customers, each with their own add-on.|LoRA
-53|adapter|The small add-on that LoRA trains. It's a file of a few megabytes to a few hundred, and you can swap it without loading the big model again.|adapter,adapters
+53|fine-tuning|Training a finished model a bit further, on examples of your own. It changes how the model does things. It's a poor way to teach it facts, because a fact that changes can't be updated in there.|fine-tuning,fine-tune,fine-tuned
+53|loss|One number for how wrong a model was on some examples. Training makes it smaller. Measure it on examples that you kept back as well, or you won't notice when the model starts learning the others by heart.|training loss,validation loss
+53|overfitting|Learning the training examples by heart, and not what they have in common. The model looks better and better on those, and gets worse on everything new. Examples that you keep back show you when it starts.|overfitting,overfit
+53|LoRA|A cheap way to fine-tune: leave the big model as it is, and train a small add-on beside it. One big model can then serve many customers, each with an add-on of their own.|LoRA
+53|adapter|The small add-on that LoRA trains. It's a file of a few megabytes to a few hundred, and you can swap it without loading the big model again. It only fits the model that it was trained on.|adapter,adapters
 53|rank|The setting for how big a LoRA add-on is. A higher one can learn more, takes more memory, and learns by heart more easily.|LoRA rank
 54|teacher|The large model whose answers a smaller one is trained on.|teacher model,teacher models
 54|student|The small model that's trained to answer like a larger one.|student model,student models

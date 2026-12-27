@@ -557,14 +557,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ## Part 8. Changing the model
 
-### 53. Prompt, retrieve or fine-tune?
-*What each one changes, and LoRA in a page.*
-- **Opener:** A team fine-tunes a model on its price list. The prices change in a week. The model goes on quoting the old ones, fluently, and there's no row to update.
-- **Primitive:** What each one changes: prompts for what you want, retrieval for what's true, training for how it's done. How training works, in a page: guess, measure, nudge. LoRA as two thin matrices beside a frozen one.
-- **Sum:** One 4,096 by 4,096 weight matrix is 16.8 million numbers. Its two rank-8 LoRA matrices are 65,536: 0.4% of that.
-- **Exercises:** 1. Change the rank, and count the numbers. 2. Sort eight complaints into prompt, retrieval and training. 3. Build one LoRA layer with lists, and show that it begins by changing nothing.
-- **Out loud:** When would you fine-tune? You fine-tuned, and a better base model came out: now what?
-- **In the wild:** PEFT for LoRA, and fine-tuning as a service from several providers.
+### 53. Train the habit, look up the fact
+*What a prompt, a lookup and training each change, LoRA in a page, and a model that remembers June's prices.*
+- **Opener:** A supplier trains its quoting model on 4,000 old quotes, so that it writes like the best people on the sales desk. On 1 July the prices go up. For three weeks, 270 quotes a day go out with June's price. July's was in the prompt every time, and the test still says 99%.
+- **Primitive:** What each one changes: prompts for what you want, a lookup for what's true, training for how it's done. Guess, measure, nudge. LoRA as two thin matrices beside a frozen one. Then the hole: an old answer with no price row beside it teaches the price as well. Let code write the number, or make up the facts in the examples. The swap test, which changes the fact in the prompt and sees whether the answer follows.
+- **Sum:** A model that writes 3,000 quotes a day was trained on old quotes about the best-selling parts, which get 60% of the questions. Then 30% of prices go up. That's 540 quotes a day where it remembers an old price. If it goes by memory in half of them, 270 are wrong, with the right price in the prompt each time. If a third are accepted, at $40 too little, that's $3,600 a day, and $54,000 in 15 working days.
+- **Exercises:** 1. Choose the smallest rank that's good enough. 2. Find the bug: it keeps the round that knows the examples by heart. 3. Fill in one LoRA layer that begins by changing nothing. 4. Fix the pull request that turns old quotes into examples. 5. Build the choice between a trained model and a newer one with a prompt.
+- **Out loud:** Our sales desk sends 3,000 quotes a day in its own style, and we have all the old ones: should we fine-tune? You fine-tuned, and a better base model came out: now what?
+- **In the wild:** OpenAI ended self-serve fine-tuning on 15 December 2026, and Fireworks takes no new managed jobs. Google Cloud, Bedrock (its own Nova models), Microsoft Foundry and Together still do. PEFT and vLLM for doing it yourself.
 - **Paper:** *LoRA* (Hu et al., 2021): freeze the model, and train a tiny fraction beside it.
 
 ### 54. A smaller model for the same job
@@ -750,7 +750,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 50 | error analysis, failure mode |
 | 51 | implicit signal, stratified sample, eval flywheel |
 | 52 | eval gate, CI, smoke suite, shadow run, A/B test |
-| 53 | fine-tuning, loss, LoRA, adapter, rank |
+| 53 | fine-tuning, loss, overfitting, LoRA, adapter, rank |
 | 54 | teacher, student, distillation, synthetic data, cascade, data leakage |
 | 55 | interview loop |
 | 56 | design round, envelope sum |

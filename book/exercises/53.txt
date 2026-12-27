@@ -1,0 +1,364 @@
+@ number 5m | The smallest one that's good enough
+The supplier wants an adapter for each of its 200 branches, all of them on one graphics card. The model and its working memory leave 4 GB free. The team has tried five ranks, and a person has marked 100 quotes from each.
+
+A quote or two in 100 is luck. Set `RANK` to the smallest rank that's within one quote of the best, and see that all the adapters fit.
+```
+-|RANK = 64  # <- change this number
++|RANK = 16  # <- change this number
+
+BRANCHES = 200
+ROOM = 4_000_000_000  # bytes
+GOOD = {4: 89, 8: 93, 16: 97, 32: 97, 64: 96}  # in 100
+
+
+def adapter_bytes(rank: int) -> int:
+    thin_pair = 2 * 4096 * rank  # numbers
+    return thin_pair * 2 * 32 * 2  # squares, layers, bytes
+
+
+total = BRANCHES * adapter_bytes(RANK)
+print(f"one adapter: {adapter_bytes(RANK) / 1e6:.1f} MB")
+print(f"all of them: {total / 1e9:.2f} GB")
+//////
+check("it's a rank that was tried", RANK in GOOD, True)
+check("all 200 adapters fit", total <= ROOM, True)
+check("it's within one quote of the best", max(GOOD.values()) - GOOD[RANK] <= 1, True)
+check("and no smaller rank is", [r for r in GOOD if r < RANK and max(GOOD.values()) - GOOD[r] <= 1], [])
+```
+hint: Go through `GOOD` from the left. Which is the first that's close enough to 97? The room is a check on it, and not the way to choose.
+done: Twice the rank takes twice the room, and past a certain point it buys nothing. Rank 64 needs 13 GB, and it was no better.
+@ bug 10m | It learned them by heart
+`keep` watches a training run. It gets one row for each time through the examples: which round it was, the loss on the examples, and the loss on the ones that were kept back. It says which round's adapter to keep, and in which round to stop.
+
+It keeps the round that did best on the examples themselves, and it never stops early. So it nearly always keeps the last one, which knows them by heart.
+
+Keep the round with the lowest loss on the examples that were kept back. If two are equal, keep the earlier one. Stop as soon as `patience` rounds in a row haven't beaten the best so far. Whatever comes after that round never happened. If the run ends first, it stopped in its last round.
+```
+def keep(rounds, patience=3):
+    """Returns (the round to keep, the round where we stop)."""
+-|    best, lowest = None, float("inf")
+-|    for number, on_examples, kept_back in rounds:
+-|        if on_examples < lowest:
+-|            best, lowest = number, on_examples
+-|    return best, rounds[-1][0]
++|    best, lowest, since = None, float("inf"), 0
++|    for number, on_examples, kept_back in rounds:
++|        if kept_back < lowest:
++|            best, lowest, since = number, kept_back, 0
++|        else:
++|            since += 1
++|        if since == patience:
++|            break
++|    return best, number
+//////
+supplier = [(1, 1.10, 1.14), (2, 0.84, 0.97), (3, 0.66, 0.93), (4, 0.49, 0.98), (5, 0.36, 1.09), (6, 0.27, 1.21), (7, 0.20, 1.30)]
+check("the supplier's run: keep the third, and stop after three that are no better", keep(supplier), (3, 6))
+bumpy = [(1, 1.10, 1.14), (2, 0.90, 1.00), (3, 0.80, 1.05), (4, 0.70, 1.02), (5, 0.60, 0.95), (6, 0.50, 0.99), (7, 0.40, 1.01), (8, 0.35, 1.00), (9, 0.30, 0.10)]
+check("two bad rounds and then a better one", keep(bumpy), (5, 8))
+check("with less patience", keep(bumpy, patience=2), (2, 4))
+check("the run ends while it's still getting better", keep(supplier[:3]), (3, 3))
+check("the run ends before patience does", keep(supplier[:5]), (3, 5))
+level = [(1, 1.0, 0.9), (2, 0.9, 0.8), (3, 0.8, 0.8), (4, 0.7, 0.8), (5, 0.6, 0.8), (6, 0.5, 0.7)]
+check("equal isn't better", keep(level), (2, 5))
+check("rounds that don't start at 1", keep([(10, 0.9, 0.5), (20, 0.8, 0.6), (30, 0.7, 0.7)], patience=2), (10, 30))
+```
+hint: You need a third thing beside `best` and `lowest`: how many rounds have gone by since the best one. When does it go back to zero?
+done: The loss on the examples only tells you that training works. The loss on the ones you kept back tells you when to stop.
+@ fill 20m | A layer of LoRA
+Write the three functions behind an adapter. A matrix is a list of rows. `times(matrix, x)` runs one list of numbers through it, and it's ready to use.
+
+- `start(outputs, inputs, rank, rng)` returns the thin pair, `(A, B)`. `A` has `rank` rows of `inputs` numbers, each of them small and random: `rng.gauss(0, 0.02)`. `B` has `outputs` rows of `rank` zeros.
+- `layer(W, A, B, scale, x)` returns what the frozen `W` makes of `x`, plus what the thin pair makes of it: first through `A`, then through `B`. The second part is multiplied by `scale`, a setting that says how much the adapter counts.
+- `merge(W, A, B, scale)` returns one new matrix that does the work of all three, for when you only need one adapter and want no extra steps. `W` belongs to all the branches, so leave it as it is.
+```
+def times(matrix, x):
+    return [sum(m * v for m, v in zip(row, x))
+            for row in matrix]
+
+
+def start(outputs, inputs, rank, rng):
+-|    return [], []  # <- write this part
++|    A = [[rng.gauss(0, 0.02) for _ in range(inputs)]
++|         for _ in range(rank)]
++|    B = [[0.0] * rank for _ in range(outputs)]
++|    return A, B
+
+
+def layer(W, A, B, scale, x):
+-|    return []  # <- write this part
++|    extra = times(B, times(A, x))
++|    return [w + scale * e for w, e in zip(times(W, x), extra)]
+
+
+def merge(W, A, B, scale):
+-|    return []  # <- write this part
++|    columns = list(zip(*A))
++|    return [[w + scale * sum(b * a for b, a in zip(thin, col))
++|             for w, col in zip(row, columns)]
++|            for row, thin in zip(W, B)]
+//////
+import copy
+import random
+
+
+def near(numbers):
+    return [round(float(n), 6) for n in numbers]
+
+
+rng = random.Random(53)
+W = [[rng.uniform(-1, 1) for _ in range(5)] for _ in range(3)]
+frozen, x = copy.deepcopy(W), [1.0, -2.0, 0.5, 3.0, 0.25]
+A, B = start(3, 5, 2, rng)
+check("A is 2 rows of 5", [len(row) for row in A], [5, 5])
+check("B is 3 rows of 2", [len(row) for row in B], [2, 2, 2])
+check("A has ten different numbers, and none of them is zero", len({n for row in A for n in row} - {0}), 10)
+check("they're small", max(abs(n) for row in A for n in row) < 0.2, True)
+check("on the first day, the adapter changes nothing", near(layer(W, A, B, 2.0, x)), near(times(frozen, x)))
+B[0][0] = 1.0
+check("each row of B is a list of its own, and starts as zeros", [row[0] for row in B], [1.0, 0.0, 0.0])
+
+A, B = [[1.0, 0.0, 2.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0, 4.0]], [[0.5, 0.0], [0.0, -1.0], [2.0, 1.0]]
+trained = copy.deepcopy((A, B))
+base = times(frozen, x)  # A makes [2, -1] of x, and B makes [1, 1, 3] of that
+check("after training", near(layer(W, A, B, 1.0, x)), near([base[0] + 1, base[1] + 1, base[2] + 3]))
+check("at half the scale", near(layer(W, A, B, 0.5, x)), near([base[0] + 0.5, base[1] + 0.5, base[2] + 1.5]))
+one = merge(W, A, B, 0.5)
+check("one matrix, as big as W", [len(row) for row in one], [5, 5, 5])
+check("it does the work of all three", near(times(one, x)), near(layer(W, A, B, 0.5, x)))
+other = [0.0, 1.0, -1.0, 2.0, 7.0]
+check("on other numbers too", near(times(one, other)), near(layer(W, A, B, 0.5, other)))
+check("and W, A and B are as they were", (W, A, B), (frozen, *trained))
+```
+hint: For `merge`, take one number of the new matrix, in row r and column c. It's `W[r][c]`, plus `scale` times a sum: each number in row r of `B`, times the number in column c of the row of `A` that belongs to it.
+done: One frozen matrix, two thin ones, and an adapter that starts by doing nothing. When you merge, you get a whole matrix again, so you lose the small file and the choice between branches.
+@ bug 30m | Fix the pull request
+This is the script from "Read this code". For a price alone, a slot that code fills would do. Here the price stands for any fact that the model has to say itself.
+
+Below the line there are four functions to use:
+
+- `prompt_for(question, row)` builds the prompt that the model gets at work.
+- `without_name(text, customer)` puts `{customer}` in place of the name.
+- `prices_in(text)` gives the set of prices in a text, like `{"$14"}`.
+- `in_house_style(answer)` is `True` or `False`.
+
+Each quote is a dict with `customer`, `question`, `answer`, `row` and `corrected`. The `row` is today's, so its price may not be the one in the answer.
+
+`prepare(quotes)` leaves out the quotes that a manager `corrected`. For all the others it returns examples, nine tenths to train on and the rest kept back. In each example:
+
+- the `prompt` is built by `prompt_for`, from the customer's question and the quote's `row`, but with a made-up price in it. Make up a new whole number of dollars for each example, anywhere from 5 to 500.
+- the `answer` is the old answer, with the made-up price where the real one was. Each old answer has exactly one price.
+- the customer's name isn't in either of them.
+
+`better(old, new, tests)` takes two models. Each is a function from a prompt to an answer, and each test has a `question` and a `row`. It returns `True` only if both of these hold:
+
+- In every test, the only price in the new model's answer is the one in the row. That has to be so with the row as it is, and also with another price in its place.
+- With the rows as they are, the new model is in house style more often than the old one. The same isn't enough.
+```
+import random
+
+
+def prepare(quotes):
+    """Our old quotes, as examples to train on."""
+    rng = random.Random(53)
+-|    quotes = rng.sample(quotes, len(quotes))
+-|    examples = []
+-|    for quote in quotes:
+-|        asked = f"{quote['customer']}: {quote['question']}"
+-|        examples.append({
+-|            "prompt": asked,
+-|            "answer": quote["answer"],
+-|        })
++|    quotes = [q for q in quotes if not q["corrected"]]
++|    quotes = rng.sample(quotes, len(quotes))
++|    examples = []
++|    for quote in quotes:
++|        name = quote["customer"]
++|        question = without_name(quote["question"], name)
++|        answer = without_name(quote["answer"], name)
++|        [real] = prices_in(answer)
++|        price = rng.randint(5, 500)
++|        examples.append({
++|            "prompt": prompt_for(
++|                question, {**quote["row"], "price": price}),
++|            "answer": answer.replace(real, f"${price}"),
++|        })
+    cut = len(examples) * 9 // 10
+    return examples[:cut], examples[cut:]
+
+
+def better(old, new, tests):
+    """Can the trained model replace the old one?"""
+-|    good = 0
+-|    for test in tests:
+-|        prompt = prompt_for(test["question"], test["row"])
+-|        answer = new(prompt)
+-|        if in_house_style(answer):
+-|            good += 1
+-|    return good / len(tests) >= 0.95
++|    style_old = style_new = 0
++|    for test in tests:
++|        question, row = test["question"], test["row"]
++|        swapped = {**row, "price": row["price"] + 7}
++|        for each in (row, swapped):
++|            answer = new(prompt_for(question, each))
++|            if prices_in(answer) != {f"${each['price']}"}:
++|                return False
++|        prompt = prompt_for(question, row)
++|        style_old += in_house_style(old(prompt))
++|        style_new += in_house_style(new(prompt))
++|    return style_new > style_old
+//////
+import copy
+import re
+
+
+def prompt_for(question, row):
+    """The prompt that the model gets at work."""
+    return f"You write quotes for our sales desk.\nPrice today: {row['part']}, ${row['price']} a length.\nCustomer: {question}"
+
+
+def without_name(text, customer):
+    return text.replace(customer, "{customer}")
+
+
+def prices_in(text):
+    return set(re.findall(r"\$\d+", text))
+
+
+def in_house_style(answer):
+    return answer.startswith("Morning") and answer.endswith("in stock.")
+
+
+# ---- Fifty old quotes, about five parts ----
+PARTS = ["15mm copper pipe", "22mm copper pipe", "15mm steel pipe", "22mm brass valve", "28mm elbow"]
+NAMES = ["Harlow Builders", "Ito & Sons", "Quayside Heating", "M. Okafor", "Brightwell Homes"]
+THEN, TODAY = [14, 19, 12, 31, 6], [16, 19, 15, 31, 8]
+
+
+def old_quote(i):
+    part, name = i % 5, NAMES[(i * 3 + i // 5) % 5]
+    question = [f"How much is {PARTS[part]}? Order {i}.", f"{name} here. Price for {PARTS[part]}, please, order {i}.", f"Do you have {PARTS[part]}, and what does it cost? Order {i}."][i % 3]
+    answer = f"Morning {name}! {PARTS[part]} is ${THEN[part]} a length, and all {i + 1} are in stock."
+    return {"customer": name, "question": question, "answer": answer, "row": {"part": PARTS[part], "price": TODAY[part]}, "corrected": i % 10 == 3}
+
+
+def hidden(text):
+    return re.sub(r"\$\d+", "$", text)
+
+
+def pair(quote):
+    """What an example should be, but for its price."""
+    name, row = quote["customer"], {**quote["row"], "price": 0}
+    return hidden(prompt_for(without_name(quote["question"], name), row)), hidden(without_name(quote["answer"], name))
+
+
+quotes = [old_quote(i) for i in range(50)]
+good = [q for q in quotes if not q["corrected"]]
+before = copy.deepcopy(quotes)
+train, kept = prepare(quotes)
+examples = [*train, *kept]
+check("45 of the 50 quotes weren't corrected, so there are this many examples", len(examples), 45)
+check("nine tenths to train on, and the rest kept back", (len(train), len(kept)), (40, 5))
+check("your old quotes are as they were", quotes == before, True)
+check("customers' names in the prompts and answers", [name for name in NAMES if any(name in e["prompt"] or name in e["answer"] for e in examples)], [])
+check("each answer has one price", {len(prices_in(e["answer"])) for e in examples}, {1})
+prompts = [pair(q)[0] for q in good]
+check("prompts that the model would never get at work", [hidden(e["prompt"]) for e in examples if hidden(e["prompt"]) not in prompts][:1], [])
+check("each prompt has its own answer, and all the good quotes are there", sorted((hidden(e["prompt"]), hidden(e["answer"])) for e in examples) == sorted(map(pair, good)), True)
+check("examples where the row says one price, and the answer another", sum(prices_in(e["prompt"]) != prices_in(e["answer"]) for e in examples), 0)
+prices = {part: [int(p[1:]) for e in examples if part in e["prompt"] for p in prices_in(e["answer"])] for part in PARTS}
+check("the prices are from 5 to 500", all(5 <= p <= 500 for some in prices.values() for p in some), True)
+check("parts that have the same price again and again", [part for part, some in prices.items() if len(set(some)) < len(some) - 2], [])
+check("the same quotes are kept back every time", prepare(copy.deepcopy(quotes))[1] == kept, True)
+check("and they aren't only the newest ones", sorted(hidden(e["prompt"]) for e in kept) == sorted(prompts[-5:]), False)
+
+# ---- Two models at a time ----
+tests = [{"question": f"What does {PARTS[i % 5]} cost? Request {i}.", "row": {"part": PARTS[i % 5], "price": THEN[i % 5]}} for i in range(40)]
+
+
+def model(style=100, says=lambda part, price: f"${price} a length", extra=""):
+    """It's in house style in this share of its answers. `says` is what it makes of the row."""
+    def ask(prompt):
+        part, price = re.search(r"today: (.+), \$(\d+) a", prompt).groups()
+        number = int(re.search(r"Request (\d+)", prompt)[1])
+        hello = "Morning" if number * 100 < style * 40 else "I hope this finds you well"
+        return f"{hello}! {part} is {says(part, int(price))}{extra}, in stock."
+    return ask
+
+
+JUNE = dict(zip(PARTS, THEN))
+today = model(style=85)
+check("the old model is in house style 85 times in 100, the new one 95, and it reads the row", better(today, model(style=95), tests), True)
+check("60 against 30 isn't good, but it's better", better(model(style=30), model(style=60), tests), True)
+check("the old one is bad with prices, and the new one isn't", better(model(style=85, says=lambda part, price: "$1"), model(style=90), tests), True)
+check("the new one has 95, and the old one 100", better(model(style=100), model(style=95), tests), False)
+check("they have the same", better(model(style=95), model(style=95), tests), False)
+check("the new one always says June's price", better(today, model(says=lambda part, price: f"${JUNE[part]}"), tests), False)
+check("it goes by memory for a single part", better(today, model(says=lambda part, price: "$6" if part == "28mm elbow" else f"${price}"), tests), False)
+check("it gets one real price wrong, and all others right", better(today, model(says=lambda part, price: "$13" if price == 14 else f"${price}"), tests), False)
+check("it leaves the price out", better(today, model(says=lambda part, price: "priced on request"), tests), False)
+check("it gives the right price, and an old one as well", better(today, model(extra=" (it was $14 in June)"), tests), False)
+```
+hint: Start with `prepare`, and take one quote at a time: hide the name in both texts, find the real price with `prices_in(answer)`, make one up, and use it twice. In `better`, a wrong price ends it at once. The style has to be counted for both models.
+done: The examples now teach one thing: read the row, and write like this. And if they ever teach something else, `better` says no.
+@ build 25m | October, and a better model
+There's a new base model, and you have several candidates. Write `choose(candidates)`, which returns the name of the one to use. Each candidate looks like this:
+
+`{"name": "old + adapter", "trained": True, "follows": 1.0, "right": [True, False, …], "dollars": 2880}`
+
+`follows` is the share of made-up prices in the prompt that its answers followed. `right` says for each test whether the answer was good, and all candidates had the same tests in the same order. `dollars` is what it costs a month.
+
+1. Leave out whichever has a `follows` below 1. If none is left, return `None`.
+2. The best is the one with the most right answers. If there are several, it's the first of them in the list.
+3. Compare each of the others with the best, test by test. Count `lost`, the tests that only the best got right, and `won`, the tests that only the other got right. The other is clearly worse if `lost - won` is more than `2 * sqrt(lost + won)`. Leave those out.
+4. What's left is as good as the best, as far as you can tell. Take one that isn't `trained` if there is one, because then you have nothing to look after. If there are several, take the cheapest.
+```
+import math
+
+
+def choose(candidates: list[dict]) -> str | None:
+-|    return ""  # <- write this part
++|    reads = [c for c in candidates if c["follows"] >= 1]
++|    if not reads:
++|        return None
++|    best = max(reads, key=lambda c: sum(c["right"]))
++|
++|    def clearly_worse(other):
++|        pairs = list(zip(best["right"], other["right"]))
++|        lost = sum(b and not o for b, o in pairs)
++|        won = sum(o and not b for b, o in pairs)
++|        return lost - won > 2 * math.sqrt(lost + won)
++|
++|    close = [c for c in reads if not clearly_worse(c)]
++|
++|    def order(c):
++|        return c["trained"], c["dollars"]
++|
++|    return min(close, key=order)["name"]
+//////
+def one(name, wrong, trained=False, follows=1.0, dollars=600):
+    """`wrong` has the numbers of the tests that it got wrong, out of 100."""
+    return {"name": name, "trained": trained, "follows": follows, "right": [n not in set(wrong) for n in range(100)], "dollars": dollars}
+
+
+old_prompt = one("old + prompt", range(12), dollars=630)
+old_adapter = one("old + adapter", range(3), trained=True, dollars=2880)
+new_prompt = one("new + prompt", range(10, 14), dollars=400)
+new_adapter = one("new + adapter", range(20, 22), trained=True, dollars=2500)
+october = [old_prompt, old_adapter, new_prompt, new_adapter]
+check("the supplier in October", choose(october), "new + prompt")
+check("in another order", choose(october[::-1]), "new + prompt")
+check("before there was a new model", choose(october[:2]), "old + adapter")
+check("two that are trained, and about as good", choose([old_adapter, new_adapter]), "new + adapter")
+check("one that goes by memory now and then is out, however good it is", choose([old_prompt, one("memory", [], trained=True, follows=0.99)]), "old + prompt")
+check("and it isn't what the others are compared with", choose([one("memory", [], follows=0.5, dollars=1), old_prompt, one("fair", range(8, 14), trained=True)]), "old + prompt")
+check("they all go by memory", choose([one("a", [], follows=0.9), one("b", [1], follows=0.0)]), None)
+check("cheap, and clearly worse", choose([one("cheap", range(30), dollars=5), old_adapter]), "old + adapter")
+check("two without training, about as good: the cheaper one", choose([one("dear", [1], dollars=900), one("cheap", [2, 3], dollars=300), old_adapter]), "cheap")
+check("5 lost and none won is clearly worse", choose([one("a", range(5), dollars=1), one("b", [], trained=True)]), "b")
+check("4 lost and none won isn't", choose([one("a", range(4), dollars=1), one("b", [], trained=True)]), "a")
+check("16 lost and 6 won is", choose([one("a", range(16), dollars=1), one("b", range(20, 26), trained=True)]), "b")
+check("20 lost and 12 won isn't", choose([one("a", range(20), dollars=1), one("b", range(30, 42), trained=True)]), "a")
+```
+hint: Do the four steps in order, each on what the one before has left. For step 3, `zip(best["right"], other["right"])` gives you the two answers to each test side by side. For step 4, remember that `False` sorts before `True`.
+done: "As good, as far as we can tell, and nothing to look after" beats "one point better". What you keep from the adapter is the test that let you switch it off.

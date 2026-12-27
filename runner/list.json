@@ -3154,5 +3154,65 @@
     "hint": "In `shadow`, each version gets a tool object of its own, and only the new one needs a `try`. For `to_read`, write three small functions: how much money a list wanted, whether two lists differ, and what to sort by. Python sorts pairs by their first part and then by the second, and `False` comes before `True`.",
     "done": "The customer only ever met the old version. You learned what the new one would have done to them, and a person reads 60 chats and not 500.",
     "made": "e855c0d5c821b79f"
+  },
+  {
+    "id": "53.1",
+    "chapter": "53. Train the habit, look up the fact",
+    "title": "The smallest one that's good enough",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/53_train_the_habit_look_up_the_fact/1_the_smallest_one_thats_good_enough.py",
+    "solution": "solutions/53_train_the_habit_look_up_the_fact/1_the_smallest_one_thats_good_enough.py",
+    "hint": "Go through `GOOD` from the left. Which is the first that's close enough to 97? The room is a check on it, and not the way to choose.",
+    "done": "Twice the rank takes twice the room, and past a certain point it buys nothing. Rank 64 needs 13 GB, and it was no better.",
+    "made": "fa4c7172bf96fc56"
+  },
+  {
+    "id": "53.2",
+    "chapter": "53. Train the habit, look up the fact",
+    "title": "It learned them by heart",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/53_train_the_habit_look_up_the_fact/2_it_learned_them_by_heart.py",
+    "solution": "solutions/53_train_the_habit_look_up_the_fact/2_it_learned_them_by_heart.py",
+    "hint": "You need a third thing beside `best` and `lowest`: how many rounds have gone by since the best one. When does it go back to zero?",
+    "done": "The loss on the examples only tells you that training works. The loss on the ones you kept back tells you when to stop.",
+    "made": "5db16c0fe27a876b"
+  },
+  {
+    "id": "53.3",
+    "chapter": "53. Train the habit, look up the fact",
+    "title": "A layer of LoRA",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/53_train_the_habit_look_up_the_fact/3_a_layer_of_lora.py",
+    "solution": "solutions/53_train_the_habit_look_up_the_fact/3_a_layer_of_lora.py",
+    "hint": "For `merge`, take one number of the new matrix, in row r and column c. It's `W[r][c]`, plus `scale` times a sum: each number in row r of `B`, times the number in column c of the row of `A` that belongs to it.",
+    "done": "One frozen matrix, two thin ones, and an adapter that starts by doing nothing. When you merge, you get a whole matrix again, so you lose the small file and the choice between branches.",
+    "made": "91c5b8d193057489"
+  },
+  {
+    "id": "53.4",
+    "chapter": "53. Train the habit, look up the fact",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/53_train_the_habit_look_up_the_fact/4_fix_the_pull_request.py",
+    "solution": "solutions/53_train_the_habit_look_up_the_fact/4_fix_the_pull_request.py",
+    "hint": "Start with `prepare`, and take one quote at a time: hide the name in both texts, find the real price with `prices_in(answer)`, make one up, and use it twice. In `better`, a wrong price ends it at once. The style has to be counted for both models.",
+    "done": "The examples now teach one thing: read the row, and write like this. And if they ever teach something else, `better` says no.",
+    "made": "82726b9765c5fb16"
+  },
+  {
+    "id": "53.5",
+    "chapter": "53. Train the habit, look up the fact",
+    "title": "October, and a better model",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/53_train_the_habit_look_up_the_fact/5_october_and_a_better_model.py",
+    "solution": "solutions/53_train_the_habit_look_up_the_fact/5_october_and_a_better_model.py",
+    "hint": "Do the four steps in order, each on what the one before has left. For step 3, `zip(best[\"right\"], other[\"right\"])` gives you the two answers to each test side by side. For step 4, remember that `False` sorts before `True`.",
+    "done": "\"As good, as far as we can tell, and nothing to look after\" beats \"one point better\". What you keep from the adapter is the test that let you switch it off.",
+    "made": "afae7c41f5d80a98"
   }
 ]
