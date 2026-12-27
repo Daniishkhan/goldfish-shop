@@ -67,9 +67,9 @@
 14|dry run|Finding out what a change would do without doing it. You see that a command would delete 40,000 rows while there's still time to say no.|dry run,dry runs
 15|actionable error|An error message that says what happened, what's true now and what to do next. The model can then correct itself, and doesn't send the same mistake again.|actionable error,actionable errors
 15|truncation|Cutting off a long result and saying how much was cut. If you don't say so, the model takes the part that it sees for the whole thing.|truncation
-16|Model Context Protocol|An agreed way, called MCP for short, for a program to offer tools to any agent. You connect a system once, and don't have to write it again for each agent.|Model Context Protocol,MCP
-16|namespace|A prefix on a tool's name that says which system it belongs to, like "billing" or "crm". Two systems can then both have a "search" without getting mixed up.|namespace,namespaces
-16|tool search|A tool for finding other tools. The model starts with only a few, and looks up the rest when it needs them, so you don't pay for sixty descriptions at every step.|tool search
+16|Model Context Protocol|An agreed way, called MCP for short, for a program to say which tools it has and to run them when asked. You connect a system once, and every agent can use it, so you don't write the same connection for each.|Model Context Protocol,MCP
+16|namespace|A label in front of a tool's name that says which system it belongs to, like "billing" or "crm". Two systems can then both have a "search", and neither one pushes the other out.|namespace,namespaces
+16|tool search|A tool for finding other tools. The model starts with only a few and looks up the rest when it needs them, so it doesn't have to read and choose from hundreds of descriptions in every request.|tool search
 17|prefix|The start of a request, up to the first character that's different from last time. Only that part can be read from the prompt cache.|prefix,prefixes,cached prefix,prompt prefix,stable prefix
 17|cache hit rate|The share of your input tokens that came from the prompt cache. When it drops, your bill goes up, so it's the first number to look at.|cache hit rate
 17|cache breakpoint|The place in a request where the provider's saved copy ends. Put it after the last part that will be the same next time, or you pay to save something that's never read.|cache breakpoint,cache breakpoints,breakpoint,breakpoints

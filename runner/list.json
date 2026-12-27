@@ -900,6 +900,66 @@
     "made": "fbb326547385dbb5"
   },
   {
+    "id": "16.1",
+    "chapter": "16. Sixty tools is too many",
+    "title": "How many tools should a search show?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/16_sixty_tools_is_too_many/1_how_many_tools_should_a_search_show.py",
+    "solution": "solutions/16_sixty_tools_is_too_many/1_how_many_tools_should_a_search_show.py",
+    "hint": "Two numbers are printed on each line, and one of them has to be under 2,000. The list of limits leaves one out that you may want to try.",
+    "done": "Three wasn't enough, and past five you pay for tools that hardly any search needs. And no limit gets you to 100%: one of the twenty was never found, however many you show. That one needs better words in its description.",
+    "made": "0903929182c9a87e"
+  },
+  {
+    "id": "16.2",
+    "chapter": "16. Sixty tools is too many",
+    "title": "Two tools that become one",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/16_sixty_tools_is_too_many/2_two_tools_that_become_one.py",
+    "solution": "solutions/16_sixty_tools_is_too_many/2_two_tools_that_become_one.py",
+    "hint": "Do the label first, with `re.fullmatch`. Then clean up the tool's name with `re.sub`, and look whether the full name is taken before you put anything in the dictionary.",
+    "done": "A dictionary never complains when you use a key twice. It keeps the last one. So every place that puts tools from several owners in one dictionary has to look first.",
+    "made": "ddf3d2702fd5721f"
+  },
+  {
+    "id": "16.3",
+    "chapter": "16. Sixty tools is too many",
+    "title": "A server in one function",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/16_sixty_tools_is_too_many/3_a_server_in_one_function.py",
+    "solution": "solutions/16_sixty_tools_is_too_many/3_a_server_in_one_function.py",
+    "hint": "The cursor can be the number of tools that the client has seen so far, as a string. Then the server has nothing to remember. For the call, `try` goes around the tool and nothing else.",
+    "done": "The server remembers nothing, so you can run ten of them behind a load balancer. And it has two ways to say no: an error for the program that called it, and a result with `isError` for the model.",
+    "made": "01cdfcb8de05bdb5"
+  },
+  {
+    "id": "16.4",
+    "chapter": "16. Sixty tools is too many",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/16_sixty_tools_is_too_many/4_fix_the_pull_request.py",
+    "solution": "solutions/16_sixty_tools_is_too_many/4_fix_the_pull_request.py",
+    "hint": "Work from the top. In `__init__`, build the full name and read all of the pages. In `find_tool`, start from the allowed names only, and give the model text in place of changing `self.tools`. In `call_tool`, decide first and run second.",
+    "done": "The list at the start never moves, the search only shows what this user may use, and the gate checks again before anything runs. The search can be wrong and the gate still holds.",
+    "made": "5604a60e72320397"
+  },
+  {
+    "id": "16.5",
+    "chapter": "16. Sixty tools is too many",
+    "title": "Find it, and say how often you do",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/16_sixty_tools_is_too_many/5_find_it_and_say_how_often_you_do.py",
+    "solution": "solutions/16_sixty_tools_is_too_many/5_find_it_and_say_how_often_you_do.py",
+    "hint": "Work out the words of every tool once, in a dictionary. Then a tool's score is a sum over the words that it shares with the query, and `sorted` on `(-score, name)` puts equal scores in alphabetical order.",
+    "done": "Thirty lines, and you can now say \"the right tool is shown for 80% of searches, and here are the ones where it isn't\". Most teams that add tool search never find out that number.",
+    "made": "c965b58cbe8587f7"
+  },
+  {
     "id": "17.1",
     "chapter": "17. Keep the prefix still",
     "title": "Where does the breakpoint go?",

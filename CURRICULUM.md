@@ -176,13 +176,13 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Paper:** *SWE-agent* (Yang et al., 2024): with commands made for it, the same model fixed 18% of a set of real bugs, against 11% with an ordinary shell.
 
 ### 16. Sixty tools is too many
-*MCP, and showing tools a few at a time.*
-- **Opener:** You connect four MCP servers, and the agent gets worse at everything, including what it could do before. Every request now carries 60 tool schemas, and two of the tools are called `search`.
-- **Primitive:** A small server that lists tools and calls them, and a client for it. A `find_tool` that brings in only what's needed.
-- **Sum:** 60 tools at 350 tokens each, sent on all of 40 turns, is 840,000 tokens of schemas. Five tools: 70,000.
-- **Exercises:** 1. Change how many tools the model is shown, and watch how often it picks right. 2. Find the bug: two servers both have a tool called `search`. 3. Build `find_tool(query)` over the names and descriptions.
-- **Out loud:** What does MCP give you that a function doesn't? You've connected eight servers and the model is choosing badly: what do you do?
-- **In the wild:** MCP dropped its handshake and sessions in the 2026-07-28 revision, so every request stands alone. Tool search and deferred loading come from the providers.
+*MCP, names that don't collide, and showing tools a few at a time.*
+- **Opener:** A support agent does well with 12 tools. A team connects it to four more systems, which makes 60, and changes nothing else. In a week it tells 1,900 customers that their order doesn't exist. Two of the systems had a tool called `search`, and the agent had been looking for order numbers in the help pages.
+- **Primitive:** A small MCP server and a client for it. A label in front of every name. A list chosen by hand, and only then a `find_tool`. Then the hole: what the search finds goes in the tool list, at the start of the request, and throws the prompt cache away. So it goes at the end, a gate checks every call, and a fingerprint shows when a tool has changed.
+- **Sum:** 60 tools at 350 tokens each, sent on all of 40 turns, is 840,000 tokens of descriptions. With a prompt cache the whole job is $0.49 of input. Show 6 and add what a search finds to the tool list, and it's $0.88, because the start keeps changing. Add it at the end, and it's $0.40.
+- **Exercises:** 1. Choose how many tools a search shows. 2. Find the bug: two tools that become one. 3. Fill in the heart of an MCP server, in one function. 4. Fix the pull request from the review. 5. Build `find_tool`, and the number that says how often it finds the right one.
+- **Out loud:** We have 40 systems and 600 things that people do in them, and want one assistant for 8,000 employees. How would you give it the tools? The dashboard says that it picks the right tool 97% of the time: of what?
+- **In the wild:** MCP dropped its handshake and sessions in the 2026-07-28 revision, so every request stands alone. Tool search with deferred loading is built into the Claude and OpenAI APIs, and Claude Code uses it for MCP tools by default. LangGraph's `ToolNode` keeps the last of two tools with one name.
 
 ### 17. Keep the prefix still
 *Context I: how the cache shapes a harness.*

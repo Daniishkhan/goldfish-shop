@@ -1,0 +1,467 @@
+@ number 5m | How many tools should a search show?
+Twenty searches were taken from last week's log, and a person wrote down which tool each of them needed. `places` says how far down the results that tool was: 1 is the top, and 0 means that it wasn't found at all.
+
+Each tool that a search shows adds its description to the request, at 350 tokens. Set `SHOW` so that at least 85% of the searches show the right tool, and one search adds no more than 2,000 tokens.
+```
+-|SHOW = 1  # <- change this number
++|SHOW = 4  # <- change this number
+
+places = [1, 1, 3, 1, 2, 1, 1, 4, 1, 2,
+          0, 1, 3, 1, 9, 1, 2, 7, 1, 4]
+
+
+def shown(limit: int) -> float:
+    return sum(1 <= p <= limit for p in places) / len(places)
+
+
+for limit in (1, 2, 3, 5, 10, 60):
+    print(f"show {limit}: {shown(limit):.0%} have the right one,",
+          f"{limit * 350:,} tokens a search")
+//////
+check("at least 85% of the searches show the right tool", shown(SHOW) >= 0.85, True)
+check("a search adds no more than 2,000 tokens", 1 <= SHOW and SHOW * 350 <= 2000, True)
+```
+hint: Two numbers are printed on each line, and one of them has to be under 2,000. The list of limits leaves one out that you may want to try.
+done: Three wasn't enough, and past five you pay for tools that hardly any search needs. And no limit gets you to 100%: one of the twenty was never found, however many you show. That one needs better words in its description.
+@ bug 10m | Two tools that become one
+This gives every tool a name that says which server it came from, and it still loses tools without a word. The server `crm` has a tool `eu_search`, the server `crm_eu` has a tool `search`, and both become `crm_eu_search`.
+
+Fix `build`, so that a tool is never lost:
+
+- Join the two parts with two underscores: `crm__search`.
+- The first part is a label that you choose yourself. If it has anything in it but the letters a to z and digits, raise a `ValueError`.
+- MCP allows a dot in a tool's name, and some model APIs don't. In the tool's part, put `_` in place of every character that isn't a letter from a to z or A to Z, a digit, `_` or `-`.
+- If two tools still end up with the same name, raise a `ValueError` that has the name in it.
+
+`build` returns a dictionary from the full name to `(label, tool)`. That `tool` is the server's own name for it, unchanged, because the server doesn't know the new one.
+```
+import re
+
+
+def build(servers: dict[str, list[str]]) -> dict:
+    catalogue = {}
+    for label, tools in servers.items():
++|        if not re.fullmatch("[a-z0-9]+", label):
++|            raise ValueError(f"{label!r} can't be a label")
+        for tool in tools:
+-|            catalogue[f"{label}_{tool}"] = (label, tool)
++|            safe = re.sub("[^a-zA-Z0-9_-]", "_", tool)
++|            name = f"{label}__{safe}"
++|            if name in catalogue:
++|                raise ValueError(f"two tools are called {name}")
++|            catalogue[name] = (label, tool)
+    return catalogue
+//////
+def refused(servers):
+    """The error's words, or None if it was accepted."""
+    try:
+        build(servers)
+    except ValueError as error:
+        return str(error)
+    return None
+
+
+two = build({"orders": ["search", "get"], "help": ["search"]})
+check("two servers with a search", two, {
+    "orders__search": ("orders", "search"),
+    "orders__get": ("orders", "get"),
+    "help__search": ("help", "search"),
+})
+check("a tool with a dot in its name", build({"admin": ["tools.list"]}), {"admin__tools_list": ("admin", "tools.list")})
+check("other characters", build({"hr1": ["Staff-Find", "año/mes", "a  b"]}), {
+    "hr1__Staff-Find": ("hr1", "Staff-Find"),
+    "hr1__a_o_mes": ("hr1", "año/mes"),
+    "hr1__a__b": ("hr1", "a  b"),
+})
+for label in ("crm_eu", "crm__eu", "CRM", "crm.eu", "crm eu", "", "crm\n", "crmé"):
+    check(f"a label like {label!r} is refused", refused({label: ["search"]}) is not None, True)
+check("two names that become the same are refused", "admin__tools_list" in (refused({"admin": ["tools.list", "tools_list"]}) or ""), True)
+check("a server that lists a tool twice is refused", "crm__get" in (refused({"crm": ["get", "find", "get"]}) or ""), True)
+check("a tool that starts with an underscore is fine", build({"a": ["_b", "b"]}), {"a___b": ("a", "_b"), "a__b": ("a", "b")})
+check("no servers, no tools", build({}), {})
+```
+hint: Do the label first, with `re.fullmatch`. Then clean up the tool's name with `re.sub`, and look whether the full name is taken before you put anything in the dictionary.
+done: A dictionary never complains when you use a key twice. It keeps the last one. So every place that puts tools from several owners in one dictionary has to look first.
+@ fill 20m | A server in one function
+Write `handle`, the heart of a small MCP server. (A real one also sends each tool's `inputSchema`, and answers `server/discover`.) It gets one request as a dictionary and returns the reply. Two servers that are given the same request have to give the same reply, so don't remember anything between calls.
+
+Every reply has `"jsonrpc": "2.0"`, the request's `id`, and either a `result` or an `error`. Every result has `"resultType": "complete"` in it.
+
+- **The version** comes first. If `params["_meta"][VERSION_KEY]` isn't `VERSION`, the error is `{"code": -32022, "message": "Unsupported protocol version"}`, with a `data` that's `{"supported": [VERSION], "requested": …}`.
+- **`tools/list`** gives `tools`, two at a time, in the order of their names. Each one is a dictionary with its `name` and its `description`. If there are more, the result also has a `nextCursor`, which is a string. The client sends that back as `params["cursor"]` to get the next page. On the last page there's no `nextCursor`. Every page has `"ttlMs": 300000` and `"cacheScope": "public"`.
+- **`tools/call`** runs `TOOLS[name]` with `params["arguments"]` as named arguments. The result has `content`, which is `[{"type": "text", "text": …}]`, and `isError`, which is `False`.
+- If the tool raises an error, that's still a *result*: its text is the error's words, and `isError` is `True`. The model can read it and try something else.
+- If there's no such tool, that's an *error*: code -32602, and the message `Unknown tool: ` with the name.
+```
+VERSION = "2026-07-28"
+VERSION_KEY = "io.modelcontextprotocol/protocolVersion"
+
+
+def track(parcel):
+    """Show where a parcel is"""
+    return f"{parcel} is in Leeds"
+
+
+def cancel(order):
+    """Cancel an order that hasn't been sent"""
+    raise RuntimeError(f"order {order} has been sent already")
+
+
+def search(query, limit=5):
+    """Find an order"""
+    return f"{limit} orders for {query}"
+
+
+TOOLS = {"track": track, "cancel": cancel, "search": search}
+
+
+def handle(request: dict) -> dict:
+-|    return {}  # <- write this part
++|    params, reply = request["params"], {
++|        "jsonrpc": "2.0", "id": request["id"]}
++|    asked = params["_meta"][VERSION_KEY]
++|    if asked != VERSION:
++|        return {**reply, "error": {
++|            "code": -32022,
++|            "message": "Unsupported protocol version",
++|            "data": {"supported": [VERSION],
++|                     "requested": asked}}}
++|    result = {"resultType": "complete"}
++|    if request["method"] == "tools/list":
++|        names = sorted(TOOLS)
++|        start = int(params.get("cursor", 0))
++|        result["tools"] = [
++|            {"name": n, "description": TOOLS[n].__doc__}
++|            for n in names[start:start + 2]]
++|        result |= {"ttlMs": 300000, "cacheScope": "public"}
++|        if start + 2 < len(names):
++|            result["nextCursor"] = str(start + 2)
++|    else:
++|        name, failed = params["name"], False
++|        if name not in TOOLS:
++|            return {**reply, "error": {
++|                "code": -32602,
++|                "message": f"Unknown tool: {name}"}}
++|        try:
++|            text = TOOLS[name](**params["arguments"])
++|        except Exception as error:
++|            text, failed = str(error), True
++|        result["content"] = [{"type": "text", "text": text}]
++|        result["isError"] = failed
++|    return {**reply, "result": result}
+//////
+def ask(id, method, version=VERSION, **params):
+    return handle({"jsonrpc": "2.0", "id": id, "method": method, "params": {"_meta": {VERSION_KEY: version}, **params}})
+
+
+def listed(reply):
+    return [tool["name"] for tool in reply["result"]["tools"]]
+
+
+first = ask(1, "tools/list")
+check("a reply has the request's id", first.get("id"), 1)
+check("the first page", listed(first), ["cancel", "search"])
+check("a tool is its name and its description", first["result"]["tools"][1], {"name": "search", "description": "Find an order"})
+check("there's more, and the cursor is a string", type(first["result"]["nextCursor"]), str)
+last = ask("two", "tools/list", cursor=first["result"]["nextCursor"])
+check("the last page, in full", last, {
+    "jsonrpc": "2.0", "id": "two",
+    "result": {"resultType": "complete", "tools": [{"name": "track", "description": "Show where a parcel is"}], "ttlMs": 300000, "cacheScope": "public"},
+})
+check("the first page has the same two hints", (first["result"]["ttlMs"], first["result"]["cacheScope"], first["result"]["resultType"]), (300000, "public", "complete"))
+check("asking for the first page again gives the first page", ask(1, "tools/list"), first)
+
+check("a call", ask(7, "tools/call", name="track", arguments={"parcel": "P9"}), {
+    "jsonrpc": "2.0", "id": 7,
+    "result": {"resultType": "complete", "content": [{"type": "text", "text": "P9 is in Leeds"}], "isError": False},
+})
+check("two arguments", ask(8, "tools/call", name="search", arguments={"limit": 2, "query": "tea"})["result"]["content"][0]["text"], "2 orders for tea")
+sent = ask(9, "tools/call", name="cancel", arguments={"order": 5512})
+check("a tool that fails is a result, with the reason", sent.get("result"), {
+    "resultType": "complete", "content": [{"type": "text", "text": "order 5512 has been sent already"}], "isError": True,
+})
+wrong_words = ask(10, "tools/call", name="track", arguments={"box": "P9"})
+check("so is a call with the wrong arguments", wrong_words.get("result", {}).get("isError"), True)
+check("a tool that isn't there is an error", ask(11, "tools/call", name="refund", arguments={}), {
+    "jsonrpc": "2.0", "id": 11, "error": {"code": -32602, "message": "Unknown tool: refund"},
+})
+old = {"jsonrpc": "2.0", "id": 12, "error": {"code": -32022, "message": "Unsupported protocol version", "data": {"supported": [VERSION], "requested": "2025-11-25"}}}
+check("an old version is refused", ask(12, "tools/list", version="2025-11-25"), old)
+check("even if the tool isn't there", ask(12, "tools/call", version="2025-11-25", name="refund", arguments={}), old)
+
+TOOLS["add_note"] = lambda text: "written"
+TOOLS["add_note"].__doc__ = "Write a note"
+check("with a fourth tool, the first page changes", listed(ask(13, "tools/list")), ["add_note", "cancel"])
+second = ask(14, "tools/list", cursor=ask(13, "tools/list")["result"]["nextCursor"])
+check("and the second page is the last", (listed(second), "nextCursor" in second["result"]), (["search", "track"], False))
+```
+hint: The cursor can be the number of tools that the client has seen so far, as a string. Then the server has nothing to remember. For the call, `try` goes around the tool and nothing else.
+done: The server remembers nothing, so you can run ten of them behind a load balancer. And it has two ways to say no: an error for the program that called it, and a result with `isError` for the model.
+@ bug 30m | Fix the pull request
+This is the toolbox from "Read this code". It worked with two small servers. The checks below connect it to four.
+
+Below the line you have `all_tools(server)`, which reads every page of a server's list, `words(text)`, `FIND_TOOL` and `CALL_TOOL`. `servers` goes from your own label to a server, and `allowed` is the set of full names, like `orders__search`, that this user's agent may use. Every label is lower-case letters.
+
+- Every tool on every page is there, under its full name. If a server lists the same name twice, raise a `ValueError`.
+- `self.tools` is what goes at the start of every request. It's `[FIND_TOOL, CALL_TOOL]`, and it never changes.
+- `find_tool` returns the text that the model gets. For the best three at most, that's their full names, their descriptions and their `inputs`. It ranks them by how many words they share with the query. A tool that shares none isn't shown, and neither is one that isn't allowed. If there's nothing left, the text starts with `No tool`, and it names each server that has an allowed tool.
+- `call_tool` runs an allowed tool, with the server's own name for it, and returns what it gives. If the full name is unknown or not allowed, the text says so and has the name in it. If the tool raises an error, the text has the error's words in it.
+```
+class Toolbox:
+    def __init__(self, servers, allowed):
+        self.catalogue = {}
+-|        for server in servers.values():
+-|            for tool in server.list()["tools"]:
+-|                name = tool["name"]
+-|                self.catalogue[name] = (server, tool)
+-|        self.tools = [FIND_TOOL]  # sent with every request
++|        self.tools = [FIND_TOOL, CALL_TOOL]
++|        self.allowed = allowed
++|        for label, server in servers.items():
++|            for tool in all_tools(server):
++|                name = f"{label}__{tool['name']}"
++|                if name in self.catalogue:
++|                    raise ValueError(f"two tools: {name}")
++|                self.catalogue[name] = (server, tool)
+
+    def find_tool(self, query):
+        scores = []
+-|        for name, (_, tool) in self.catalogue.items():
++|        for name in self.allowed & self.catalogue.keys():
++|            _, tool = self.catalogue[name]
+            about = words(name + " " + tool["description"])
+-|            shared = words(query) & about
+-|            scores.append((-len(shared), name))
+-|        best = [name for _, name in sorted(scores)[:3]]
+-|        for name in best:
+-|            self.tools.append(self.catalogue[name][1])
+-|        return "You can now use: " + ", ".join(best)
++|            if shared := len(words(query) & about):
++|                scores.append((-shared, name))
++|        best = [name for _, name in sorted(scores)[:3]]
++|        if not best:
++|            usable = self.allowed & self.catalogue.keys()
++|            areas = {name.split("__")[0] for name in usable}
++|            return (f"No tool matches {query!r}. Try other words. "
++|                    "There are tools for: "
++|                    + ", ".join(sorted(areas)))
++|        return "\n".join(
++|            f"{name}: {self.catalogue[name][1]}"
++|            for name in best)
+
+    def call_tool(self, name, arguments):
+-|        server, _ = self.catalogue[name]
+-|        try:
+-|            return server.call(name, arguments)
+-|        except Exception as error:
+-|            print("tool failed:", name, error)
+-|            return "ok"
++|        known = name in self.catalogue
++|        if name not in self.allowed or not known:
++|            return f"You can't use {name}. Look with find_tool."
++|        server, tool = self.catalogue[name]
++|        try:
++|            return server.call(tool["name"], arguments)
++|        except Exception as error:
++|            return f"{name} failed: {error}"
+//////
+import re
+
+
+def words(text):
+    return set(re.findall("[a-z0-9]+", text.lower()))
+
+
+def all_tools(server):
+    """Every tool that a server has, from all of its pages."""
+    page = server.list()
+    tools = list(page["tools"])
+    while "nextCursor" in page:
+        page = server.list(page["nextCursor"])
+        tools += page["tools"]
+    return tools
+
+
+FIND_TOOL = {"name": "find_tool", "description": "Find a tool by what it does", "inputs": ["query"]}
+CALL_TOOL = {"name": "call_tool", "description": "Run a tool that find_tool has shown", "inputs": ["name", "arguments"]}
+
+
+class Server:
+    """Gives its list two tools at a time, and writes down what it was asked to run."""
+
+    def __init__(self, **tools):
+        self.all = [{"name": n, "description": d, "inputs": i.split()} for n, (d, i) in tools.items()]
+        self.ran = []
+
+    def list(self, cursor=None):
+        start = int(cursor or 0)
+        page = {"tools": [dict(tool) for tool in self.all[start:start + 2]]}
+        return page if start + 2 >= len(self.all) else {**page, "nextCursor": str(start + 2)}
+
+    def call(self, name, arguments):
+        if name not in [tool["name"] for tool in self.all]:
+            raise LookupError(f"unknown tool {name}")
+        self.ran.append((name, arguments))
+        if arguments.get("payment") == "P0":
+            raise RuntimeError("payment P0 was refunded in May")
+        return f"{name} did it"
+
+
+def shop():
+    return {
+        "orders": Server(search=("Find an order by its number", "query"), cancel=("Cancel an order", "order"), track=("Show where a parcel is", "parcel")),
+        "crm": Server(find_customer=("Find a customer by name", "name"), delete_customer=("Delete a customer and all their records", "customer")),
+        "billing": Server(find_payment=("Find a payment", "amount"), get_tax=("Show the tax on an invoice", "invoice"), create_refund=("Refund a payment, in full or in part", "payment amount")),
+        "help": Server(search=("Search the help pages", "query"), get_page=("Show one help page", "page")),
+    }
+
+
+EVERY = {f"{label}__{tool['name']}" for label, server in shop().items() for tool in server.all}
+servers = shop()
+box = Toolbox(servers, EVERY)
+at_first = [dict(tool) for tool in box.tools]
+check("what goes at the start of a request", at_first, [FIND_TOOL, CALL_TOOL])
+
+
+def names(text):
+    """The tools in a text, in the order in which they come."""
+    return sorted((name for name in EVERY if name in text), key=text.index)
+
+
+found = box.find_tool("refund a payment in full")
+check("the best match comes first", names(found)[:1], ["billing__create_refund"])
+check("it's on the server's second page, and its description is there", "Refund a payment, in full or in part" in found, True)
+check("and so are its inputs", "amount" in found.split("in part")[1].split("\n")[0], True)
+check("three at most", len(names(box.find_tool("find a customer or an order or a payment or a help page"))), 3)
+check("a tool that shares no word isn't shown", names(box.find_tool("parcel")), ["orders__track"])
+check("capitals don't matter", names(box.find_tool("PARCEL")), ["orders__track"])
+nothing = box.find_tool("zebra")
+check("nothing matches, and it says so", nothing.startswith("No tool"), True)
+check("it names the servers", [label for label in servers if label not in nothing], [])
+check("the start of the request is still the same", box.tools, at_first)
+
+check("search orders", box.call_tool("orders__search", {"query": "5512"}), "search did it")
+check("the orders server ran it, and the help server didn't", (servers["orders"].ran, servers["help"].ran), ([("search", {"query": "5512"})], []))
+box.call_tool("help__search", {"query": "returns"})
+check("and the other way round", servers["help"].ran, [("search", {"query": "returns"})])
+failed = box.call_tool("billing__create_refund", {"payment": "P0", "amount": 40})
+check("a refund that failed doesn't look like one that worked", "payment P0 was refunded in May" in failed, True)
+check("a name that the model made up", "orders__refund" in box.call_tool("orders__refund", {}), True)
+check("a name without its server", "track" in box.call_tool("track", {"parcel": "P9"}) and servers["orders"].ran, [("search", {"query": "5512"})])
+
+servers = shop()
+few = {"orders__track", "help__search", "orders__gone"}
+box = Toolbox(servers, set(few))
+check("a tool that isn't allowed isn't shown", names(box.find_tool("delete customer records")), [])
+check("and doesn't push out one that is", names(box.find_tool("show find a refund parcel order customer payment")), ["orders__track"])
+none = box.find_tool("refund payments")
+check("only the servers with an allowed tool are named", [label for label in servers if label in none], ["orders", "help"])
+refusal = box.call_tool("crm__delete_customer", {"customer": 7})
+check("a tool that isn't allowed doesn't run", servers["crm"].ran, [])
+check("and the model hears why", "crm__delete_customer" in refusal and "did it" not in refusal, True)
+check("a tool that's allowed and gone doesn't end the job", "orders__gone" in box.call_tool("orders__gone", {}), True)
+
+twice = Server(get=("Show one", "id"), find=("Find one", "id"))
+twice.all.append({"name": "get", "description": "Show another", "inputs": []})
+try:
+    Toolbox({"crm": twice}, {"crm__find"})
+    outcome = "accepted"
+except ValueError:
+    outcome = "refused"
+check("a server that lists the same tool twice", outcome, "refused")
+```
+hint: Work from the top. In `__init__`, build the full name and read all of the pages. In `find_tool`, start from the allowed names only, and give the model text in place of changing `self.tools`. In `call_tool`, decide first and run second.
+done: The list at the start never moves, the search only shows what this user may use, and the gate checks again before anything runs. The search can be wrong and the gate still holds.
+@ build 30m | Find it, and say how often you do
+Build the search from this chapter, and the number that tells you whether it's any good. A `catalogue` goes from a tool's full name to its description.
+
+- `find_tool(query, catalogue, limit)` returns the names of the best tools, best first, `limit` at most. A tool's words are the words in its name *and* its description. A word is a run of letters or digits, and capitals don't matter. An underscore isn't part of a word. For each different word that the tool shares with the query, it scores 1 divided by the number of tools in the catalogue that have that word. Two tools with the same score come in alphabetical order. A tool that scores 0 is left out.
+- `coverage(searches, catalogue, limit)` gets a list of `(query, right_tool)` and returns the share of them where the right tool was among those shown, from 0 to 1.
+- `smallest_limit(searches, catalogue, share)` returns the smallest `limit` that reaches a coverage of at least `share`, or `None` if no limit does.
+```
+import re
+
+
+-|def find_tool(query, catalogue, limit):
+-|    return []  # <- write this part
+-|
+-|
+-|def coverage(searches, catalogue, limit):
+-|    return 0  # <- write this part
+-|
+-|
+-|def smallest_limit(searches, catalogue, share):
+-|    return None  # <- write this part
++|def words(text):
++|    return set(re.findall("[^\\W_]+", text.lower()))
++|
++|
++|def find_tool(query, catalogue, limit):
++|    about = {name: words(name + " " + description)
++|             for name, description in catalogue.items()}
++|    scores = []
++|    for name, its_words in about.items():
++|        score = 0
++|        for word in words(query) & its_words:
++|            have_it = sum(word in w for w in about.values())
++|            score += 1 / have_it
++|        if score:
++|            scores.append((-score, name))
++|    return [name for _, name in sorted(scores)[:limit]]
++|
++|
++|def coverage(searches, catalogue, limit):
++|    shown = sum(right in find_tool(query, catalogue, limit)
++|                for query, right in searches)
++|    return shown / len(searches)
++|
++|
++|def smallest_limit(searches, catalogue, share):
++|    for limit in range(1, len(catalogue) + 1):
++|        if coverage(searches, catalogue, limit) >= share:
++|            return limit
++|    return None
+//////
+shop = {
+    "orders__track": "Show where a parcel is",
+    "orders__cancel": "Cancel an order",
+    "help__search": "Search the help pages",
+    "billing__create_refund": "Refund a payment, in full or in part",
+    "billing__find_payment": "Find a payment by amount or card",
+    "billing__cancel_refund": "Stop a refund that has not been paid out",
+    "billing__change_card": "Change the card that a plan is paid with",
+    "orders__search": "Find an order by its number, email or date",
+}
+check("one word that only one tool has", find_tool("parcel", shop, 3), ["orders__track"])
+check("capitals and punctuation", find_tool("Parcel?!", shop, 3), ["orders__track"])
+check("words from the name count too", find_tool("track", shop, 3), ["orders__track"])
+check("nothing fits", find_tool("give the money back", {"a__b": "Do it"}, 3), [])
+check("an empty query", find_tool("", shop, 3), [])
+check("a rare word beats two common ones", find_tool("billing refund amount", shop, 1), ["billing__find_payment"])
+check("the same score, so by the alphabet", find_tool("cancel", shop, 5), ["billing__cancel_refund", "orders__cancel"])
+check("no more than the limit", find_tool("a", shop, 2), ["billing__cancel_refund", "billing__change_card"])
+check("saying a word twice changes nothing", find_tool("order order order parcel", shop, 1), ["orders__track"])
+check("a word is a whole word", find_tool("car", shop, 3), [])
+check("a number is a word", find_tool("form 1099", {"tax__w2": "Form W2", "tax__f": "Form 1099"}, 1), ["tax__f"])
+check("other alphabets work", find_tool("استرداد", {"b__x": "Refund, استرداد", "b__y": "Pay"}, 3), ["b__x"])
+thirds = {"t__a": "red blue", "t__b": "red green", "t__c": "red green", "t__d": "blue", "t__e": "green", "t__f": "green blue one", "t__g": "green blue two", "t__h": "green blue"}
+check("a tool that shares two words beats one that shares one", find_tool("red green", thirds, 2), ["t__b", "t__c"])
+
+searches = [
+    ("where is the parcel", "orders__track"),
+    ("refund a payment", "billing__create_refund"),
+    ("give their money back", "billing__create_refund"),
+    ("cancel an order", "orders__cancel"),
+    ("cancel", "orders__cancel"),
+]
+check("three of five are at the top", coverage(searches, shop, 1), 0.6)
+check("four of five are in the first two", coverage(searches, shop, 2), 0.8)
+check("and one is never found", coverage(searches, shop, 8), 0.8)
+check("the smallest limit for 60%", smallest_limit(searches, shop, 0.6), 1)
+check("for 70%", smallest_limit(searches, shop, 0.7), 2)
+check("exactly 80% is enough", smallest_limit(searches, shop, 0.8), 2)
+check("no limit gets to 90%", smallest_limit(searches, shop, 0.9), None)
+check("the last place counts too", smallest_limit([("a", "z__z")], {"b__b": "a", "c__c": "a", "z__z": "a"}, 1), 3)
+```
+hint: Work out the words of every tool once, in a dictionary. Then a tool's score is a sum over the words that it shares with the query, and `sorted` on `(-score, name)` puts equal scores in alphabetical order.
+done: Thirty lines, and you can now say "the right tool is shown for 80% of searches, and here are the ones where it isn't". Most teams that add tool search never find out that number.
