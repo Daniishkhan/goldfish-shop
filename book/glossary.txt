@@ -107,7 +107,7 @@
 25|super-step|One round in a graph. Every step that's ready runs at the same time, and then all their changes are joined together before the next round begins.|super-step,super-steps
 25|fan-out|Starting several steps at once from a single one, so that ten searches take as long as the slowest and not as long as all ten.|fan-out,fan out
 25|fan-in|Waiting for several steps to finish and joining what they found, before anything that needs all of it can start.|fan-in,fan in
-26|checkpoint|A saved copy of a job's state, made after a step. When the program crashes, the job goes on from there, and doesn't pay for the earlier steps again.|checkpoint,checkpoints
+26|checkpoint|A saved copy of what a job knows and which step comes next, made after a step. When the program crashes, the job goes on from there, and doesn't pay for the earlier steps again.|checkpoint,checkpoints
 26|thread|The name that one job's checkpoints are saved under in LangGraph. With it, you can find the job again tomorrow and go on. It has nothing to do with threads in your operating system.|thread ID,thread IDs
 26|checkpointer|The part that saves checkpoints and finds them again, in memory, in a file or in a database.|checkpointer,checkpointers
 27|interrupt|Stopping a job in the middle to wait for a person's answer, with everything saved, so that no program has to stay running while they're at lunch.|interrupt,interrupts

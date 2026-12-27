@@ -1500,6 +1500,66 @@
     "made": "5df8b554919ac7b3"
   },
   {
+    "id": "26.1",
+    "chapter": "26. Resume from a checkpoint",
+    "title": "How much work can you lose?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/26_resume_from_a_checkpoint/1_how_much_work_can_you_lose.py",
+    "solution": "solutions/26_resume_from_a_checkpoint/1_how_much_work_can_you_lose.py",
+    "hint": "Five minutes is ten batches. How many batches does it take before 2 seconds is 1% of them?",
+    "done": "Two costs pull in opposite directions, and there's a range where both are small. When a step takes a minute and a save takes milliseconds, the range starts at 1, so save after every step.",
+    "made": "cb63cf55901e9f17"
+  },
+  {
+    "id": "26.2",
+    "chapter": "26. Resume from a checkpoint",
+    "title": "The list that's always missing",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/26_resume_from_a_checkpoint/2_the_list_thats_always_missing.py",
+    "solution": "solutions/26_resume_from_a_checkpoint/2_the_list_thats_always_missing.py",
+    "hint": "The server dies in `owners`. What does the last checkpoint say is next? And what should it say?",
+    "done": "Save after the work, with the step that comes next. Then a crash can only repeat a step, and you can see a repeat. You can't see a gap.",
+    "made": "6120e76203916100"
+  },
+  {
+    "id": "26.3",
+    "chapter": "26. Resume from a checkpoint",
+    "title": "Put, latest and history",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/26_resume_from_a_checkpoint/3_put_latest_and_history.py",
+    "solution": "solutions/26_resume_from_a_checkpoint/3_put_latest_and_history.py",
+    "hint": "Let the table's key do the work. An `INSERT` of a step that's there already raises `sqlite3.IntegrityError`. `with db:` around it commits if all went well, and rolls back if it didn't.",
+    "done": "Three queries, and any server can carry on with any run. The table's key also tells a server that's late that it's late, and you didn't have to write a check for it.",
+    "made": "c3964f203de9dbbb"
+  },
+  {
+    "id": "26.4",
+    "chapter": "26. Resume from a checkpoint",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/26_resume_from_a_checkpoint/4_fix_the_pull_request.py",
+    "solution": "solutions/26_resume_from_a_checkpoint/4_fix_the_pull_request.py",
+    "hint": "Start with the line that saves, and move it to the end of the loop, so that it saves the next step. Then go through what each step touches: is it still there on another server? The limit needs two steps, so add one to `NEXT`. And a new thread is only new if `latest` gives you `None`.",
+    "done": "The runner is no longer than before. What changed is what it takes for granted: that this server will still be here in a minute, that the model gives the same answer twice, and that the code which reads a checkpoint is the code that wrote it.",
+    "made": "005e09ebbf4e81db"
+  },
+  {
+    "id": "26.5",
+    "chapter": "26. Resume from a checkpoint",
+    "title": "Kill it after every step",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/26_resume_from_a_checkpoint/5_kill_it_after_every_step.py",
+    "solution": "solutions/26_resume_from_a_checkpoint/5_kill_it_after_every_step.py",
+    "hint": "One run that's never stopped gives you what to compare with. Then, for each step, a new world: one server that dies, and another server in the same world. If the same server carries on, its disk is still there, and you'll never find the bank's mistake.",
+    "done": "Twenty lines, and they'd have found the hole on the day that the filings moved to the disk. Run this for your own agent with a scripted model, and it costs nothing.",
+    "made": "61453b6a85b3fce9"
+  },
+  {
     "id": "27.1",
     "chapter": "27. Stop and ask",
     "title": "How long may a question wait?",

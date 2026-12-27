@@ -277,12 +277,13 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 26. Resume from a checkpoint
 *Threads, checkpointers and recovery.*
-- **Opener:** A deploy restarts the workers. Forty agent runs were in flight, some of them 90 steps in. All forty start again from step 1.
-- **Primitive:** Save the state, and what comes next, after each super-step, under the run's id. To resume, load the last one.
+- **Opener:** A deploy restarts the servers under 40 agents that write a bank's credit reports. All 40 carry on from their last checkpoint and finish on time. Twelve reports say that nothing mentions a lawsuit, and all twelve companies are being sued: the filings were on the old server's disk.
+- **Primitive:** Save the state, and what comes next, after each super-step, under the run's id, where any server can reach it. To resume, load the last one. The step that was cut off runs again, so a decision and its deed go in separate steps.
 - **Sum:** A 100-step job, with a 2% chance of a crash at each step: 327 steps paid for on average if every crash means starting again, 102 with a checkpoint after each.
-- **Exercises:** 1. Change how often it saves, and see what a crash costs. 2. Find the bug: the checkpoint is saved before the step's work is done. 3. Build a checkpointer on SQLite with `put`, `latest` and `history`.
-- **Out loud:** What goes into a checkpoint, and what must never? The process dies halfway through a step: what happens when it comes back?
-- **In the wild:** LangGraph's checkpointers and `thread_id`. Its durability setting (`exit`, `async` or `sync`) decides whether a step waits until the checkpoint is really on the disk.
+- **Exercises:** 1. Change how often it saves, between what a crash costs and what saving costs. 2. Find the bug: the checkpoint is saved before the step's work is done. 3. Build a checkpointer on SQLite with `put`, `latest` and `history`. 4. Fix the pull request: six ways to lose something in a restart. 5. Build the test that kills a run after every step and carries on on a clean machine.
+- **Out loud:** What goes into a checkpoint, and what must never? The process dies halfway through a step: what happens when it comes back? The deploy that restarted the servers also changed the graph: what now?
+- **In the wild:** LangGraph's checkpointers and `thread_id`. Its durability setting (`exit`, `async` or `sync`) decides whether a step waits until the checkpoint is really on the disk, and `async` is the default. Calling with the same input again starts from the first node, and `None` carries on. In 1.3.6, a run that was waiting at a node that has been renamed ends without an error.
+- **Paper:** *A first order approximation to the optimum checkpoint interval* (Young, 1974): save about every √(2 × the time a save takes × the time between crashes).
 
 ### 27. Stop and ask
 *Interrupts: waiting for a person, and what runs again.*
@@ -632,6 +633,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 22 | *Defeating Prompt Injections by Design* (Debenedetti et al., 2025) | Plan before any hostile text is read, and track where each value came from. 77% of tasks solved, against 84% without protection. **Proposed** |
 | 23 | *Conflict-free Replicated Data Types* (Preguiça, Baquero and Shapiro, 2018) | Copies that have had the same updates end up the same, without asking each other. **Proposed** |
 | 25 | *Pregel* (Malewicz et al., 2010) | Super-steps and message passing: the model underneath LangGraph |
+| 26 | *A first order approximation to the optimum checkpoint interval* (Young, 1974) | How often to save: √(2 × the time a save takes × the time between crashes). **Proposed** |
 | 28 | *ACRFence* (Zheng et al., 2026) | Set an agent back to a checkpoint and it does the same thing again under a new ID, so the other side can't tell that it's a repeat. **Proposed** |
 | 36 | *Sagas* (Garcia-Molina and Salem, 1987) | A long job undone in reverse, one explicit step at a time |
 | 39 | *Leases* (Gray and Cheriton, 1989) | Permission that expires by itself. **Proposed** |

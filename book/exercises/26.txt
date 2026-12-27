@@ -1,0 +1,536 @@
+@ number 5m | How much work can you lose?
+A script moves customer records to a new system in batches. A batch takes 30 seconds. Saving a checkpoint takes 2 seconds, because the state is large and the database is far away. At the moment it saves after every batch.
+
+Set `SAVE_EVERY` so that a crash costs at most five minutes of work, and saving adds no more than 1% to the time.
+```
+-|SAVE_EVERY = 1  # batches  <- change this number
++|SAVE_EVERY = 8  # batches  <- change this number
+
+BATCH, SAVE = 30, 2  # seconds
+
+lost = SAVE_EVERY * BATCH  # if it dies just before a save
+extra = SAVE / (SAVE_EVERY * BATCH)
+print(f"a crash costs up to {lost} seconds of work")
+print(f"saving adds {extra:.1%} to the time")
+//////
+check("saving adds no more than 1%", 2 / (SAVE_EVERY * 30) <= 0.01, True)
+check("a crash costs at most five minutes", SAVE_EVERY * 30 <= 300, True)
+check("a whole number of batches", SAVE_EVERY == int(SAVE_EVERY), True)
+```
+hint: Five minutes is ten batches. How many batches does it take before 2 seconds is 1% of them?
+done: Two costs pull in opposite directions, and there's a range where both are small. When a step takes a minute and a save takes milliseconds, the range starts at 1, so save after every step.
+@ bug 10m | The list that's always missing
+An agent checks a new supplier against four lists, one after another, and then writes a verdict. Every time a server restarts, one of the four is missing from the file, and there's never an error.
+
+Find out why, and fix `run`. After a crash at any moment, all five results have to be there, at most one step may have been done twice, and a run that's finished must not do anything when it's called again.
+
+`latest(thread)` gives you `(state, node)`, or `None` for a new thread. `put(thread, state, node)` saves them. Both are below the line, and so is `nodes`.
+```
+AFTER = {
+    "sanctions": "owners",
+    "owners": "courts",
+    "courts": "press",
+    "press": "verdict",
+    "verdict": "end",
+}
+
+
+def run(thread):
+    state, node = latest(thread) or ({}, "sanctions")
+    while node != "end":
+-|        put(thread, state, AFTER[node])
+-|        state = {**state, **nodes[node](state)}
+-|        node = AFTER[node]
++|        state = {**state, **nodes[node](state)}
++|        node = AFTER[node]
++|        put(thread, state, node)
+    return state
+//////
+import json
+
+
+class Died(BaseException):
+    """The server is gone."""
+
+
+saved, done, dies_in = {}, [], []
+
+
+def put(thread, state, node):
+    saved[thread] = json.dumps([state, node])
+
+
+def latest(thread):
+    return tuple(json.loads(saved[thread])) if thread in saved else None
+
+
+def step(name):
+    def node(state):
+        done.append(name)
+        if dies_in and dies_in[0] == name:  # the work is done, and then the server dies
+            dies_in.pop(0)
+            raise Died
+        return {name: "checked"}
+    return node
+
+
+nodes = {name: step(name) for name in AFTER}
+
+
+def night(*crashes):
+    """One supplier. The server dies once in each of these steps, and another one carries on."""
+    saved.clear(), done.clear()
+    dies_in[:] = crashes
+    for _ in range(len(crashes) + 1):
+        try:
+            return run("supplier-7")
+        except Died:
+            pass
+
+
+everything = dict.fromkeys(AFTER, "checked")
+check("a quiet night", night(), everything)
+for name in AFTER:
+    check(f"the server dies in {name}", night(name), everything)
+    check("steps done", len(done), 6)
+check("it dies twice in the same step", night("courts", "courts"), everything)
+check("steps done", len(done), 7)
+check("it dies in the first step and in the last", night("sanctions", "verdict"), everything)
+check("steps done", len(done), 7)
+check("called again when it's finished", (run("supplier-7"), len(done)), (everything, 7))
+run("supplier-8")
+check("another supplier starts from the beginning", len(done), 12)
+```
+hint: The server dies in `owners`. What does the last checkpoint say is next? And what should it say?
+done: Save after the work, with the step that comes next. Then a crash can only repeat a step, and you can see a repeat. You can't see a gap.
+@ fill 20m | Put, latest and history
+Write the checkpointer. The table is `checkpoints`, with the columns `thread`, `step`, `state` and `node`, and its key is `thread` and `step` together. `db` is a connection to a file, and other servers have connections of their own to the same file.
+
+- `put(db, thread, step, state, node)` saves a checkpoint and returns `True`. `state` is a dict, so save it as JSON. If that thread has that step already, another server got there first: change nothing and return `False`. That server can come at any moment, also between two of your queries.
+- `latest(db, thread)` returns `(step, state, node)` for the highest step, or `None` if there's no such thread.
+- `history(db, thread)` returns a list of `(step, node)`, newest first.
+
+Python's `sqlite3` opens a transaction when you write. The other servers can't see your row until you've committed it, and they can't write until you've finished, also when your own write was refused.
+```
+import json
+import sqlite3
+
+
+def put(db, thread, step, state, node):
+-|    return False  # <- write this part
++|    try:
++|        with db:  # commits, or rolls back after an error
++|            db.execute(
++|                "INSERT INTO checkpoints VALUES (?, ?, ?, ?)",
++|                (thread, step, json.dumps(state), node))
++|    except sqlite3.IntegrityError:
++|        return False
++|    return True
+
+
+def latest(db, thread):
+-|    return None  # <- write this part
++|    row = db.execute("""
++|        SELECT step, state, node FROM checkpoints
++|        WHERE thread = ? ORDER BY step DESC LIMIT 1
++|    """, (thread,)).fetchone()
++|    if row is None:
++|        return None
++|    step, state, node = row
++|    return step, json.loads(state), node
+
+
+def history(db, thread):
+-|    return []  # <- write this part
++|    return db.execute("""
++|        SELECT step, node FROM checkpoints
++|        WHERE thread = ? ORDER BY step DESC
++|    """, (thread,)).fetchall()
+//////
+import tempfile
+
+
+class Shared(sqlite3.Connection):
+    """If you look first and write afterwards, another server saves the same step in between."""
+
+    rival = None
+
+    def execute(self, sql, *values):
+        cursor = super().execute(sql, *values)
+        if self.rival and sql.split()[0].upper() == "SELECT":
+            rows, rival, self.rival = cursor.fetchall(), self.rival, None
+            rival()
+            return type("Rows", (), {"fetchone": lambda _: rows[0] if rows else None, "fetchall": lambda _: rows, "__iter__": lambda _: iter(rows)})()
+        return cursor
+
+
+where = tempfile.mkdtemp() + "/checkpoints.db"
+ours, theirs = (sqlite3.connect(where, timeout=0, factory=Shared) for _ in range(2))
+ours.execute("CREATE TABLE checkpoints (thread TEXT, step INTEGER, state TEXT, node TEXT, PRIMARY KEY (thread, step))")
+ours.commit()
+
+
+def attempt(what, *args):
+    """A refused write that's never finished locks the table for everyone else."""
+    try:
+        return what(*args)
+    except sqlite3.OperationalError as error:
+        return f"{type(error).__name__}: {error}"
+
+
+check("a thread that isn't there", latest(ours, "acme"), None)
+check("and its history", history(ours, "acme"), [])
+state = {"files": ["10-K"], "lawsuits": None, "note": "it's \"open\""}
+check("the first checkpoint is saved", put(ours, "acme", 0, state, "fetch"), True)
+state["files"].append("10-Q")
+check("another server can see it, as it was when you saved it", latest(theirs, "acme"), (0, {"files": ["10-K"], "lawsuits": None, "note": "it's \"open\""}, "fetch"))
+for step in (1, 2, 9, 10, 11):
+    attempt(put, ours, "acme", step, {"filings": step}, "fetch" if step < 11 else "search")
+attempt(put, theirs, "birch", 0, {"filings": 0}, "fetch")
+attempt(put, theirs, "birch", 40, {"filings": 40}, "write")
+check("the newest of acme's", latest(ours, "acme"), (11, {"filings": 11}, "search"))
+check("the newest of birch's", latest(ours, "birch"), (40, {"filings": 40}, "write"))
+check("acme's history, newest first", [tuple(row) for row in history(theirs, "acme")], [(11, "search"), (10, "fetch"), (9, "fetch"), (2, "fetch"), (1, "fetch"), (0, "fetch")])
+
+check("a second server saves step 11 of acme", attempt(put, theirs, "acme", 11, {"filings": 99}, "write"), False)
+check("the first one's is still there", latest(ours, "acme"), (11, {"filings": 11}, "search"))
+check("and the first server can go on writing", attempt(put, ours, "acme", 12, {"filings": 12}, "write"), True)
+check("a late server can't change an old step either", attempt(put, theirs, "acme", 2, {}, "end"), False)
+check("the history has", len(history(ours, "acme")), 7)
+
+said = []
+ours.rival = lambda: said.append(put(theirs, "acme", 13, {"from": "theirs"}, "end"))
+mine = attempt(put, ours, "acme", 13, {"from": "ours"}, "end")
+ours.rival = None
+if not said:  # you didn't look first, so the other server comes second
+    said.append(attempt(put, theirs, "acme", 13, {"from": "theirs"}, "end"))
+check("two servers save step 13 at the same moment: how many were told that they won", [mine, *said].count(True), 1)
+check("and the row is the winner's", latest(theirs, "acme"), (13, {"from": "ours" if mine is True else "theirs"}, "end"))
+```
+hint: Let the table's key do the work. An `INSERT` of a step that's there already raises `sqlite3.IntegrityError`. `with db:` around it commits if all went well, and rolls back if it didn't.
+done: Three queries, and any server can carry on with any run. The table's key also tells a server that's late that it's late, and you didn't have to write a check for it.
+@ bug 35m | Fix the pull request
+This is the runner from "Read this code". The checks below kill it at every moment there is, and each time a new server carries on, with an empty disk and no login.
+
+You get these to work with:
+
+- `put(db, thread, step, state, node)` and `latest(db, thread)`, as in the chapter. `latest` returns `None` when there's no such thread.
+- `server.login()` gives you a login that only works on this server.
+- `server.fetch(node, login)` returns the name of a filing and its text.
+- `server.disk` and `server.store` are both dicts. The disk is this server's own, and the store is shared by all of them.
+- `server.model.suggest_limit(lawsuits)` may give another answer each time.
+- `server.credit.file(thread, limit, key)` ignores a key that it has seen before.
+
+What has to be true at the end: every run reads three filings, files one limit, and that limit is the one in its state. No login is ever saved. If a filing is missing, `run_report` raises an error, and nothing is filed. If a checkpoint names a step that isn't in `NEXT`, it raises `LookupError`, and does and saves nothing. A run that's finished returns its state.
+
+You may change `NEXT` as well.
+```
+-|import uuid
+-|
+NEXT = {
+    "fetch_1": "fetch_2",
+    "fetch_2": "fetch_3",
+    "fetch_3": "search",
+    "search": "limit",
+-|    "limit": "end",
++|    "limit": "file",
++|    "file": "end",
+}
+
+
+def run_report(db, thread, server):
+    row = latest(db, thread)
+-|    step, state, node = row or (0, {}, "")
+-|    if node not in NEXT:
+-|        node = "fetch_1"
+-|        state = {"files": [], "login": server.login()}
+-|    while node != "end":
+-|        step += 1
+-|        put(db, thread, step, state, NEXT[node])
+-|        if node.startswith("fetch"):
+-|            name, text = server.fetch(node, state["login"])
+-|            server.disk[name] = text
+-|            state["files"].append(name)
+-|        elif node == "search":
+-|            texts = [server.disk.get(name, "")
+-|                     for name in state["files"]]
+-|            state["lawsuits"] = sum(
+-|                "lawsuit" in text for text in texts)
+-|        elif node == "limit":
+-|            state["limit"] = server.model.suggest_limit(
+-|                state["lawsuits"])
+-|            key = str(uuid.uuid4())
+-|            server.credit.file(thread, state["limit"], key)
+-|        node = NEXT[node]
+-|    return state
++|    step, state, node = row or (0, {"files": []}, "fetch_1")
++|    if node != "end" and node not in NEXT:
++|        raise LookupError(f"there's no step called {node}")
++|    login = server.login()
++|    while node != "end":
++|        if node.startswith("fetch"):
++|            name, text = server.fetch(node, login)
++|            server.store[name] = text
++|            state["files"].append(name)
++|        elif node == "search":
++|            texts = [server.store[name]
++|                     for name in state["files"]]
++|            state["lawsuits"] = sum(
++|                "lawsuit" in text for text in texts)
++|        elif node == "limit":
++|            state["limit"] = server.model.suggest_limit(
++|                state["lawsuits"])
++|        elif node == "file":
++|            server.credit.file(
++|                thread, state["limit"], key=f"{thread}/limit")
++|        step, node = step + 1, NEXT[node]
++|        put(db, thread, step, state, node)
++|    return state
+//////
+import json
+import sqlite3
+
+
+class Died(BaseException):
+    """The server is gone, with its disk."""
+
+
+def put(db, thread, step, state, node):
+    db.world.moment()
+    db.execute("INSERT INTO checkpoints VALUES (?, ?, ?, ?)", (thread, step, json.dumps(state), node))
+    db.world.moment()
+
+
+def latest(db, thread):
+    row = db.execute("SELECT step, state, node FROM checkpoints WHERE thread = ? ORDER BY step DESC LIMIT 1", (thread,)).fetchone()
+    return row and (row[0], json.loads(row[1]), row[2])
+
+
+class Table(sqlite3.Connection):
+    world = None
+
+
+class Files(dict):
+    """A disk, or the shared store. The server can die just before a file is written, or just after."""
+
+    def __init__(self, world):
+        super().__init__()
+        self.world = world
+
+    def __setitem__(self, name, text):
+        self.world.moment()
+        super().__setitem__(name, text)
+        self.world.moment()
+
+
+class World:
+    """What's still there after a crash: the table, the shared store and the credit system."""
+
+    TEXTS = {"fetch_1": "Sales rose by 4%.", "fetch_2": "The company faces a lawsuit over its pipes.", "fetch_3": "A new plant opened."}
+
+    def __init__(self, dies_at=()):
+        self.dies_at, self.now, self.servers = set(dies_at), 0, 0
+        self.store, self.filed, self.keys, self.fetched, self.asked, self.calls = Files(self), [], set(), [], 0, 0
+        self.db = sqlite3.connect(":memory:", isolation_level=None, factory=Table)
+        self.db.world = self
+        self.db.execute("CREATE TABLE checkpoints (thread TEXT, step INTEGER, state TEXT, node TEXT, PRIMARY KEY (thread, step))")
+
+    def moment(self):
+        self.now += 1
+        if self.now in self.dies_at:
+            raise Died
+
+    def rows(self):
+        return self.db.execute("SELECT thread, step, state, node FROM checkpoints ORDER BY thread, step").fetchall()
+
+
+class Server:
+    def __init__(self, world):
+        world.servers += 1
+        self.world, self.name = world, f"login-{world.servers}"
+        self.disk, self.store, self.model, self.credit = Files(world), world.store, self, self
+
+    def login(self):
+        return self.name
+
+    def fetch(self, node, login):
+        if login != self.name:
+            raise PermissionError("this login has expired")
+        self.world.moment()
+        self.world.fetched.append(node)
+        return node.replace("fetch", "filing"), self.world.TEXTS[node]
+
+    def suggest_limit(self, lawsuits):
+        self.world.moment()
+        self.world.asked += 1
+        return f"${1.5 + self.world.asked / 2}M"
+
+    def file(self, thread, limit, key):
+        self.world.moment()
+        self.world.calls += 1
+        if key not in self.world.keys:
+            self.world.keys.add(key)
+            self.world.filed.append((thread, limit))
+        self.world.moment()
+
+
+def until_done(world, thread="acme"):
+    for _ in range(9):
+        try:
+            return run_report(world.db, thread, Server(world))
+        except Died:
+            pass
+
+
+def said(world, thread="acme"):
+    """What went wrong, in words, or "fine"."""
+    try:
+        state = until_done(world, thread) or {}
+    except Exception as error:
+        return f"it stopped with {type(error).__name__}: {error}"
+    if sorted(state.get("files", [])) != ["filing_1", "filing_2", "filing_3"]:
+        return f"the state has these filings: {state.get('files')}"
+    if state.get("lawsuits") != 1:
+        return f"lawsuits found: {state.get('lawsuits')}, and there's 1"
+    if world.filed != [(thread, state.get("limit"))]:
+        return f"the state has {state.get('limit')}, and the credit system has {world.filed}"
+    if len(world.fetched) > 3 + len(world.dies_at):
+        return f"these were fetched: {world.fetched}"
+    if "login" in "".join(row[2] for row in world.rows()):
+        return "there's a login in the table"
+    return "fine"
+
+
+quiet = World()
+check("a quiet night", said(quiet), "fine")
+rows = len(quiet.rows())
+check("called again when it's finished, it returns the same state", until_done(quiet).get("limit"), "$2.0M")
+check("and does nothing more", (len(quiet.rows()), len(quiet.fetched), quiet.asked, quiet.calls), (rows, 3, 1, 1))
+until_done(quiet, "birch")
+check("a second company gets a limit of its own", quiet.filed, [("acme", "$2.0M"), ("birch", "$2.5M")])
+
+for moment in range(1, quiet.now // 2 + 1):
+    check(f"the server dies at moment {moment}", said(World([moment])), "fine")
+for moment in range(1, quiet.now // 2 + 1):
+    check(f"two servers die, at moments {moment} and {moment + 3}", said(World([moment, moment + 3])), "fine")
+
+world = World()
+put(world.db, "acme", 3, {"files": ["filing_1", "filing_2", "filing_3"]}, "search")
+world.store.update(filing_1="Sales rose by 4%.", filing_3="A new plant opened.")  # and filing_2 has been lost
+try:
+    until_done(world)
+    result = "it finished"
+except Exception:
+    result = "an error"
+check("a filing is missing", (result, world.filed), ("an error", []))
+
+world = World()
+put(world.db, "acme", 3, {"files": ["filing_1", "filing_2", "filing_3"]}, "look_for_lawsuits")
+try:
+    until_done(world)
+    result = "no error"
+except Exception as error:
+    result = "LookupError" if isinstance(error, LookupError) else type(error).__name__
+check("a step that this version doesn't know", (result, len(world.rows()), world.fetched, world.filed), ("LookupError", 1, [], []))
+```
+hint: Start with the line that saves, and move it to the end of the loop, so that it saves the *next* step. Then go through what each step touches: is it still there on another server? The limit needs two steps, so add one to `NEXT`. And a new thread is only new if `latest` gives you `None`.
+done: The runner is no longer than before. What changed is what it takes for granted: that this server will still be here in a minute, that the model gives the same answer twice, and that the code which reads a checkpoint is the code that wrote it.
+@ build 30m | Kill it after every step
+Write the test that would have warned the bank. `crash_test(job, steps)` stops a job once in each of its steps, lets a clean server carry on, and tells you where that went wrong.
+
+- `job()` gives you a new world, with nothing saved in it.
+- `world.server()` gives you a clean server in that world.
+- `server.run()` carries on from the last checkpoint, and returns what the job found out. An error can come out of it, if the job notices that something's missing.
+- `server.run(dies_in=3)` raises `Died` in step 3, at the worst moment: when the work is done and the checkpoint isn't saved.
+- `world.sent` is a list of everything that was sent to other systems.
+
+Compare each step, from 1 to `steps`, with a run that was never stopped. Return a dict with a line for each step that went wrong:
+
+- `"didn't stop"` if `run(dies_in=…)` never raised `Died`, because then you haven't tested anything
+- `"failed"` if carrying on raised an error
+- `"different"` if what it returned, or what was sent, isn't the same as in the run that was never stopped
+
+Leave out the steps that went well. So `{}` is a job that survives everything.
+```
+class Died(BaseException):
+    """The server is gone, with its disk."""
+
+
+def crash_test(job, steps):
+-|    return {}  # <- write this part
++|    world = job()
++|    wanted = (world.server().run(), world.sent)
++|    wrong = {}
++|    for step in range(1, steps + 1):
++|        world = job()
++|        try:
++|            world.server().run(dies_in=step)
++|            wrong[step] = "didn't stop"
++|            continue
++|        except Died:
++|            pass
++|        try:
++|            found = world.server().run()
++|        except Exception:
++|            wrong[step] = "failed"
++|            continue
++|        if (found, world.sent) != wanted:
++|            wrong[step] = "different"
++|    return wrong
+//////
+import json
+
+
+class World:
+    TEXTS = ["Sales rose by 4%.", "The company faces a lawsuit over its pipes.", "A new plant opened."]
+
+    def __init__(self, **faults):
+        self.faults, self.saved, self.bucket, self.sent = faults, None, {}, []
+
+    def server(self):
+        return Server(self)
+
+
+class Server:
+    """Three fetches, a search, and a letter: five steps. Each fault is one from the chapter."""
+
+    def __init__(self, world):
+        self.world, self.disk = world, {}
+
+    def run(self, dies_in=None):
+        world, faults = self.world, self.world.faults
+        files = self.disk if faults.get("on_disk") else world.bucket
+        step, facts = json.loads(world.saved) if world.saved else (0, {"names": []})
+        while step < 5:
+            step += 1
+            if faults.get("saves_first"):
+                world.saved = json.dumps([step, facts])
+            if step <= 3:
+                files[f"filing-{step}"] = world.TEXTS[step - 1]
+                facts["names"].append(f"filing-{step}")
+            elif step == 4:
+                texts = [files[name] for name in facts["names"]] if faults.get("notices") else files.values()
+                facts["lawsuits"] = sum("lawsuit" in text for text in texts)
+            elif not (faults.get("has_a_key") and world.sent):
+                world.sent.append(f"lawsuits: {facts.get('lawsuits')}")
+            if step == dies_in and not faults.get("cant_be_stopped"):
+                raise Died
+            if not faults.get("saves_first"):
+                world.saved = json.dumps([step, facts])
+        return facts
+
+
+def job(**faults):
+    return lambda: World(**faults)
+
+
+check("a job that survives everything", crash_test(job(has_a_key=True), 5), {})
+check("a letter without a key goes out twice", crash_test(job(), 5), {5: "different"})
+check("files on the server's own disk", crash_test(job(has_a_key=True, on_disk=True), 5), {3: "different", 4: "different"})
+check("the same, in a job that notices a missing file", crash_test(job(has_a_key=True, on_disk=True, notices=True), 5), {2: "failed", 3: "failed", 4: "failed"})
+check("only its first three steps", crash_test(job(has_a_key=True, on_disk=True), 3), {3: "different"})
+check("a job that saves before the work", crash_test(job(has_a_key=True, saves_first=True), 5), dict.fromkeys(range(1, 5), "different"))
+check("a job that can't be stopped", crash_test(job(has_a_key=True, cant_be_stopped=True), 5), dict.fromkeys(range(1, 6), "didn't stop"))
+```
+hint: One run that's never stopped gives you what to compare with. Then, for each step, a new world: one server that dies, and *another* server in the same world. If the same server carries on, its disk is still there, and you'll never find the bank's mistake.
+done: Twenty lines, and they'd have found the hole on the day that the filings moved to the disk. Run this for your own agent with a scripted model, and it costs nothing.
