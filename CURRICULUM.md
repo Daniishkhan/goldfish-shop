@@ -346,12 +346,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 33. Four kinds of timeout
 *Timeouts, heartbeats and cancellation.*
-- **Opener:** A two-hour indexing job goes quiet after one minute. The only timeout is on the whole job, so it's two hours before anybody knows that nothing was happening.
-- **Primitive:** Too long in the queue, too long on one try, too long altogether, too long since the last heartbeat. Cancelling as a request that a job can answer by cleaning up.
-- **Sum:** A two-hour job hangs after a minute. With only a two-hour timeout, you find out 119 minutes later. With a 30-second heartbeat, in half a minute.
-- **Exercises:** 1. Set four limits for a job that takes ten minutes when it's healthy. 2. Find the bug: the heartbeat goes on after the work has stopped. 3. Build a job that's told to stop, releases what it holds, and then stops.
-- **Out loud:** Which timeout do you set first, and why? Somebody presses cancel during a payment: what happens?
-- **In the wild:** Temporal's schedule-to-start, start-to-close, schedule-to-close and heartbeat. LangGraph has had run and idle timeouts for each node since 1.2.
+- **Opener:** A bank promises reports within two hours, and an agent writes each in half an hour. On the last day of the quarter there's a fifth too much work. From six in the evening, 60 busy agents finish nothing at all.
+- **Primitive:** The engine's watchman: a limit on one try, on the silence between heartbeats, on the whole job and on the queue, each added because the one before wasn't enough. A heartbeat's answer that tells the work to stop. Tidying up when it's cancelled, and a purchase that's allowed to end. What's allowed for the queue and for one try has to fit into the promise.
+- **Sum:** 60 agents need 30 minutes for a report, so they can write 120 an hour, and each is promised within 120 minutes. Ask for 144 an hour, and by the evening every report is begun with 25 minutes left. Not one is finished, and that costs $360 an hour.
+- **Exercises:** 1. Set the limit on the queue, so that nothing is begun too late. 2. Find the bug: a heartbeat with no news in it. 3. Fill in `overdue`, with all four limits. 4. Fix the pull request from the review. 5. Build a report that can be cancelled at any moment.
+- **Out loud:** An agent needs half an hour, and we've promised two: what happens on the last day of the quarter? Somebody presses cancel during a purchase: what happens?
+- **In the wild:** Temporal's schedule-to-start, start-to-close, schedule-to-close and heartbeat. Run and idle timeouts for each async node in LangGraph. Celery's soft and hard limits, `activeDeadlineSeconds` in Kubernetes, deadlines in gRPC.
 
 ### 34. Sleep for 30 days
 *Durable timers and schedules.*

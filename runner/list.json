@@ -1812,6 +1812,66 @@
     "made": "e041293e867ca2ef"
   },
   {
+    "id": "33.1",
+    "chapter": "33. Four kinds of timeout",
+    "title": "The last moment to begin",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/33_four_kinds_of_timeout/1_the_last_moment_to_begin.py",
+    "solution": "solutions/33_four_kinds_of_timeout/1_the_last_moment_to_begin.py",
+    "hint": "Work backwards from the promise. Which number do you take away: the usual report, the longest one so far, or the most that you allow?",
+    "done": "What you allow for the queue and what you allow for one try have to fit into the promise together. It's one subtraction, and the engine won't do it for you.",
+    "made": "f93507dd6d09431c"
+  },
+  {
+    "id": "33.2",
+    "chapter": "33. Four kinds of timeout",
+    "title": "The heartbeat with no news in it",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/33_four_kinds_of_timeout/2_the_heartbeat_with_no_news_in_it.py",
+    "solution": "solutions/33_four_kinds_of_timeout/2_the_heartbeat_with_no_news_in_it.py",
+    "hint": "Keep the highest percentage that you've seen, and compare each new one with that. The last one isn't enough, because a step that goes back and forth would look busy.",
+    "done": "A heartbeat has to carry news. \"I asked again\" isn't any. \"It's further than it has ever been\" is.",
+    "made": "d0cf996dc6a08c89"
+  },
+  {
+    "id": "33.3",
+    "chapter": "33. Four kinds of timeout",
+    "title": "Four limits, five times",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/33_four_kinds_of_timeout/3_four_limits_five_times.py",
+    "solution": "solutions/33_four_kinds_of_timeout/3_four_limits_five_times.py",
+    "hint": "Look at the total first. Then there are two kinds of job, one that waits and one that's being worked on, and only the second has a `started`. Mind that 0 is a time as well, so compare with `is None`.",
+    "done": "Four limits are four subtractions. What takes thought is where each of them starts counting.",
+    "made": "baff52718e7bf5ae"
+  },
+  {
+    "id": "33.4",
+    "chapter": "33. Four kinds of timeout",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/33_four_kinds_of_timeout/4_fix_the_pull_request.py",
+    "solution": "solutions/33_four_kinds_of_timeout/4_fix_the_pull_request.py",
+    "hint": "Begin with the question that comes before any money is spent: is there time for a whole try? Then give each way of ending its own `except`, and put what always has to happen in `finally`.",
+    "done": "A job can end in five ways: finished, refused, stopped, failed, or taken over. Each needs its own answer, and the lock comes off in all of them.",
+    "made": "a4b982451a01ece6"
+  },
+  {
+    "id": "33.5",
+    "chapter": "33. Four kinds of timeout",
+    "title": "Cancel at any moment",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/33_four_kinds_of_timeout/5_cancel_at_any_moment.py",
+    "solution": "solutions/33_four_kinds_of_timeout/5_cancel_at_any_moment.py",
+    "hint": "`finally` looks after the lock. For the order, start it as a task of its own and wait for `asyncio.shield(task)`. When the cancellation arrives, the task is still going, so wait for the task itself, keep the receipt, and then `raise`.",
+    "done": "Three rules cover it: `finally` for what has to be tidied, a shield around what can't be undone, and `raise` at the end, so that a cancelled job says that it was cancelled.",
+    "made": "ef1130fd4f1c6692"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

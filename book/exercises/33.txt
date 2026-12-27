@@ -1,0 +1,436 @@
+@ number 5m | The last moment to begin
+Another team promises its reports within three hours, and gives one try at most an hour. Here's how long healthy reports have taken. The limit on the queue is wrong, so some requests are begun when they can't be finished.
+
+Set `QUEUE` so that a request which is begun always has time for one whole try. Don't refuse any request that still has that much time.
+```
+PROMISE = 180  # minutes, from the request to the report
+TRY = 60       # the most that one try may take
+-|QUEUE = 180    # <- change this number
++|QUEUE = 120    # <- change this number
+
+healthy = [22, 31, 38, 52]
+
+
+def ends_at(waited, takes):
+    """When a report is done, or None if it's refused."""
+    if waited > QUEUE:
+        return None
+    return waited + takes
+
+
+for takes in healthy:
+    print(f"begun at the last moment, takes {takes}:",
+          f"ends at {ends_at(QUEUE, takes)}")
+//////
+last = max(waited for waited in range(500) if ends_at(waited, TRY) is not None)
+check("begun as late as it may be, and using its whole try, it ends by", ends_at(last, TRY) <= PROMISE, True)
+check("a request with 60 minutes left is still begun", ends_at(PROMISE - 60, TRY), PROMISE)
+check("a request with 59 minutes left is refused", ends_at(PROMISE - 59, TRY), None)
+```
+hint: Work backwards from the promise. Which number do you take away: the usual report, the longest one so far, or the most that you allow?
+done: What you allow for the queue and what you allow for one try have to fit into the promise together. It's one subtraction, and the engine won't do it for you.
+@ bug 10m | The heartbeat with no news in it
+A report needs a document exported from an old archive, and that takes a while. So this step asks for the percentage every ten seconds, and sends a heartbeat each time. Last week an export got stuck at 40%. The heartbeats went on, and no alarm ever rang.
+
+Send a heartbeat only when the export has got further than it has ever been. The engine, below the line, stops a step that has been quiet for 60 seconds. It counts from the start, so 0% needs no heartbeat.
+```
+def wait_for_export(export, beat, clock):
++|    furthest = 0
+    while True:
+        percent = export(clock.now())
+-|        beat(percent)
++|        if percent > furthest:
++|            furthest = percent
++|            beat(percent)
+        if percent == 100:
+            return "exported"
+        clock.sleep(10)
+//////
+class Quiet(Exception):
+    """The engine has stopped the step."""
+
+
+class TooLate(Exception):
+    """After 5,000 seconds the engine still hasn't."""
+
+
+class Engine:
+    def __init__(self):
+        self.t, self.last, self.beats = 0, 0, []
+
+    def now(self):
+        return self.t
+
+    def beat(self, percent):
+        self.last = self.t
+        self.beats.append(percent)
+
+    def sleep(self, seconds):
+        for _ in range(seconds):
+            self.t += 1
+            if self.t - self.last >= 60:
+                raise Quiet
+            if self.t > 5000:
+                raise TooLate
+
+
+def run(export):
+    """What came of it, when it ended, and the news that it sent."""
+    engine = Engine()
+    try:
+        result = wait_for_export(export, engine.beat, engine)
+    except Quiet:
+        result = "stopped"
+    except TooLate:
+        result = "never stopped"
+    return result, engine.t, [p for p in engine.beats if p]
+
+
+check("a healthy export", run(lambda t: min(100, t)), ("exported", 100, [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]))
+check("a slow one that moves every 50 seconds", run(lambda t: min(100, t // 50 * 25)), ("exported", 200, [25, 50, 75, 100]))
+check("one that's stuck at 40%", run(lambda t: min(40, t)), ("stopped", 100, [10, 20, 30, 40]))
+check("one that never starts", run(lambda t: 0), ("stopped", 60, []))
+check("one that goes back and forth between 30% and 20%", run(lambda t: 0 if t == 0 else 30 if t % 20 else 20), ("stopped", 70, [30]))
+check("one that starts again from the beginning, and gets there", run(lambda t: min(100, t) if t < 50 else min(100, (t - 50) * 4)), ("exported", 80, [10, 20, 30, 40, 80, 100]))
+```
+hint: Keep the highest percentage that you've seen, and compare each new one with that. The last one isn't enough, because a step that goes back and forth would look busy.
+done: A heartbeat has to carry news. "I asked again" isn't any. "It's further than it has ever been" is.
+@ fill 20m | Four limits, five times
+Write `overdue`, the function that the engine asks once a minute about each job. A job has these times, in minutes:
+
+- `asked`: when the person asked for it. It never changes.
+- `queued`: when it last went into the queue. A new try goes into the queue again.
+- `started`: when the current try began, or `None` while it's waiting.
+- `beat`: the last heartbeat of the current try, or `None` if there hasn't been one yet. Then the quiet time counts from `started`.
+
+This is only the engine's part. Whether there's still time for a whole try is the worker's question, and it comes in the next exercise. Return the first of these that's true, or `None` if all is well:
+
+1. `"total"`: it's `TOTAL` minutes or more since the person asked.
+2. `"queue"`: it's waiting, and has waited for more than `QUEUE` minutes this time.
+3. `"quiet"`: it's being worked on, and it's `QUIET` minutes or more since the last sign of life.
+4. `"try"`: it's being worked on, and this try has taken `TRY` minutes or more.
+```
+TOTAL, QUEUE, TRY, QUIET = 120, 75, 45, 3
+
+
+def overdue(job, now):
+-|    return None  # <- write this part
++|    if now - job["asked"] >= TOTAL:
++|        return "total"
++|    if job["started"] is None:
++|        waited = now - job["queued"]
++|        return "queue" if waited > QUEUE else None
++|    beat = job["beat"]
++|    if beat is None:
++|        beat = job["started"]
++|    if now - beat >= QUIET:
++|        return "quiet"
++|    if now - job["started"] >= TRY:
++|        return "try"
++|    return None
+//////
+def job(asked, queued, started=None, beat=None):
+    return {"asked": asked, "queued": queued, "started": started, "beat": beat}
+
+
+check("it has just been asked for", overdue(job(10, 10), now=10), None)
+check("it has waited for 75 minutes", overdue(job(10, 10), now=85), None)
+check("it has waited for 76", overdue(job(10, 10), now=86), "queue")
+check("a second try, waiting for 20 minutes, asked for 80 minutes ago", overdue(job(10, 70), now=90), None)
+check("a second try that has waited for 76 minutes", overdue(job(10, 40), now=116), "queue")
+check("still waiting after two hours", overdue(job(10, 100), now=130), "total")
+check("one minute before that", overdue(job(10, 100), now=129), None)
+
+check("it started 2 minutes ago, with no heartbeat yet", overdue(job(0, 0, 30), now=32), None)
+check("3 minutes ago, and still none", overdue(job(0, 0, 30), now=33), "quiet")
+check("it started in the very first minute", overdue(job(0, 0, 0), now=3), "quiet")
+check("its only heartbeat came in the very first minute", overdue(job(0, 0, 0, 0), now=2), None)
+check("the last heartbeat was 2 minutes ago", overdue(job(0, 0, 30, 50), now=52), None)
+check("the last heartbeat was 3 minutes ago", overdue(job(0, 0, 30, 50), now=53), "quiet")
+check("lively, and at it for 44 minutes", overdue(job(0, 0, 30, 74), now=74), None)
+check("lively, and at it for 45", overdue(job(0, 0, 30, 75), now=75), "try")
+check("quiet, and at it for 45", overdue(job(0, 0, 30, 70), now=75), "quiet")
+check("a long wait doesn't count against a job that has started", overdue(job(0, 0, 74, 80), now=81), None)
+check("lively, and asked for two hours ago", overdue(job(0, 0, 100, 120), now=120), "total")
+check("everything is late at once", overdue(job(0, 0, 10, 20), now=200), "total")
+
+seen = job(0, 0, 0, 0)
+overdue(seen, now=50)
+check("it only looks, and changes nothing", seen, job(0, 0, 0, 0))
+```
+hint: Look at the total first. Then there are two kinds of job, one that waits and one that's being worked on, and only the second has a `started`. Mind that 0 is a time as well, so compare with `is None`.
+done: Four limits are four subtractions. What takes thought is where each of them starts counting.
+@ bug 30m | Fix the pull request
+This is the worker from "Read this code". Times are in minutes. Everything it needs is there already, and most of the fixing is deciding when to call it:
+
+- `queue.take()` gives the oldest job, or `None`. `job.asked` is when the person asked.
+- `queue.beat(job, now)` says that you got further. It returns `False` if the job isn't yours any more. Then leave it, and tell the queue nothing.
+- `queue.finish(job, report)` delivers the report. `queue.retry(job)` puts the job back in the queue. `queue.refuse(job)` tells the person at once that it can't be done in time. `queue.stopped(job)` writes down that it was cancelled.
+- `agent.steps(job)` does one step at a time and gives you the report so far. It raises `Stopped` when the person has pressed cancel. Any other `Exception` means that this try has failed.
+- `files.lock(company)` gives you a lock of your own. `lock.release()` has to happen however the try ends, also when the worker is told to shut down. That arrives as `Shutdown`, which isn't an `Exception`, and it has to get through.
+
+A try that has taken more than `TRY` minutes has failed. A job may only begin if at least `TRY` minutes are left of the `TOTAL` that was promised. A job that's refused is never locked.
+```
+TRY = 45     # minutes for one try
+TOTAL = 120  # promised to the person who asked
+
+
+def work_once(queue, agent, files, clock):
+    job = queue.take()  # the oldest first
+    if job is None:
+        return
+    started = clock.now()
+-|    lock = files.lock(job.company)
+-|    try:
+-|        for report in agent.steps(job):  # each costs money
+-|            queue.beat(job, clock.now())
+-|            if clock.now() - started > TOTAL:
+-|                raise TimeoutError("out of time")
+-|        queue.finish(job, report)
+-|    except Exception as error:
+-|        print("failed:", job.company, error)
+-|        queue.retry(job)
+-|    lock.release()
++|    if started + TRY > job.asked + TOTAL:
++|        queue.refuse(job)
++|        return
++|    lock = files.lock(job.company)
++|    try:
++|        for report in agent.steps(job):  # each costs money
++|            if not queue.beat(job, clock.now()):
++|                return  # it isn't ours any more
++|            if clock.now() - started > TRY:
++|                raise TimeoutError("this try is too slow")
++|        queue.finish(job, report)
++|    except Stopped:
++|        queue.stopped(job)
++|    except Exception as error:
++|        print("failed:", job.company, error)
++|        queue.retry(job)
++|    finally:
++|        lock.release()
+//////
+class Stopped(Exception):
+    """The person who asked has pressed cancel."""
+
+
+class Shutdown(BaseException):
+    """This worker has to stop now."""
+
+
+class Job:
+    def __init__(self, asked):
+        self.asked, self.company = asked, "Harbour Foods"
+
+
+class World:
+    """The queue, the agent, the files and the clock, for one job."""
+
+    def __init__(self, asked=0, now=0, steps=(10, 10, 10), ends=None, taken_after=None):
+        self.t, self.steps_wanted, self.ends, self.taken_after = now, steps, ends, taken_after
+        self.job = None if asked is None else Job(asked)
+        self.said, self.paid, self.beats, self.locks, self.locked = [], 0, 0, 0, 0
+
+    # the clock
+    def now(self):
+        return self.t
+
+    def sleep(self, minutes):
+        self.t += minutes
+
+    # the queue
+    def take(self):
+        return self.job
+
+    def beat(self, job, now):
+        self.beats += 1
+        return self.taken_after is None or self.beats < self.taken_after
+
+    def finish(self, job, report):
+        self.said.append(f"finished: {report}")
+
+    def retry(self, job):
+        self.said.append("back in the queue")
+
+    def refuse(self, job):
+        self.said.append("refused")
+
+    def stopped(self, job):
+        self.said.append("stopped")
+
+    # the files
+    def lock(self, company):
+        world = self
+        self.locks += 1
+        self.locked += 1
+
+        class Lock:
+            released = False
+
+            def release(self):
+                if not self.released:
+                    self.released, world.locked = True, world.locked - 1
+
+        return Lock()
+
+    # the agent
+    def steps(self, job):
+        for n, minutes in enumerate(self.steps_wanted, 1):
+            self.paid += 1
+            self.t += minutes
+            yield f"{n} steps"
+        if self.ends:
+            raise self.ends
+
+
+def run(**what):
+    """What the queue was told, how many steps were paid for, and how many locks are left."""
+    world = World(**what)
+    try:
+        work_once(world, world, world, world)
+    except Shutdown:
+        world.said.append("shut down")
+    return world.said, world.paid, world.locked
+
+
+check("an empty queue", run(asked=None), ([], 0, 0))
+check("a healthy job", run(), (["finished: 3 steps"], 3, 0))
+check("one that begins with 45 minutes left, and needs 44", run(asked=20, now=95, steps=(20, 24)), (["finished: 2 steps"], 2, 0))
+check("one that would begin with 44 minutes left", run(asked=20, now=96), (["refused"], 0, 0))
+late = World(asked=0, now=100)
+work_once(late, late, late, late)
+check("a refused job is never locked", late.locks, 0)
+check("a slow try is stopped at the first step past 45 minutes", run(asked=100, now=130, steps=(10,) * 12), (["back in the queue"], 5, 0))
+check("another worker has it since the second step", run(taken_after=2, steps=(5,) * 6), ([], 2, 0))
+check("another worker has it since the very last step", run(taken_after=3), ([], 3, 0))
+check("another worker has it, and the step was slow too", run(taken_after=1, steps=(50, 5)), ([], 1, 0))
+check("the person presses cancel", run(ends=Stopped("cancelled")), (["stopped"], 3, 0))
+check("a step fails", run(steps=(10,), ends=ValueError("no such company")), (["back in the queue"], 1, 0))
+check("a call times out", run(steps=(10,), ends=TimeoutError()), (["back in the queue"], 1, 0))
+check("the worker is shut down", run(steps=(10,), ends=Shutdown()), (["shut down"], 1, 0))
+```
+hint: Begin with the question that comes before any money is spent: is there time for a whole try? Then give each way of ending its own `except`, and put what always has to happen in `finally`.
+done: A job can end in five ways: finished, refused, stopped, failed, or taken over. Each needs its own answer, and the lock comes off in all of them.
+@ build 30m | Cancel at any moment
+Write a report that can be cancelled at every point without leaving a mess. These are ready to use, and each has to be awaited:
+
+- `files.lock(company)` and `files.unlock(company)`. Unlocking a file that you haven't locked does no harm.
+- `files.read(company, part)`, for `part` 1 and 2.
+- `registry.order(company)` buys an extract for $12, and returns the receipt. It can't be undone.
+
+`write_report` locks the file, reads part 1, orders the extract, puts the receipt in the list `receipts`, reads part 2, and unlocks. Then it returns `"done"`. If it's cancelled:
+
+- the file is unlocked in the end, whatever happened
+- an order that has begun is allowed to finish, and its receipt goes in the list
+- nothing new is begun, apart from unlocking
+- the cancellation gets through, so that whoever cancelled can see that it worked
+
+If a step fails with an error, unlock and let the error through. The checks cancel your function at every moment until it unlocks, one after another. An order that you have started as a task counts as begun.
+```
+import asyncio
+
+
+async def write_report(company, files, registry, receipts):
+-|    return "not written yet"  # <- write this part
++|    try:
++|        await files.lock(company)
++|        await files.read(company, 1)
++|        order = asyncio.create_task(registry.order(company))
++|        try:
++|            receipts.append(await asyncio.shield(order))
++|        except asyncio.CancelledError:
++|            receipts.append(await order)
++|            raise
++|        await files.read(company, 2)
++|        return "done"
++|    finally:
++|        await files.unlock(company)
+//////
+class World:
+    """The files and the registry. Each thing takes a few turns of the event loop."""
+
+    def __init__(self, fails=None):
+        self.locked, self.did, self.done, self.paid, self.fails = False, [], [], 0, fails
+
+    async def step(self, name):
+        self.did.append(name)
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        if name == self.fails:
+            raise ValueError(name)
+        self.done.append(name)
+
+    async def lock(self, company):
+        self.locked = True
+        await self.step("lock")
+
+    async def unlock(self, company):
+        await self.step("unlock")
+        self.locked = False
+
+    async def read(self, company, part):
+        await self.step(f"read {part}")
+
+    async def order(self, company):
+        await self.step("order")
+        self.paid += 12
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        return f"receipt for {company}"
+
+
+async def run(cancel_after=None, fails=None):
+    """Runs one report, and cancels it after so many turns of the loop."""
+    world, receipts, begun, during = World(fails), [], None, None
+    job = asyncio.create_task(write_report("Harbour Foods", world, world, receipts))
+    if cancel_after is not None:
+        for _ in range(cancel_after):
+            await asyncio.sleep(0)
+        if not job.done() and "unlock" not in world.did:
+            begun, ordering, during = len(world.did), "read 1" in world.done, (world.did or ["the start"])[-1]
+            job.cancel()
+    await asyncio.wait([job], timeout=5)
+    ended = "cancelled" if job.cancelled() else "still going" if not job.done() else repr(job.exception() or job.result())
+    for _ in range(9):
+        await asyncio.sleep(0)  # an order that was left alone would still be going
+    # once part 1 has been read, the order may already be on its way
+    after = [] if begun is None else [d for d in world.did[begun:] if d != "unlock" and not (d == "order" and ordering)]
+    return world, receipts, ended, during, after
+
+
+async def every_moment():
+    """The first thing that goes wrong, whenever it's cancelled."""
+    times, paid_and_cancelled = 0, 0
+    for turns in range(60):
+        world, receipts, ended, during, after = await run(turns)
+        if during is None:
+            break
+        times += 1
+        when = f"cancelled during {during!r}"
+        if world.locked:
+            return f"{when}: the file is still locked"
+        if after:
+            return f"{when}: it went on to {after[0]!r}"
+        if world.paid > 12:
+            return f"{when}: it ordered twice, and paid ${world.paid}"
+        if world.paid and receipts != ["receipt for Harbour Foods"]:
+            return f"{when}: paid ${world.paid}, and the receipts are {receipts}"
+        if "order" in world.did and not world.paid:
+            return f"{when}: the order was cut short"
+        if ended != "cancelled":
+            return f"{when}: it ended with {ended}, and not as cancelled"
+        paid_and_cancelled += world.paid > 0
+    return "fine" if times > 9 and paid_and_cancelled > 3 else "it was over before it could be cancelled"
+
+
+world, receipts, ended, *_ = asyncio.run(run())
+check("without a cancellation: what it did", world.did, ["lock", "read 1", "order", "read 2", "unlock"])
+check("the receipts, and how it ended", (receipts, ended), (["receipt for Harbour Foods"], "'done'"))
+check("cancelled at every moment until it unlocks", asyncio.run(every_moment()), "fine")
+world, receipts, ended, *_ = asyncio.run(run(fails="read 1"))
+check("reading fails", (world.locked, world.paid, ended), (False, 0, "ValueError('read 1')"))
+world, receipts, ended, *_ = asyncio.run(run(fails="order"))
+check("the order fails", (world.locked, receipts, ended), (False, [], "ValueError('order')"))
+```
+hint: `finally` looks after the lock. For the order, start it as a task of its own and wait for `asyncio.shield(task)`. When the cancellation arrives, the task is still going, so wait for the task itself, keep the receipt, and then `raise`.
+done: Three rules cover it: `finally` for what has to be tidied, a shield around what can't be undone, and `raise` at the end, so that a cancelled job says that it was cancelled.
