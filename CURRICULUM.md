@@ -193,14 +193,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Out loud:** Your cache hit rate went from 90% to nothing after a release: what are the suspects? How do you give the model a new instruction in the middle of a job, without losing the cache?
 - **In the wild:** On the Claude API, editing the tool list throws the whole cache away. Instructions and tool changes can now be sent as messages in the middle instead. OpenAI caches prefixes by itself, from 1,024 tokens.
 
-### 18. What to leave out
-*Context II: files, compaction and fresh contexts.*
-- **Opener:** Thirty steps into a migration, the agent starts on files it was told not to touch. The instruction is still in the context, under 150,000 tokens of build logs.
-- **Primitive:** Four moves: keep it out (put it in a file, and carry a note), drop what's stale, summarise, hand it to a helper with a fresh context. Facts that are pinned and never summarised.
-- **Sum:** Ten tool results of 15,000 tokens, carried for 30 more steps, are 4.5 million input tokens. Put them in files and carry a 200-token note for each: 60,000.
-- **Exercises:** 1. Change the size at which results go to a file. 2. Find the bug: compaction throws away an open question. 3. Build a compactor with a token budget that always keeps the goal and the last three steps.
-- **Out loud:** The window is a million tokens: why not send everything? What must a compaction never lose, and how would you test that?
-- **In the wild:** Compaction and clearing old tool results are offered by the providers now. Doing it yourself still decides what survives.
+### 18. Leave out the log, keep the rule
+*Context II: files, clearing, summaries and pinned facts.*
+- **Opener:** A bank's agent moves 300 nightly reports to a new data warehouse, and drops each old table when it's done. It's told to leave the audit tables alone until Friday, and for 29 steps it does. Then the conversation is summarised, and three steps later it drops the first of 14 audit tables.
+- **Primitive:** Four ways to cut, from safe to risky: put it in a file and carry a note, clear what can be fetched again, start a fresh conversation, summarise. Facts that are pinned and never summarised. The hole: a rule that was read from a file isn't pinned, gets cleared, and is gone without an error. What can't be undone is checked in the tool. A test that plants a rule and counts how often it survives.
+- **Sum:** 300 reports, four steps each, in one conversation that's summarised at 150,000 tokens. With the logs in it, that's 42 summaries. With the logs in files it's 9, and with old results cleared as well, 3. If a summary keeps a rule four times out of five, the rule is still there at the end 0.01%, 13% or 51% of the time.
+- **Exercises:** 1. Choose the size at which results go to a file. 2. Find the bug: a summary swallows a question that's still open. 3. Fill in the note that stands in for a long log. 4. Fix the pull request from the review. 5. Build the test that plants a rule and looks for it.
+- **Out loud:** Our agent works for hours and forgets what it was told: how would you fix it? The window is a million tokens: why not send everything?
+- **In the wild:** The Claude API clears old results or summarises, and OpenAI's summary is encrypted. Deep Agents puts big results in files by itself. Claude Code reads its main rules file again after a summary. None of them knows which of your rules matter.
 - **Paper:** *Lost in the Middle* (Liu et al., 2023): facts in the middle of a long context are the ones that get missed.
 
 ### 19. Memory that goes stale

@@ -72,9 +72,9 @@
 16|tool search|A tool for finding other tools. The model starts with only a few, and looks up the rest when it needs them, so you don't pay for sixty descriptions at every step.|tool search
 17|prefix|The start of a request, up to the first character that's different from last time. Only that part can be read from the prompt cache.|cached prefix,prompt prefix,stable prefix
 17|cache hit rate|The share of your input tokens that came from the prompt cache. When it drops, your bill goes up, so it's the first number to look at.|cache hit rate
-18|offloading|Saving a long tool result to a file, and keeping only a short note in the conversation that says where it is. You don't pay to send the whole thing again at every step.|offloading
+18|offloading|Saving a long tool result to a file, and keeping only a short note in the conversation that says what's in it and where it is. You don't pay to send the whole thing again at every step.|offloading
 18|compaction|Replacing the older part of a long conversation with a summary, to make room. What the summary leaves out is gone, unless you've kept it somewhere else.|compaction
-18|pinned fact|Something that must never be lost, like "don't touch the live database", kept outside the conversation and put back in after each summary.|pinned fact,pinned facts
+18|pinned fact|Something that must never be lost, like "don't touch the live database", kept word for word beside the summary and never summarised itself. Without it, the agent forgets the rule and breaks it.|pinned fact,pinned facts
 19|working memory|What the model can see in this call, and nothing more. When the call is over, it's gone.|working memory
 19|thread state|What's saved about one conversation or job, so that it can carry on after a restart. Another job doesn't see it.|thread state
 19|long-term memory|Facts that are kept from one job to the next, with a date and a source. They save asking a customer the same question twice, and they go out of date.|long-term memory

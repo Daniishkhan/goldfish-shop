@@ -900,6 +900,66 @@
     "made": "fbb326547385dbb5"
   },
   {
+    "id": "18.1",
+    "chapter": "18. Leave out the log, keep the rule",
+    "title": "How big is too big to keep?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/18_leave_out_the_log_keep_the_rule/1_how_big_is_too_big_to_keep.py",
+    "solution": "solutions/18_leave_out_the_log_keep_the_rule/1_how_big_is_too_big_to_keep.py",
+    "hint": "Which results are big and hardly ever needed again? The number has to fall between those and the rest.",
+    "done": "A limit by size works because the biggest results tend to be the ones that are read once. The column list is the reason not to set it too low: the agent looks at it all day.",
+    "made": "a2aa03ba3e322b3f"
+  },
+  {
+    "id": "18.2",
+    "chapter": "18. Leave out the log, keep the rule",
+    "title": "The question that vanished",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/18_leave_out_the_log_keep_the_rule/2_the_question_that_vanished.py",
+    "solution": "solutions/18_leave_out_the_log_keep_the_rule/2_the_question_that_vanished.py",
+    "hint": "An empty result and no result are two different things: `\"\"` means that the tool found nothing. And the old summary has no `\"result\"` at all.",
+    "done": "A question that's still open belongs to the future, and a summary is about the past. Keep the two apart.",
+    "made": "0942588b5c5a405f"
+  },
+  {
+    "id": "18.3",
+    "chapter": "18. Leave out the log, keep the rule",
+    "title": "Write a note worth reading",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/18_leave_out_the_log_keep_the_rule/3_write_a_note_worth_reading.py",
+    "solution": "solutions/18_leave_out_the_log_keep_the_rule/3_write_a_note_worth_reading.py",
+    "hint": "Do the saving first, and find the free name with a small loop. For the note, make one list of all the lines with their numbers. The first line, the last one and the errors can all be picked from it.",
+    "done": "The note says what's in the file, what went wrong and how to see more. \"Saved to disk\" would have been shorter, and the agent would never have looked.",
+    "made": "6f3b9678bb9774a9"
+  },
+  {
+    "id": "18.4",
+    "chapter": "18. Leave out the log, keep the rule",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/18_leave_out_the_log_keep_the_rule/4_fix_the_pull_request.py",
+    "solution": "solutions/18_leave_out_the_log_keep_the_rule/4_fix_the_pull_request.py",
+    "hint": "Sort the old part into three piles before you call the writer: typed, waiting and done. And don't change `chat` until you have a summary that you trust.",
+    "done": "Save before you clear, sort before you summarise, and check before you throw away. You could put this one in front of a real agent.",
+    "made": "60eb8471e54d01fa"
+  },
+  {
+    "id": "18.5",
+    "chapter": "18. Leave out the log, keep the rule",
+    "title": "Plant a rule and look for it",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/18_leave_out_the_log_keep_the_rule/5_plant_a_rule_and_look_for_it.py",
+    "solution": "solutions/18_leave_out_the_log_keep_the_rule/5_plant_a_rule_and_look_for_it.py",
+    "hint": "Copy the chat before you plant anything, and copy it deeply, because the entries can be changed too. For the second function: the chance that all `n` survive is `(1 - loss) ** n`.",
+    "done": "A summary that reads well tells you nothing about what isn't in it. This does. Run it again whenever the prompt, the model or the limit changes.",
+    "made": "d5efc078e5be6049"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

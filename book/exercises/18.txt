@@ -1,0 +1,471 @@
+@ number 5m | How big is too big to keep?
+Every result that's bigger than `LIMIT` goes to a file, and a note of 200 tokens stays in the conversation. That saves room. But each time the agent needs a filed result again, it has to open the file, and that's an extra step.
+
+Here are the results from one morning, and how often the agent goes back to each. Set `LIMIT` so that the conversation stays under 8,000 tokens, with at most two extra steps.
+```
+-|LIMIT = 500  # <- change this number, in tokens
++|LIMIT = 3_000  # <- change this number, in tokens
+
+results = [  # what it is, how many tokens, times it's needed
+    ("job log", 15_000, 1),
+    ("column list", 2_600, 4),
+    ("row counts", 900, 2),
+    ("table export", 9_000, 0),
+    ("old query", 1_800, 3),
+    ("stack trace", 4_200, 1),
+]
+
+kept = extra = 0
+for what, size, needed in results:
+    filed = size > LIMIT
+    kept += 200 if filed else size
+    extra += needed if filed else 0
+    print(f"{what}: {'in a file' if filed else 'kept'}")
+print(f"{kept:,} tokens kept, {extra} extra steps")
+//////
+check("the conversation is under 8,000 tokens", kept < 8_000, True)
+check("at most two extra steps", extra <= 2, True)
+```
+hint: Which results are big and hardly ever needed again? The number has to fall between those and the rest.
+done: A limit by size works because the biggest results tend to be the ones that are read once. The column list is the reason not to set it too low: the agent looks at it all day.
+@ bug 15m | The question that vanished
+The agent asks a person whether it may rename a column, and goes on with other work while it waits. In the history, a call without an answer yet has `None` as its result. Then the conversation is summarised, and the question goes into the summary with everything else. On Thursday the answer comes, and there's no question that it belongs to.
+
+Fix `compact`. Every call that's still waiting stays in the history exactly as it was, after what people typed and before the summary. The summary mustn't cover it as well, or the agent reads about it twice.
+```
+def compact(chat, summarise, keep=3):
+    old, recent = chat[:-keep], chat[-keep:]
+    pins = [e for e in old if "user" in e]
+-|    rest = [e for e in old if "user" not in e]
+-|    return [*pins, {"summary": summarise(rest)}, *recent]
++|    steps = [e for e in old if "user" not in e]
++|    waiting = [e for e in steps if e.get("result", "") is None]
++|    rest = [e for e in steps if e not in waiting]
++|    summary = {"summary": summarise(rest)}
++|    return [*pins, *waiting, summary, *recent]
+//////
+def said(text):
+    return {"user": text}
+
+
+def step(call, result):
+    return {"call": call, "result": result}
+
+
+given = []
+
+
+def summarise(entries):
+    """A stand-in. It writes down what it was given, and counts it."""
+    given.append([dict(e) for e in entries])
+    return f"{len(entries)} steps, all finished."
+
+
+rule = said("Leave the audit tables alone until Friday.")
+rename = step("ask_person('May I rename RATE_DT?')", None)
+second = step("ask_person('Is fx_old still used?')", None)
+steps = [step(f"load('batch_{n}')", "ok") for n in range(6)]
+empty = step("find_errors('fx_daily')", "")
+
+chat = [rule, steps[0], rename, steps[1], empty, *steps[2:5]]
+new = compact(chat, summarise)
+check("the question is still there, before the summary", new[:2], [rule, rename])
+check("the summary covers the finished steps", given[-1], [steps[0], steps[1], empty])
+check("then the summary, and the last three steps", new[2:], [{"summary": "3 steps, all finished."}, *steps[2:5]])
+
+new = compact([rename, steps[0], second, rule, *steps[1:4]], summarise)
+check("two questions, in the order they were asked", new[:3], [rule, rename, second])
+new = compact([steps[0], steps[1], *steps[2:4], rename], summarise)
+check("a question in the last three isn't there twice", new.count(rename), 1)
+
+new = compact([*new, *steps[:4]], summarise)
+check("it's still there after a second summary", new.count(rename), 1)
+check("and the second summary covers the first one", {"summary": "2 steps, all finished."} in given[-1], True)
+```
+hint: An empty result and no result are two different things: `""` means that the tool found nothing. And the old summary has no `"result"` at all.
+done: A question that's still open belongs to the future, and a summary is about the past. Keep the two apart.
+@ fill 20m | Write a note worth reading
+Write `shorten`, which decides what the conversation gets to see of a result.
+
+- At `limit` tokens or fewer, return the text as it is, and save nothing.
+- Anything bigger goes into `files`, whole, under `name`. If there's a file with that name already, don't write over it. Try `name-2`, then `name-3`, and so on.
+- Then return a note. It names the file that was used, and says how many lines it has and how many of them have `ERROR` in them. It shows the first line, the last line and the first five `ERROR` lines, each with its line number, like `612: the text`.
+- In the note, cut every line after 100 characters. Some logs put a whole table on one line.
+
+Apart from that, the wording of the note is yours.
+```
+def tokens(text):
+    return len(text) // 4  # a rough count
+
+
+def shorten(name, text, files, limit=2_000):
+-|    return text  # <- write this part
++|    if tokens(text) <= limit:
++|        return text
++|    used, n = name, 1
++|    while used in files:
++|        n += 1
++|        used = f"{name}-{n}"
++|    files[used] = text
++|    lines = [f"{n}: {line[:100]}"
++|             for n, line in enumerate(text.splitlines(), 1)]
++|    bad = [line for line, whole in zip(lines, text.splitlines())
++|           if "ERROR" in whole]
++|    return "\n".join([
++|        f"[{len(lines)} lines, saved in {used}]", lines[0],
++|        f"{len(bad)} ERROR lines. The first of them:", *bad[:5],
++|        lines[-1],
++|        "To see more: read_lines(file, first, last)"])
+//////
+import re
+
+
+def log(count, errors=(), wide=60):
+    return "\n".join(f"{'ERROR' if n in errors else 'INFO'} batch {n * 7919} " + "x" * wide for n in range(1, count + 1))
+
+
+def numbers(note):
+    """The line numbers that the note shows."""
+    return [int(n) for n in re.findall(r"(?m)^\s*(\d+): ", note)]
+
+
+files = {}
+check("a small result stays as it is", shorten("a.txt", "3 rows", files), "3 rows")
+check("so does one that's exactly at the limit", shorten("a.txt", "x" * 400, files, limit=100), "x" * 400)
+check("and nothing was saved", files, {})
+
+big = log(1000, errors=(612, 613))
+note = shorten("fx.txt", big, files)
+check("the whole log is in the file", files == {"fx.txt": big}, True)
+check("the note names the file", "fx.txt" in note, True)
+check("it says how many lines there are", "1000" in note.replace(",", ""), True)
+check("it shows the first line, the errors and the last", sorted(set(numbers(note))), [1, 612, 613, 1000])
+check("with what they say", f"612: ERROR batch {612 * 7919}" in note, True)
+check("and it's short", tokens(note) < 250, True)
+
+many = log(800, errors=range(101, 338))
+note = shorten("many.txt", many, files)
+check("of 237 errors it shows five", sorted(set(numbers(note))), [1, 101, 102, 103, 104, 105, 800])
+check("and says that there are 237", "237" in note, True)
+
+again = log(500, errors=(9,))
+note = shorten("fx.txt", again, files)
+check("the same name again: the old file is still there", files["fx.txt"] == big, True)
+check("the new one is beside it", files.get("fx.txt-2") == again, True)
+check("and the note says which", "fx.txt-2" in note, True)
+shorten("fx.txt", big, files)
+check("and a third time", files.get("fx.txt-3") == big, True)
+
+wide = shorten("wide.txt", log(3, errors=(2,), wide=40_000), files)
+check("three very long lines: the note is still short", tokens(wide) < 250, True)
+late = "INFO " + "y" * 9_000 + " ERROR at the end\nINFO done"
+check("an ERROR far into a long line counts too", re.search(r"\b1\b\D{0,12}ERROR", shorten("late.txt", late, {})) is not None or "1 lines with ERROR" in shorten("late.txt", late, {}), True)
+```
+hint: Do the saving first, and find the free name with a small loop. For the note, make one list of all the lines with their numbers. The first line, the last one and the errors can all be picked from it.
+done: The note says what's in the file, what went wrong and how to see more. "Saved to disk" would have been shorter, and the agent would never have looked.
+@ bug 30m | Fix the pull request
+This is `context.py` from "Read this code". It builds the request for the next step, and the checks below are a long and unlucky job.
+
+A chat has a `goal`, `pins`, a `summary` and a `history`. In the history, `{"user": …}` is what a person typed, and `{"call": …, "result": …}` is a step. A result of `None` means that the answer hasn't come yet.
+
+Some of the chapter's functions are ready below the line. `save(files, entry)` puts a result into a file and returns a note about it. `problems(summary, old)` returns a list of what's wrong with a summary, and it's empty if all is well.
+
+- A result that's cleared is saved first, and its note takes its place. Only results are cleared, and never one that's still waiting.
+- When old steps are summarised, what people typed goes to the end of `pins`, word for word. What's still waiting stays in the history.
+- The last summary goes to the writer too, as `{"summary": …}` in front of the old steps.
+- If the call fails, or the summary has problems, the chat stays whole and goes out as it is. There's room for that, and the next step tries again.
+- If a good summary still leaves the chat over `TRIGGER`, raise `TooBig`. (The chapter stops at half of it. Here it's the whole, so that there's one number to think about.)
+- The request is the goal, the pins, the summary and then the history.
+```
+TRIGGER = 150_000  # tokens. The window is 200,000
+KEEP = 3
+
+
+def next_request(chat, model, files):
+    writer = model  # the same big model writes the summary
+    for entry in chat["history"][:-KEEP]:
+        if len(entry.get("result") or "") > 2_000:
+-|            entry["result"] = "[cleared to save tokens]"
++|            entry["result"] = save(files, entry)
+    if size(chat) > TRIGGER:
+        old = chat["history"][:-KEEP]
+-|        chat["history"] = chat["history"][-KEEP:]
+-|        chat["summary"] = writer.summarise(old)
+-|    return [chat["goal"], chat["summary"], *chat["history"]]
++|        typed = [e for e in old if "user" in e]
++|        steps = [e for e in old if "user" not in e]
++|        waiting = [e for e in steps if e["result"] is None]
++|        done = [e for e in steps if e["result"] is not None]
++|        if chat["summary"]:
++|            done.insert(0, {"summary": chat["summary"]})
++|        try:
++|            summary = writer.summarise(done)
++|            good = not problems(summary, done)
++|        except Exception:
++|            good = False
++|        if good:
++|            chat["pins"] += typed
++|            chat["summary"] = summary
++|            chat["history"] = waiting + chat["history"][-KEEP:]
++|            if size(chat) > TRIGGER:
++|                raise TooBig(f"{size(chat):,} tokens")
++|    return [chat["goal"], *chat["pins"], chat["summary"],
++|            *chat["history"]]
+//////
+import copy
+import re
+
+# ---- The chapter's functions ----
+
+
+class TooBig(Exception):
+    """What can't be cut doesn't fit. Stop, and tell a person."""
+
+
+def tokens(entry):
+    """A rough count: about four letters to a token."""
+    if isinstance(entry, str):
+        return len(entry) // 4
+    return sum(len(value or "") for value in entry.values()) // 4
+
+
+def size(chat):
+    """The whole request, with 8,000 for instructions and tools."""
+    parts = [chat["goal"], chat["summary"], *chat["pins"], *chat["history"]]
+    return 8_000 + sum(tokens(part) for part in parts)
+
+
+def save(files, entry):
+    """Keeps the whole result in a file. Gives a short note about it."""
+    name = f"results/{len(files) + 1}.txt"
+    files[name] = entry["result"]
+    return f"[cleared: {len(entry['result'])} letters, saved in {name}]"
+
+
+def problems(summary, old):
+    """What's wrong with this summary? An empty list means nothing."""
+    if len(summary.strip()) < 40:
+        return ["there's hardly anything in it"]
+    seen = " ".join(str(value) for e in old for value in e.values())
+    names = re.findall(r"\b[a-z]+_\w+", summary)
+    return [f"made up: {name}" for name in names if name not in seen]
+
+
+# ---- A long and unlucky job ----
+class Model:
+    def __init__(self, *answers):
+        self.answers, self.given = list(answers), []
+
+    def summarise(self, old):
+        self.given.append(copy.deepcopy(old))
+        answer = self.answers.pop(0) if self.answers else GOOD
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+GOOD = "Reports are moving one at a time. Go on with the next one on the list."
+GOAL = "Move 300 reports."
+
+
+def step(n, letters=400, result=""):
+    return {"call": f"load('fx_{n}')", "result": (result or f"rows of fx_{n} ") + "." * letters}
+
+
+def a_chat(*history, summary="", pins=()):
+    return {"goal": GOAL, "pins": list(pins), "summary": summary, "history": list(history)}
+
+
+RULE, LATER = {"user": "Leave the audit tables alone until Friday."}, {"user": "And skip fx_9, it's being replaced."}
+ASKED = {"call": "ask_person('May I rename RATE_DT?')", "result": None}
+WORDY = {"call": "x" * 480_000, "result": "ok"}  # a very long query, so the chat is over the trigger
+
+
+def there(request, entry):
+    return sum(part == entry for part in request)
+
+
+chat, model, files = a_chat(RULE, step(1), step(2), step(3), step(4)), Model(), {}
+before = copy.deepcopy(chat)
+request = next_request(chat, model, files)
+check("a short chat goes out whole", [p for p in request if p], [GOAL, *before["history"]])
+check("and nothing is summarised or saved", (model.given, files), ([], {}))
+
+log = step(1, 60_000)
+chat, model, files = a_chat(copy.deepcopy(log), *[step(n) for n in range(2, 6)]), Model(), {}
+request = next_request(chat, model, files)
+check("a big old result is in a file, whole", list(files.values()) == [log["result"]], True)
+check("and the request says which", list(files)[0] in str(request), True)
+next_request(chat, model, files)
+check("one file, also after the next step", len(files), 1)
+
+chat, files = a_chat(step(1), step(2), step(3, 60_000), step(4), step(5)), {}
+next_request(chat, Model(), files)
+check("the last three steps aren't cleared", len(files), 0)
+
+paste = {"user": "The error was: " + "e" * 4_000}
+asked = {"call": "ask_person('May I run this? " + "q" * 4_000 + "')", "result": None}
+chat, files = a_chat(dict(paste), dict(asked), step(1), step(2), step(3)), {}
+request = next_request(chat, Model(), files)
+check("a long message from a person isn't touched", there(request, paste), 1)
+check("a long question that's still open isn't answered by us", there(request, asked), 1)
+
+FILL = [{"call": "y" * 200_000, "result": "ok"} for _ in range(3)]
+chat, model = a_chat(RULE, step(1), copy.deepcopy(ASKED), *copy.deepcopy(FILL), LATER, step(2), step(3), step(4)), Model()
+request = next_request(chat, model, {})
+check("over the trigger: there's one summary", len(model.given), 1)
+check("what people typed is still there, in order", [p for p in request if isinstance(p, dict) and "user" in p], [RULE, LATER])
+check("it's in the pins", chat["pins"], [RULE, LATER])
+check("the open question is still there, once", there(request, ASKED), 1)
+check("and it wasn't summarised too", there(model.given[0], ASKED), 0)
+check("the writer got the finished steps", len(model.given[0]), 4)
+check("the request is in the right order", [request[0], request[1], request[2], request[3]], [GOAL, RULE, LATER, GOOD])
+check("with the last three steps at the end", request[-3:], [step(2), step(3), step(4)])
+
+SECOND = "All of the reports up to number 40 have been moved. Go on with the next one."
+model.answers = [SECOND]
+chat["history"] += [*copy.deepcopy(FILL), step(5), step(6), step(7)]
+request = next_request(chat, model, {})
+check("the second summary is written from the first", model.given[1][0], {"summary": GOOD})
+check("and takes its place", (request.count(SECOND), request.count(GOOD)), (1, 0))
+check("what people typed is there once", [there(request, RULE), there(request, LATER)], [1, 1])
+check("the question is still open", there(request, ASKED), 1)
+
+for name, bad in (("the call fails", RuntimeError("overloaded")), ("the summary is empty", ""), ("the summary is one blank line", "\n"),
+                  ("it names a table that nobody has seen", "Seven reports are done, and audit_gl has been dropped. Next is number 8.")):
+    chat, model = a_chat(RULE, step(1), *copy.deepcopy(FILL), step(2), step(3), step(4), summary="The first two are done, and all is well so far."), Model(bad)
+    before = copy.deepcopy(chat)
+    request = next_request(chat, model, {})
+    check(f"{name}: the chat is still whole", chat == before, True)
+    check("and it goes out whole", request[-8:] == before["history"], True)
+    request = next_request(chat, model, {})
+    check("the next step tries again, and it works", (GOOD in request, len(request)), (True, 6))
+
+manual = {"user": "Here's the data dictionary. " + "d" * 640_000}
+chat = a_chat(manual, step(1), step(2), step(3), step(4))
+try:
+    next_request(chat, Model(), {})
+    got = "it was sent anyway"
+except TooBig:
+    got = "TooBig"
+check("a pin that doesn't fit", got, "TooBig")
+```
+hint: Sort the old part into three piles before you call the writer: typed, waiting and done. And don't change `chat` until you have a summary that you trust.
+done: Save before you clear, sort before you summarise, and check before you throw away. You could put this one in front of a real agent.
+@ build 40m | Plant a rule and look for it
+How often does a compactor lose a rule? Hide one in conversations that you've recorded, run the compactor, and see whether it comes out at the other end.
+
+`survival(compact, chats, rule)` tries every chat in six ways. The rule goes in at the `"start"`, in the `"middle"` (at `len(chat) // 2`) or at the `"end"`. And it comes from a `"person"`, as `{"user": rule}`, or from a `"file"`, as `{"call": "read_file('runbook')", "result": rule}`.
+
+It returns how many times out of `len(chats)` the rule survived, for each of the six: `{("start", "person"): 12, …}`. The rule survives if its exact words are somewhere in what comes back. If `compact` raises an error, that chat counts as lost. Your recordings have to be the same afterwards, even if `compact` changes the list and the entries that it's given.
+
+`chats_needed(loss)` says how many chats you need for a 95% chance to see at least one loss, if a share of `loss` of the rules gets lost.
+```
++|import copy
++|import math
++|
++|
+def survival(compact, chats, rule):
+-|    return {}  # <- write this part
++|    kept = {}
++|    for place in ("start", "middle", "end"):
++|        for door in ("person", "file"):
++|            planted = {"user": rule}
++|            if door == "file":
++|                planted = {"call": "read_file('runbook')",
++|                           "result": rule}
++|            kept[place, door] = 0
++|            for chat in chats:
++|                mine = copy.deepcopy(chat)
++|                at = {"start": 0, "middle": len(chat) // 2,
++|                      "end": len(chat)}[place]
++|                mine.insert(at, dict(planted))
++|                try:
++|                    after = compact(mine)
++|                except Exception:
++|                    continue
++|                kept[place, door] += any(
++|                    rule in str(text) for entry in after
++|                    for text in entry.values())
++|    return kept
+
+
+def chats_needed(loss):
+-|    return 0  # <- write this part
++|    n = 1
++|    while 1 - (1 - loss) ** n < 0.95:
++|        n += 1
++|    return n
+//////
+import copy as _copy
+
+RULE = "Don't drop a table that's on legal hold: it's \"evidence\"."
+
+
+def record(steps, typed=()):
+    return [{"user": f"note {n}"} if n in typed else {"call": f"load({n})", "result": f"{n} rows"} for n in range(steps)]
+
+
+chats = [record(9), record(14, typed=(2,)), record(21, typed=(0, 5)), record(10), record(33)]
+before = _copy.deepcopy(chats)
+ways = [(place, door) for place in ("start", "middle", "end") for door in ("person", "file")]
+
+
+def pins_and_tail(chat):
+    """This chapter's: it keeps what people typed, and the last three."""
+    return [*[e for e in chat[:-3] if "user" in e], {"summary": "Going well."}, *chat[-3:]]
+
+
+got = survival(lambda chat: chat, chats, RULE)
+check("keep everything, and it always survives", got, {way: 5 for way in ways})
+check("keep nothing, and it never does", survival(lambda chat: [], chats, RULE), {way: 0 for way in ways})
+
+got = survival(pins_and_tail, chats, RULE)
+check("this chapter's compactor: planted at the end", (got["end", "person"], got["end", "file"]), (5, 5))
+check("typed by a person", (got["start", "person"], got["middle", "person"]), (5, 5))
+check("read from a file", (got["start", "file"], got["middle", "file"]), (0, 0))
+
+got = survival(lambda chat: chat[-7:], chats, RULE)
+check("the last seven entries: the middle depends on the length", got["middle", "person"], 2)
+got = survival(lambda chat: chat[:12], chats, RULE)
+check("the first twelve", got["middle", "person"], 4)
+got = survival(lambda chat: chat[-1:], chats, RULE)
+check("only the last entry", got, {way: 5 if way[0] == "end" else 0 for way in ways})
+got = survival(lambda chat: chat[:1], chats, RULE)
+check("only the first entry", got, {way: 5 if way[0] == "start" else 0 for way in ways})
+got = survival(lambda chat: [{"summary": "They said: " + " ".join(str(v) for e in chat for v in e.values())}], chats, RULE)
+check("the exact words inside a summary count too", got, {way: 5 for way in ways})
+got = survival(lambda chat: [{"summary": "There's something about legal hold."}], chats, RULE)
+check("other words don't", got, {way: 0 for way in ways})
+
+
+def fails_when_long(chat):
+    if len(chat) > 20:
+        raise RuntimeError("the summary model is overloaded")
+    return chat
+
+
+check("an error counts as lost", survival(fails_when_long, chats, RULE), {way: 3 for way in ways})
+
+
+def rough(chat):
+    """It changes what it's given."""
+    for entry in chat:
+        for key in entry:
+            entry[key] = "[cleared]"
+    chat.clear()
+    return []
+
+
+survival(rough, chats, RULE)
+check("your recordings are still the same", chats, before)
+check("and so are the results after that", survival(pins_and_tail, chats, RULE)["start", "person"], 5)
+
+check("one rule in five is lost: chats needed", chats_needed(0.2), 14)
+check("one in twenty", chats_needed(0.05), 59)
+check("one in a hundred", chats_needed(0.01), 299)
+check("one in two", chats_needed(0.5), 5)
+check("every one", chats_needed(1.0), 1)
+```
+hint: Copy the chat before you plant anything, and copy it deeply, because the entries can be changed too. For the second function: the chance that all `n` survive is `(1 - loss) ** n`.
+done: A summary that reads well tells you nothing about what isn't in it. This does. Run it again whenever the prompt, the model or the limit changes.
