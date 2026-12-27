@@ -180,6 +180,66 @@
     "made": "17a3fe247478efd4"
   },
   {
+    "id": "4.1",
+    "chapter": "4. Every token looks back",
+    "title": "How much may each lawyer send?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/04_every_token_looks_back/1_how_much_may_each_lawyer_send.py",
+    "solution": "solutions/04_every_token_looks_back/1_how_much_may_each_lawyer_send.py",
+    "hint": "Work backwards from the room: how many tokens fit in 56 GB, and how many is that for each of the twelve? Then look for the longest contracts just below it.",
+    "done": "The length limit and the number of people come out of the same 56 GB. Four contracts were turned away, so those four people need another way to ask, and a message that tells them.",
+    "made": "a3aca830cdb348f4"
+  },
+  {
+    "id": "4.2",
+    "chapter": "4. Every token looks back",
+    "title": "The word that looked ahead",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/04_every_token_looks_back/2_the_word_that_looked_ahead.py",
+    "solution": "solutions/04_every_token_looks_back/2_the_word_that_looked_ahead.py",
+    "hint": "Softmax has shared out the 100% before the later words are crossed out, so they've already taken their part. When would you have to cross them out? `exp(-inf)` is 0.",
+    "done": "Hide first, and share out afterwards. A model that can peek in training looks brilliant, and then has nothing to peek at when it has to write.",
+    "made": "1d1cf1b22ca54a26"
+  },
+  {
+    "id": "4.3",
+    "chapter": "4. Every token looks back",
+    "title": "One head, with its notes",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/04_every_token_looks_back/3_one_head_with_its_notes.py",
+    "solution": "solutions/04_every_token_looks_back/3_one_head_with_its_notes.py",
+    "hint": "`look` is four small steps: score, divide, `softmax`, mix. For the mix, `zip(*values)` gives you one column at a time, and each number is the `dot` of the shares and a column. In `step`, add this word's key and value to the notes before you look, because a word may look at itself.",
+    "done": "That's an attention head and a KV cache. Each word costs one query, one key and one value, however long the sentence is. Only the looking gets longer.",
+    "made": "8ddfa329761d9750"
+  },
+  {
+    "id": "4.4",
+    "chapter": "4. Every token looks back",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/04_every_token_looks_back/4_fix_the_pull_request.py",
+    "solution": "solutions/04_every_token_looks_back/4_fix_the_pull_request.py",
+    "hint": "Go in this order: refuse what's too long, make a key out of the client and the text, look on every card for that key, and only then choose a card and make room. `max(cards, key=free)` gives you the one with the most room. For the last rule, look at what `write` gives you besides the reply, and don't keep it.",
+    "done": "Most of that is a cache with a good key. What's new is that a wrong key doesn't give you a slow answer. It gives you a fluent one, out of another client's contract.",
+    "made": "86946987bf6a5a00"
+  },
+  {
+    "id": "4.5",
+    "chapter": "4. Every token looks back",
+    "title": "Will it fit?",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/04_every_token_looks_back/5_will_it_fit.py",
+    "solution": "solutions/04_every_token_looks_back/5_will_it_fit.py",
+    "hint": "Do it in three steps: the bytes for one token, then the room that's left on a card, then how many people go into that room. People are whole, so round them down. Cards are whole too, so round those up.",
+    "done": "You can now check a supplier's sentence in a minute. \"128,000 tokens\" and \"40 people at once\" are both on the data sheet, and this says how many cards it takes to have both.",
+    "made": "1d03952759799208"
+  },
+  {
     "id": "5.1",
     "chapter": "5. Validate at the door",
     "title": "The alarm that rings when errors vanish",

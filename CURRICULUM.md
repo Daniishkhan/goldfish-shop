@@ -55,15 +55,15 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Out loud:** 400,000 passages, in Arabic and English, searched while the customer is on the line: how would you build it? You change your embedding model: what has to happen to the index?
 - **In the wild:** pgvector is exact until you add an index. LangChain's `index()` skips documents that haven't changed, even if the model has. Exact search is fine for longer than people think.
 
-### 4. Attention, by hand
-*The transformer at interview depth.*
-- **Opener:** An agent's prompt grows from 2,000 tokens to 100,000. The first token used to come at once, and now users wait seconds for it. After that, the words come almost as fast as before.
-- **Primitive:** Query, key and value; one head of attention by hand; the causal mask; what the KV cache keeps.
-- **Sum:** 1,000 tokens need 500,500 attention scores in each head. 100,000 tokens need 5 billion: 100 times the tokens, 10,000 times the work.
-- **Exercises:** 1. Change one query until "it" attends to "server". 2. Fill in the mask that hides future tokens. 3. Build one attention head with lists, and no libraries.
-- **Out loud:** Explain attention to a good engineer who's never met it. Why does the first token take longer than the second?
-- **In the wild:** Every model that you'll call is made of this. Serving engines such as vLLM are built around its cache, and chapter 44 comes back to that.
-- **Paper:** *Attention Is All You Need* (Vaswani et al., 2017): every token looks at every other, and the price is quadratic.
+### 4. Every token looks back
+*Attention by hand, and the notes that fill up your graphics card.*
+- **Opener:** A law firm runs an open model on its own server. Four lawyers test it, each contract is read once, and every answer starts at once. On Monday there are seven, every question waits ten seconds or more, and the card reads a whole contract again for each of their 70 questions.
+- **Primitive:** Query, key and value; one head of attention by hand; the causal mask; what the KV cache keeps. Then the cache as a thing that fills up: what a token weighs, who gets thrown out, and which card has whose notes. A check that the model read all that you sent.
+- **Sum:** A model of 8 billion numbers takes 16 GB, and its notes on one contract of 100,000 tokens take 13 GB. An 80 GB card has room for 4 contracts like that. Four lawyers with ten questions each cost 4 readings. Seven who take turns cost 70: three more people, and more than 17 times the work.
+- **Exercises:** 1. Choose the longest contract that twelve lawyers can send at once. 2. Find the bug: later words are hidden after the softmax, and not before it. 3. Fill in one attention head that keeps its notes. 4. Fix the pull request from the review. 5. Build `plan`, which says from a model's config how many cards you need.
+- **Out loud:** Our lawyers want to ask questions about contracts, and nothing may leave our network: what do we need to buy? Why does the first token take longer than the second?
+- **In the wild:** Prefix caching in vLLM, on by default. Prompt caching on the Claude and OpenAI APIs. Prefix-aware routing in Ray Serve. Ollama cuts a prompt that's too long, unless you tell it not to.
+- **Paper:** *Attention Is All You Need* (Vaswani et al., 2017): a model made of attention alone, where every token looks at every other.
 
 ### 5. Validate at the door
 *Types, dataclasses, and a check that taught the model to make things up.*
@@ -613,7 +613,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | Chapter | Paper or essay | The one idea, or the number |
 | --- | --- | --- |
 | 2 | *The Curious Case of Neural Text Degeneration* (Holtzman et al., 2019) | Top-p, under the name nucleus sampling. The likeliest text is bland, and repeats itself |
-| 4 | *Attention Is All You Need* (Vaswani et al., 2017) | Every token looks at every other, and the price is quadratic |
+| 4 | *Attention Is All You Need* (Vaswani et al., 2017) | A model made of attention alone, where every token looks at every other |
 | 5 | *Parse, don't validate* (Alexis King, 2019) | Don't only look at the data. Turn it into a type that can't hold the bad value. **Proposed** |
 | 11, 54 | *DeepSeek-R1* (2025) | Reasoning trained by rewarding answers that check out, then distilled into small models |
 | 13 | *ReAct* (Yao et al., 2022) | Reasoning and acting in turns |
