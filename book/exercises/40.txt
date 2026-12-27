@@ -1,0 +1,465 @@
+@ number 5m | How many files for each helper?
+A bank has 200 short letters to read, of 2,000 tokens each. A helper starts with 8,000 tokens of rules and tools, before it has read anything. Give each helper one letter, and most of what you pay for is those rules, 200 times.
+
+Set `LETTERS_EACH` so that all of it stays within 600,000 tokens, and no helper has more than 50,000 in front of it.
+```
+-|LETTERS_EACH = 1  # <- change this number
++|LETTERS_EACH = 20  # <- change this number
+
+LETTERS, SIZE, START = 200, 2_000, 8_000
+
+
+def helpers(each: int) -> int:
+    return -(-LETTERS // each)  # rounded up
+
+
+def in_front(each: int) -> int:
+    return START + each * SIZE
+
+
+def total(each: int) -> int:
+    return helpers(each) * START + LETTERS * SIZE
+
+
+print(f"{helpers(LETTERS_EACH)} helpers,",
+      f"{in_front(LETTERS_EACH):,} tokens in front of each,",
+      f"{total(LETTERS_EACH):,} in all")
+//////
+check("all of it is within 600,000 tokens", total(LETTERS_EACH) <= 600_000, True)
+check("no helper has more than 50,000", in_front(LETTERS_EACH) <= 50_000, True)
+```
+hint: Work from both ends. How many letters fit in 50,000 tokens, once the 8,000 are taken off? And how many helpers can you pay for, if the letters themselves are 400,000?
+done: A fresh context isn't free, because each one starts by paying for the rules again. Small pieces go into a helper together, and large ones get a helper each.
+@ fill 15m | The helper wasn't in the meeting
+`write_brief` is all that a helper will ever know about the job. This one says "Check the letters to Alder Forge." The helper doesn't know where they are, which rules hold, or what to give back.
+
+`job` has a `goal`, a list of `rules`, the `shape` of the answer, and `files`, with a path for each borrower. It also has `notes`, which is what the analyst and the agent have been chatting about. Write a brief, as text, with:
+
+- the goal
+- the path of *this* borrower's file, and of no other
+- every rule, word for word
+- the shape of the answer
+- how many cents it may spend
+
+Leave the notes out. They're long, and they're about other borrowers.
+```
+def write_brief(job: dict, borrower: str, cents: int) -> str:
+-|    return f"Check the letters to {borrower}."
++|    return "\n".join([
++|        f"Goal: {job['goal']}",
++|        f"Borrower: {borrower}",
++|        f"Read: {job['files'][borrower]}, and no other file",
++|        *(f"Rule: {rule}" for rule in job["rules"]),
++|        f"Give back: {job['shape']}",
++|        f"You may spend {cents} cents.",
++|    ])
+//////
+import re
+
+job = {
+    "goal": "find every customer that this borrower names",
+    "rules": ["Use the audited figures, never the forecast.", "If a customer isn't named, write 'unnamed'."],
+    "shape": "a list of customers, each with its share of sales and the page",
+    "files": {"Alder Forge": "credit/alder.txt", "Corvo Castings": "credit/corvo.txt", "Garrow Springs": "credit/garrow.txt"},
+    "notes": ["Garrow was late with its accounts again.", "The analyst thinks that Corvo is fine."],
+}
+other = {
+    "goal": "find out who owns the building",
+    "rules": ["Look at the lease, and not at the letterhead.", "Dates are day first.", "Don't guess a name."],
+    "shape": "one name, or 'not in the file'",
+    "files": {"Selby Linen": "leases/selby.pdf", "Marlow Print": "leases/marlow.pdf"},
+    "notes": ["Selby moved in June."],
+}
+
+for what, borrower, cents in ((job, "Corvo Castings", 37), (job, "Alder Forge", 41), (other, "Marlow Print", 8)):
+    brief = write_brief(what, borrower, cents)
+    check(f"{borrower}: the brief is text", isinstance(brief, str), True)
+    check("it says what the goal is", what["goal"] in brief, True)
+    paths = [path for path in what["files"].values() if path in brief]
+    check("the files that it sends the helper to", paths, [what["files"][borrower]])
+    check("rules that are missing", [rule for rule in what["rules"] if rule not in brief], [])
+    check("it says what to give back", what["shape"] in brief, True)
+    check("it says what the helper may spend", str(cents) in re.findall(r"\d+", brief), True)
+    check("notes that got in", [note for note in what["notes"] if note in brief], [])
+    names = [name for name in what["files"] if name != borrower and name.split()[0].lower() in brief.lower()]
+    check("other borrowers in it", names, [])
+```
+hint: `job["files"][borrower]` is the one path that belongs in there. The rules are a list, so each becomes a line of its own. Don't put the whole `job` in.
+done: Everything in a brief is there because your code put it there. The rules went in word for word, so no model had to remember them.
+@ fill 20m | Add up what no helper could see
+Each helper has reported every customer that its borrower names. Write the function that sees all of the reports at once.
+
+`exposure(loans, reports, limit)` gets three things. `loans` has each borrower's loan, in millions. `reports` has a report for each borrower that came back, like this: `{"stop": "finished", "found": {"Halden Motors": 14}}`. `limit` is a share of all the loans, in percent. Return a dict with:
+
+- `unread`: the borrowers in `loans` whose report is missing, or has a `stop` other than `finished`. Keep them in the order of `loans`, and don't use anything that's in their reports.
+- `behind`: for each customer, the sum of the *loans* of the borrowers that name it
+- `too_much`: the customers that have more than `limit` percent of *all* the loans behind them, the largest first
+
+Helpers copy names as they find them. `"HALDEN MOTORS"` and `" Halden Motors "` are the same customer, so use the name without spaces at the ends and in lower case. If a borrower names a customer twice, its loan still counts once.
+```
+def exposure(loans, reports, limit) -> dict:
+-|    return {}  # <- write this part
++|    unread, behind = [], {}
++|    for borrower, loan in loans.items():
++|        report = reports.get(borrower)
++|        if not report or report["stop"] != "finished":
++|            unread.append(borrower)
++|            continue
++|        names = {n.strip().lower() for n in report["found"]}
++|        for name in names:
++|            behind[name] = behind.get(name, 0) + loan
++|    most = sum(loans.values()) * limit / 100
++|    too_much = [name for name in behind if behind[name] > most]
++|    too_much.sort(key=lambda name: -behind[name])
++|    return {"unread": unread, "behind": behind,
++|            "too_much": too_much}
+//////
+def done(**found):
+    return {"stop": "finished", "found": {name.replace("_", " "): share for name, share in found.items()}}
+
+
+def look(result, key):
+    return result.get(key, "missing") if isinstance(result, dict) else result
+
+
+loans = {"Norland": 24, "Alder": 42, "Brightwell": 18, "Corvo": 35, "Dunmore": 81}
+reports = {
+    "Corvo": {"stop": "finished", "found": {" Halden Motors ": 17, "Tern Books": 3}},
+    "Alder": {"stop": "finished", "found": {"Halden Motors": 14}},
+    "Dunmore": done(Tern_Books=2),
+    "Brightwell": done(),
+    "Norland": {"stop": "finished", "found": {"HALDEN MOTORS": 11, "Halden Motors": 5}},
+}
+got = exposure(loans, reports, limit=25)
+check("all of them were read, and one had nothing to report", look(got, "unread"), [])
+check("the loans behind each customer", look(got, "behind"), {"halden motors": 101, "tern books": 116})
+check("more than a quarter of all the loans, the largest first", look(got, "too_much"), ["tern books", "halden motors"])
+check("with a limit of 55%", look(exposure(loans, reports, limit=55), "too_much"), ["tern books"])
+check("58% isn't more than 58%", look(exposure(loans, reports, limit=58), "too_much"), [])
+
+reports["Alder"] = {"stop": "usage limit", "found": {"Halden Motors": 14}}
+del reports["Dunmore"]
+got = exposure(loans, reports, limit=25)
+check("one was cut off, and one never came back", look(got, "unread"), ["Alder", "Dunmore"])
+check("half a report doesn't count", look(got, "behind"), {"halden motors": 59, "tern books": 35})
+check("the limit is still a share of all the loans", look(got, "too_much"), ["halden motors"])
+
+got = exposure({"Corvo": 20, "Alder": 10}, {}, limit=25)
+check("nobody came back", (look(got, "unread"), look(got, "behind"), look(got, "too_much")), (["Corvo", "Alder"], {}, []))
+```
+hint: Go through `loans`, not through `reports`, or the ones that never came back can't be missed. A set gets rid of a name that's there twice. The shares aren't in the sum at all: it's the loans that you add.
+done: No helper could have written `too_much`, because each saw one file. And `unread` stands beside it, so whoever reads the result knows what it was made from.
+@ bug 30m | Fix the pull request
+This is the summary from "Read this code". Five small borrowers never showed what's wrong with it. The checks below are twenty large ones.
+
+Don't write sentences any more. Return a dict:
+
+- `behind`: what `exposure` gives you. It's ready, below the line: `exposure(facts, loans)`, where `facts` has the customers that each borrower names, as `{"Alder": {"Halden Motors": 14}, …}`, and `loans` is `job["loans"]`.
+- `unread`: the borrowers whose helper didn't finish, in the order of `files`
+
+`model.ask(messages, most)` starts a helper. Everything that it knows is in `messages`. The brief may have a key `"rules"` for the job's rules, and `"only_above": 0` makes it name every customer.
+
+What you get back has `stop`, `customers` and `cents`. A `stop` other than `"finished"` means that it was cut off, and what it found by then doesn't count. `ask` can also raise an error, and then that borrower is unread. Don't try again.
+
+`most` is how many cents a helper may spend. All of them together may not spend more than `job["cents"]`, and a helper that uses up its own part mustn't take the others'. So give each the same part, in whole cents. Any order will do, and so will one after another.
+```
+def committee(job, files, model):
+-|    messages = []
+-|    notes = []
+-|    for name, file in files.items():
+-|        brief = {
+-|            "read": file,
+-|            "find": "customers",
+-|            "only_above": 20,  # keeps the reports short
+-|        }
+-|        messages.append(brief)
+-|        try:
+-|            reply = model.ask(messages, most=job["cents"])
+-|            messages.append(reply.text)
+-|            notes.append(reply.text or "nothing found")
+-|        except Exception as error:
+-|            print("skipped", name, error)
+-|    return model.ask(
+-|        ["Write a summary for the committee.", *notes],
+-|        most=job["cents"]).text
++|    facts, unread = {}, []
++|    each = job["cents"] // len(files)
++|    for name, file in files.items():
++|        brief = {
++|            "read": file,
++|            "find": "customers",
++|            "only_above": 0,
++|            "rules": job["rules"],
++|        }
++|        try:
++|            reply = model.ask([brief], most=each)
++|        except Exception:
++|            unread.append(name)
++|            continue
++|        if reply.stop == "finished":
++|            facts[name] = reply.customers
++|        else:
++|            unread.append(name)
++|    return {"behind": exposure(facts, job["loans"]),
++|            "unread": unread}
+//////
+from types import SimpleNamespace
+
+
+def exposure(facts, loans):
+    """The loans behind each customer, in millions."""
+    behind = {}
+    for borrower, customers in facts.items():
+        for customer in customers:
+            behind[customer] = behind.get(customer, 0) + loans[borrower]
+    return behind
+
+
+class Model:
+    """A stand-in for helpers. Each reads one file, and does what its brief says and nothing else."""
+
+    def __init__(self, files):
+        self.files, self.asked, self.spent, self.crowded, self.untold = files, [], 0, 0, 0
+
+    def ask(self, messages, most):
+        briefs = [m for m in messages if isinstance(m, dict) and "read" in m]
+        if not briefs:  # somebody wants a text
+            return SimpleNamespace(stop="finished", text="No borrower depends on one customer.", customers={}, cents=1)
+        brief = briefs[-1]
+        self.crowded += len(messages) > 1
+        self.asked.append(brief["read"])
+        file = self.files[brief["read"]]
+        if file.get("error"):
+            raise file["error"]
+        cost = min(file.get("cents", 4), most)
+        self.spent += cost
+        if file.get("cents", 4) > most:
+            return SimpleNamespace(stop="out of money", text="I'll open the file first.", customers=dict(list(file["audited"].items())[:1]), cents=cost)
+        if file.get("stop"):
+            return SimpleNamespace(stop=file["stop"], text="", customers=dict(list(file["audited"].items())[:1]), cents=cost)
+        rules = brief.get("rules") or []
+        told = all(rule in rules for rule in RULES)
+        self.untold += not told
+        page = file["audited"] if told else file.get("forecast", file["audited"])
+        found = {customer: share for customer, share in page.items() if share > brief.get("only_above", 0)}
+        return SimpleNamespace(stop="finished", text=", ".join(found), customers=found, cents=cost)
+
+
+RULES = ["Use the audited figures, never the forecast.", "Amounts are in dollars."]
+LOANS = {"Alder": 42, "Brightwell": 18, "Corvo": 35, "Dunmore": 22, "Elstree": 28, "Fenwick": 15, "Garrow": 31, "Hallam": 20, "Ironbridge": 26, "Juniper": 38,
+         "Kestrel": 24, "Lomond": 30, "Marlow": 12, "Norland": 24, "Oakham": 21, "Pembury": 25, "Quarry": 33, "Redcar": 19, "Selby": 14, "Thorne": 23}
+HALDEN = {"Alder": 14, "Corvo": 17, "Elstree": 12, "Garrow": 19, "Ironbridge": 15, "Kestrel": 11, "Norland": 16}
+
+
+def run(cents=200, **special):
+    files, pages = {name: f"credit/{name.lower()}.txt" for name in LOANS}, {}
+    for name, path in files.items():
+        audited = {"Halden Motors": HALDEN[name]} if name in HALDEN else {}
+        pages[path] = {"audited": audited, **special.get(name, {})}
+    model = Model(pages)
+    job = {"cents": cents, "rules": list(RULES), "loans": dict(LOANS)}
+    got = committee(job, files, model)
+    return (got if isinstance(got, dict) else {"behind": got, "unread": got}), model
+
+
+got, model = run()
+check("the loans behind each customer", got.get("behind"), {"Halden Motors": 210})
+check("and everybody was read", got.get("unread"), [])
+check("each file was read once", len(model.asked), 20)
+check("helpers that had more than their own brief in front of them", model.crowded, 0)
+
+got, model = run(Hallam={"audited": {"Tern Books": 1}, "forecast": {"Tern Books": 30, "Crossley Stores": 25}})
+check("a file with a forecast in it, that isn't to be used", got.get("behind"), {"Halden Motors": 210, "Tern Books": 20})
+check("helpers that weren't told all the rules", model.untold, 0)
+
+got, model = run(Garrow={"stop": "usage limit"})
+check("a helper that was cut off: unread", got.get("unread"), ["Garrow"])
+check("and what it had by then doesn't count", got.get("behind"), {"Halden Motors": 179})
+
+got, model = run(Dunmore={"error": ConnectionError("no answer")}, Thorne={"error": RuntimeError("an error that's new to you")})
+check("two helpers that crashed: unread", got.get("unread"), ["Dunmore", "Thorne"])
+check("and the others weren't affected", got.get("behind"), {"Halden Motors": 210})
+
+got, model = run(cents=130, Alder={"cents": 5000})
+check("a helper that never stops spending: unread", got.get("unread"), ["Alder"])
+check("it didn't take the others' money", got.get("behind"), {"Halden Motors": 168})
+check(f"the whole job stays within 130 cents: it spent {model.spent}", model.spent <= 130, True)
+
+got, model = run(cents=130, **{name: {"cents": 5000} for name in LOANS})
+check("none of them ever stops: the job's budget still holds", model.spent <= 130, True)
+check("and all 20 are unread", got.get("unread"), list(LOANS))
+```
+hint: Start with the brief: a new list for each helper, every customer, and the job's rules. Then divide the money before the loop starts. For the ending there are three cases, and two of them lead to `unread`. The last call to the model isn't needed any more.
+done: The function got shorter, and it makes no judgement. It hands out briefs, notes how each helper ended, and leaves the sum to code that sees everything.
+@ build 40m | Spawn, with a budget and a way to stop
+Write the two functions that an agent would start its helpers with.
+
+`spawn(brief, purse, cents, run)` runs one helper. `run(brief, own)` is an async function that you're given. It does the helper's work, pays from `own`, and may start helpers of its own from there.
+
+- If there's less than `cents` in `purse`, don't start it. Return `{"status": "refused", "found": None}`.
+- Otherwise take `cents` out of `purse`, and give the helper a new `Purse` with that much in it.
+- If `run` returns something, return `{"status": "done", "found": that}`. If it raises an error, return `{"status": "failed", "found": None}`, so that one bad helper doesn't stop the others.
+- However it ends, put what's left in its purse back into `purse`. That goes for being cancelled too.
+- Cancelling isn't a failure. Let it through, and don't turn it into a report.
+
+`spawn_all(briefs, purse, cents, run)` starts a helper for each brief, all at the same time, and returns the reports in the order of the briefs. If it's cancelled, all of its helpers are.
+```
+import asyncio
+
+
+class Purse:
+    def __init__(self, cents: int):
+        self.left = cents
+
+    def pay(self, cents: int):
+        if cents > self.left:
+            raise RuntimeError("out of money")
+        self.left -= cents
+
+
+async def spawn(brief, purse, cents, run) -> dict:
+-|    return {}  # <- write this part
++|    if purse.left < cents:
++|        return {"status": "refused", "found": None}
++|    purse.pay(cents)
++|    own = Purse(cents)
++|    try:
++|        found = await run(brief, own)
++|        return {"status": "done", "found": found}
++|    except Exception:  # being cancelled isn't one of these
++|        return {"status": "failed", "found": None}
++|    finally:
++|        purse.left += own.left
+
+
+async def spawn_all(briefs, purse, cents, run) -> list:
+-|    return []  # <- write this part
++|    async with asyncio.TaskGroup() as group:
++|        tasks = [
++|            group.create_task(spawn(brief, purse, cents, run))
++|            for brief in briefs]
++|    return [task.result() for task in tasks]
+//////
+log = []
+
+
+async def look(brief, own):
+    """A helper that makes a few calls, at 3 cents each. The brief says how many, and how it ends."""
+    calls, end = brief
+    for _ in range(calls):
+        own.pay(3)
+        log.append(brief)
+        await asyncio.sleep(0.01)
+    if end == "crash":
+        raise ValueError("the file won't open")
+    return end
+
+
+async def nested(brief, own):
+    """A helper that starts helpers of its own."""
+    own.pay(3)
+    return await spawn_all(brief, own, 10, look)
+
+
+async def one():
+    purse = Purse(100)
+    return await spawn((4, "Halden, 14%"), purse, 30, look), purse.left
+
+
+async def nothing():
+    purse = Purse(100)
+    return await spawn((1, None), purse, 30, look), purse.left
+
+
+async def crash():
+    purse = Purse(100)
+    return await spawn((2, "crash"), purse, 30, look), purse.left
+
+
+async def greedy():
+    purse = Purse(100)
+    return await spawn((50, "never gets here"), purse, 30, look), purse.left
+
+
+async def poor(left):
+    log.clear()
+    purse = Purse(left)
+    return (await spawn((1, "ok"), purse, 30, look))["status"], purse.left, len(log)
+
+
+async def several():
+    log.clear()
+    purse = Purse(100)
+    reports = await spawn_all([(3, "slow"), (2, "crash"), (1, "quick")], purse, 30, look)
+    return reports, purse.left, log[:3]
+
+
+async def too_many():
+    purse = Purse(70)
+    reports = await spawn_all([(2, "a"), (2, "b"), (2, "c")], purse, 30, look)
+    return [r["status"] for r in reports], purse.left
+
+
+async def tree():
+    purse = Purse(60)
+    reports = await spawn_all([[(1, "x"), (2, "y"), (1, "z")], [(9, "w")]], purse, 25, nested)
+    return [[r["status"] for r in report["found"]] for report in reports], purse.left
+
+
+async def cancelled(briefs, run, cents):
+    log.clear()
+    purse, ending = Purse(100), "it returned a report"
+    job = asyncio.create_task(spawn_all(briefs, purse, cents, run))
+    await asyncio.sleep(0.025)
+    job.cancel()
+    try:
+        await job
+    except asyncio.CancelledError:
+        ending = "cancelled"
+    calls, left = len(log), purse.left
+    await asyncio.sleep(0.1)
+    return ending, len(log) - calls, left == 100 - 3 * calls - (3 * len(briefs) if run is nested else 0)
+
+
+async def alone():
+    log.clear()
+    purse = Purse(100)
+    job = asyncio.create_task(spawn((20, "late"), purse, 90, look))
+    await asyncio.sleep(0.025)
+    job.cancel()
+    try:
+        return await job
+    except asyncio.CancelledError:
+        return "cancelled", purse.left == 100 - 3 * len(log)
+
+
+got = asyncio.run(one())
+check("one helper, and the change comes back", got, ({"status": "done", "found": "Halden, 14%"}, 88))
+got = asyncio.run(nothing())
+check("a helper that found nothing is still done", got, ({"status": "done", "found": None}, 97))
+got = asyncio.run(crash())
+check("a helper that crashes", got, ({"status": "failed", "found": None}, 94))
+got = asyncio.run(greedy())
+check("a helper that wants more than its share", got, ({"status": "failed", "found": None}, 70))
+got = asyncio.run(poor(29))
+check("29 cents for a helper of 30: not started", got, ("refused", 29, 0))
+got = asyncio.run(poor(30))
+check("30 cents for a helper of 30: started", got, ("done", 27, 1))
+reports, left, first = asyncio.run(several())
+check("several, in the order of the briefs", [r["status"] for r in reports], ["done", "failed", "done"])
+check("with what each one found", [r["found"] for r in reports], ["slow", None, "quick"])
+check("and the change from all of them", left, 82)
+check("they ran at the same time", sorted(first), [(1, "quick"), (2, "crash"), (3, "slow")])
+got = asyncio.run(too_many())
+check("money for two helpers, and three briefs", got, (["done", "done", "refused"], 58))
+got = asyncio.run(tree())
+check("helpers of helpers pay from their parent's purse", got, ([["done", "done", "refused"], ["failed"]], 36))
+got = asyncio.run(alone())
+check("one helper is cancelled, and its change comes back", got, ("cancelled", True))
+got = asyncio.run(cancelled([(20, "a"), (20, "b")], look, 50))
+check("cancelled: how it ends, calls made afterwards, and the change is back", got, ("cancelled", 0, True))
+got = asyncio.run(cancelled([[(20, "a")], [(20, "b")]], nested, 40))
+check("the same with helpers of helpers", got, ("cancelled", 0, True))
+```
+hint: `finally` runs however a `try` ends. In Python, being cancelled is a `CancelledError`, and `except Exception` doesn't catch it. For `spawn_all`, think of who stops the tasks if the function that started them is stopped.
+done: That's the part of a multi-agent harness that people forget: the money comes back, one crash stays one crash, and *Stop* reaches everybody.

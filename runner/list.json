@@ -2256,6 +2256,66 @@
     "made": "6a1e694eaf56f13c"
   },
   {
+    "id": "40.1",
+    "chapter": "40. A fresh context for each helper",
+    "title": "How many files for each helper?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/40_a_fresh_context_for_each_helper/1_how_many_files_for_each_helper.py",
+    "solution": "solutions/40_a_fresh_context_for_each_helper/1_how_many_files_for_each_helper.py",
+    "hint": "Work from both ends. How many letters fit in 50,000 tokens, once the 8,000 are taken off? And how many helpers can you pay for, if the letters themselves are 400,000?",
+    "done": "A fresh context isn't free, because each one starts by paying for the rules again. Small pieces go into a helper together, and large ones get a helper each.",
+    "made": "478a5ffa5b7325c6"
+  },
+  {
+    "id": "40.2",
+    "chapter": "40. A fresh context for each helper",
+    "title": "The helper wasn't in the meeting",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/40_a_fresh_context_for_each_helper/2_the_helper_wasnt_in_the_meeting.py",
+    "solution": "solutions/40_a_fresh_context_for_each_helper/2_the_helper_wasnt_in_the_meeting.py",
+    "hint": "`job[\"files\"][borrower]` is the one path that belongs in there. The rules are a list, so each becomes a line of its own. Don't put the whole `job` in.",
+    "done": "Everything in a brief is there because your code put it there. The rules went in word for word, so no model had to remember them.",
+    "made": "c56b0727c168726d"
+  },
+  {
+    "id": "40.3",
+    "chapter": "40. A fresh context for each helper",
+    "title": "Add up what no helper could see",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/40_a_fresh_context_for_each_helper/3_add_up_what_no_helper_could_see.py",
+    "solution": "solutions/40_a_fresh_context_for_each_helper/3_add_up_what_no_helper_could_see.py",
+    "hint": "Go through `loans`, not through `reports`, or the ones that never came back can't be missed. A set gets rid of a name that's there twice. The shares aren't in the sum at all: it's the loans that you add.",
+    "done": "No helper could have written `too_much`, because each saw one file. And `unread` stands beside it, so whoever reads the result knows what it was made from.",
+    "made": "9077b2fb3fc0546d"
+  },
+  {
+    "id": "40.4",
+    "chapter": "40. A fresh context for each helper",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/40_a_fresh_context_for_each_helper/4_fix_the_pull_request.py",
+    "solution": "solutions/40_a_fresh_context_for_each_helper/4_fix_the_pull_request.py",
+    "hint": "Start with the brief: a new list for each helper, every customer, and the job's rules. Then divide the money before the loop starts. For the ending there are three cases, and two of them lead to `unread`. The last call to the model isn't needed any more.",
+    "done": "The function got shorter, and it makes no judgement. It hands out briefs, notes how each helper ended, and leaves the sum to code that sees everything.",
+    "made": "b77e1951e76cc4a3"
+  },
+  {
+    "id": "40.5",
+    "chapter": "40. A fresh context for each helper",
+    "title": "Spawn, with a budget and a way to stop",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/40_a_fresh_context_for_each_helper/5_spawn_with_a_budget_and_a_way_to_stop.py",
+    "solution": "solutions/40_a_fresh_context_for_each_helper/5_spawn_with_a_budget_and_a_way_to_stop.py",
+    "hint": "`finally` runs however a `try` ends. In Python, being cancelled is a `CancelledError`, and `except Exception` doesn't catch it. For `spawn_all`, think of who stops the tasks if the function that started them is stopped.",
+    "done": "That's the part of a multi-agent harness that people forget: the money comes back, one crash stays one crash, and Stop reaches everybody.",
+    "made": "326db0f0158499cd"
+  },
+  {
     "id": "48.1",
     "chapter": "48. Grade the grader",
     "title": "A pile that a rubber stamp can't pass",

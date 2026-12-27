@@ -158,7 +158,7 @@
 39|outbox|A list, in your own database, of messages that still have to be sent. It makes sure that a crash just after saving can't lose the message, because the next worker finds it on the list.|outbox
 40|orchestrator|The agent, or the code, that splits a job into parts, hands them out, and puts the answers together.|orchestrator,orchestrators
 40|subagent|A helper with a fresh conversation of its own. It reads the long documents, and sends back only a short answer, so the main agent doesn't have to carry them.|subagent,subagents
-40|handoff|Passing the whole conversation to another agent, which takes over from there. The first one is no longer in charge.|handoff,handoffs
+40|handoff|Passing the job to another agent for good, with the conversation so far. That one answers from now on, and the first is no longer in charge.|handoff,handoffs
 40|context isolation|Giving each helper only what its own part needs. One helper's long documents, or its mistakes, don't end up in front of the others.|context isolation
 41|token bucket|A way to limit how fast requests go out. A bucket fills at a steady rate, and each request takes some out of it. Short bursts are fine, but the average stays under the limit.|token bucket,token buckets
 41|back-pressure|Telling whoever sends you work to slow down when you can't keep up. Otherwise the list of waiting jobs grows until everything in it is late.|back-pressure

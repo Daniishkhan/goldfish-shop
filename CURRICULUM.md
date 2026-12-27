@@ -414,13 +414,13 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 40. A fresh context for each helper
 *Several agents: orchestrators, handoffs and child runs.*
-- **Opener:** One agent reads 20 reports in one context, and pays for the first report 20 times. By the last, it's mixing up the companies.
-- **Primitive:** A helper is a tool whose insides are another run. The brief going in, the short report coming out, a budget shared between them. A handoff, where the job changes hands for good.
-- **Sum:** One agent reads 20 reports of 10,000 tokens, and carries each one to the end: 2.1 million tokens. Twenty helpers with a fresh context each, and 500 tokens back from each: 210,000 (no cache, and one step a report).
-- **Exercises:** 1. Change the number of helpers, and find where it stops being worth it. 2. Find what's missing from the brief. 3. Build `spawn(brief, budget)`, with cancelling that reaches the children.
-- **Out loud:** When are several agents worse than one? How do you stop helpers from spending everything?
-- **In the wild:** Subagents in coding tools, handoffs in the OpenAI Agents SDK, subgraphs in LangGraph, child workflows in Temporal.
-- **Paper:** *Building Effective Agents* (Anthropic, 2024, an essay): begin with the simplest pattern that works, and a workflow before an agent.
+- **Opener:** A bank's agent reads the credit files of 20 borrowers. With a helper for each file, the bill drops from $4.20 to 42 cents, and the summary says that no borrower depends too much on one customer. Seven of them sell to the same carmaker, and when it stops paying, $210 million in loans is in trouble at once.
+- **Primitive:** `spawn`: a tool with another run inside it, and an empty conversation. A brief that code fills with the rules, a report that says how it ended, and a count of what wasn't read. The hole: short reports from separate contexts lose what's small in each piece and large in the sum, so helpers report facts and the verdict is made once. Then a purse that's handed down, cancelling that reaches the helpers, one writer, and the handoff.
+- **Sum:** One agent reads 20 files of 10,000 tokens and carries each one to the end: 2.1 million tokens, or $4.20. Twenty helpers with a fresh context each: 210,000, or $0.42. But each was told to name only customers above 20%, and 7 borrowers sell 11% to 19% to the same carmaker: $210 million of $500 million in loans, 42%, and not a word about it.
+- **Exercises:** 1. Choose how many letters each helper gets. 2. Fill in a brief. 3. Add up the loans behind each customer. 4. Fix the pull request from the review. 5. Build `spawn`, with a budget and a way to stop.
+- **Out loud:** 900 borrowers and two pages for the loan committee: would you use several agents? The summary says there's no concentration risk: how do you know?
+- **In the wild:** Subagents in Claude Code, `as_tool()` and handoffs in the OpenAI Agents SDK, subgraphs in LangGraph, the `task` tool in Deep Agents, child workflows in Temporal. All of them start a helper fresh, and none knows what it left out.
+- **Paper:** *Building Effective Agents* (Anthropic, 2024, an essay): begin with the simplest thing that works, and keep the orchestrator for jobs whose parts you can't predict.
 
 ### 41. One customer, 1,000 jobs
 *Rate limits, back-pressure and fairness.*
