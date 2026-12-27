@@ -1080,6 +1080,66 @@
     "made": "d5efc078e5be6049"
   },
   {
+    "id": "22.1",
+    "chapter": "22. Assume the input is hostile",
+    "title": "How much may it pay without asking?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/22_assume_the_input_is_hostile/1_how_much_may_it_pay_without_asking.py",
+    "solution": "solutions/22_assume_the_input_is_hostile/1_how_much_may_it_pay_without_asking.py",
+    "hint": "Ten refunds at the limit may come to $400 at most. Then look at the list: which honest refunds would still be above it?",
+    "done": "You didn't have to know how often the agent gets fooled. The limit times ten is what it costs when it happens, and that number you can choose.",
+    "made": "dfdba2794dcbc2eb"
+  },
+  {
+    "id": "22.2",
+    "chapter": "22. Assume the input is hostile",
+    "title": "The way out of the folder",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/22_assume_the_input_is_hostile/2_the_way_out_of_the_folder.py",
+    "solution": "solutions/22_assume_the_input_is_hostile/2_the_way_out_of_the_folder.py",
+    "hint": "There are two mistakes. As text, `/work/ticket-77` starts with `/work/ticket-7`. And `normpath` only tidies the text, so it never finds out where a link leads. `Path.resolve()` does, and `is_relative_to` compares folders and not letters.",
+    "done": "Find out where the path really leads, and only then ask whether that's in the folder. Do both sides the same way, or a link in your own folder's path locks out your own files.",
+    "made": "5159b0ad5758bf00"
+  },
+  {
+    "id": "22.3",
+    "chapter": "22. Assume the input is hostile",
+    "title": "Build the gate",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/22_assume_the_input_is_hostile/3_build_the_gate.py",
+    "solution": "solutions/22_assume_the_input_is_hostile/3_build_the_gate.py",
+    "hint": "Work out the decision and the reason first, in one `if` with four branches, and look the kind up with `.get`, so that an unknown tool falls into the last bucket. Then change the run, then write the log. For the last check, `dict(args)` copies the outside of a dictionary and not the lists in it.",
+    "done": "The same call to `open_link` gets two answers, depending on what the run has read before it. That's a thing that a list of allowed tools can't express.",
+    "made": "9c0033d7a739552c"
+  },
+  {
+    "id": "22.4",
+    "chapter": "22. Assume the input is hostile",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/22_assume_the_input_is_hostile/4_fix_the_pull_request.py",
+    "solution": "solutions/22_assume_the_input_is_hostile/4_fix_the_pull_request.py",
+    "hint": "Go down the list in the order it's in. Set `customer`, `env` and `network` yourself, with `=`, so that the model's own value can't survive. Put all of `args` into the question. Then write the log line first, and run the tool after it.",
+    "done": "Nothing in there recognises an attack. Each line takes one choice away from the model, and that works on attacks that you've never heard of.",
+    "made": "fe78d1658fc13cfa"
+  },
+  {
+    "id": "22.5",
+    "chapter": "22. Assume the input is hostile",
+    "title": "A yes for this call, and no other",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/22_assume_the_input_is_hostile/5_a_yes_for_this_call_and_no_other.py",
+    "solution": "solutions/22_assume_the_input_is_hostile/5_a_yes_for_this_call_and_no_other.py",
+    "hint": "Turn the run and the call into one piece of text when the question is asked, with `json.dumps(..., sort_keys=True)`, and compare that text later. It can't be changed from outside, and the order of the arguments is gone.",
+    "done": "A yes belongs to one call, in one run, for a quarter of an hour, once. Otherwise it's a yes to whatever the agent thinks of next.",
+    "made": "8660ffa8fd7c44ab"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

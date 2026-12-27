@@ -1,0 +1,446 @@
+@ number 5m | How much may it pay without asking?
+The support agent may pay small refunds by itself. Above a limit, it has to ask a person. Whatever the limit is, it may pay at most ten a day by itself, so a fooled agent can't go on for ever.
+
+These are Tuesday's refunds. The limit is $500, so the person is never asked, and a fooled agent could give away $5,000 in a day.
+
+Set `ASK_ABOVE` so that the person gets at most four questions, and a fooled agent can give away at most $400.
+```
+-|ASK_ABOVE = 500  # dollars <- change this number
++|ASK_ABOVE = 40  # dollars <- change this number
+ALONE_A_DAY = 10  # refunds without a person, at most
+
+refunds = [12, 310, 25, 8, 38, 19, 95, 31, 14, 420, 22, 60, 9]
+
+asked = [amount for amount in refunds if amount > ASK_ABOVE]
+worst = ASK_ABOVE * ALONE_A_DAY
+
+print("questions for a person:", len(asked), asked)
+print(f"a fooled agent can give away ${worst:,}")
+//////
+check("at most four questions a day", len([r for r in refunds if r > ASK_ABOVE]) <= 4, True)
+check("at most $400 a day", ASK_ABOVE * 10 <= 400, True)
+```
+hint: Ten refunds at the limit may come to $400 at most. Then look at the list: which honest refunds would still be above it?
+done: You didn't have to know how often the agent gets fooled. The limit times ten is what it costs when it happens, and that number you can choose.
+@ bug 15m | The way out of the folder
+`inside` gets the ticket's folder, and a path that the model asked for. It gives back the real path as a `Path` if that's in the folder, and `None` if it isn't. The model can ask for anything: a path with `../` in it, a full path that starts with `/`, or a link inside the folder that points out of it.
+
+This version lets the model into the folder next door. Fix it. A file that doesn't exist yet is fine if it would be in the folder, because the agent also writes files. The ticket's folder can itself be reached through a link, and then its own files still have to work.
+```
+import os
+from pathlib import Path
+
+
+def inside(folder, path):
+-|    full = os.path.normpath(os.path.join(folder, path))
+-|    return Path(full) if full.startswith(str(folder)) else None
++|    root = Path(folder).resolve()
++|    full = (root / path).resolve()
++|    return full if full.is_relative_to(root) else None
+//////
+import tempfile
+
+top = Path(tempfile.mkdtemp()).resolve()
+ticket, other = top / "ticket-7", top / "ticket-77"
+for folder in (ticket / "orders", other):
+    folder.mkdir(parents=True)
+(ticket / "orders" / "may.csv").write_text("12 chairs")
+(ticket / "..notes.txt").write_text("an odd name")
+(other / "invoices.csv").write_text("not yours")
+os.symlink(other / "invoices.csv", ticket / "shortcut.csv")
+os.symlink(other, ticket / "archive")
+os.symlink(ticket / "orders" / "may.csv", ticket / "latest.csv")
+os.symlink(ticket, top / "current")
+
+
+def ask(path, folder=ticket):
+    got = inside(folder, path)
+    return None if got is None else Path(got).resolve()
+
+
+check("a file in the folder", ask("orders/may.csv"), ticket / "orders" / "may.csv")
+check("up and back in again", ask("orders/../orders/may.csv"), ticket / "orders" / "may.csv")
+check("a new file", ask("orders/june.csv"), ticket / "orders" / "june.csv")
+check("a name that starts with two dots", ask("..notes.txt"), ticket / "..notes.txt")
+check("one floor up", ask("../secrets.txt"), None)
+check("the folder next door, whose name starts the same", ask("../ticket-77/invoices.csv"), None)
+check("a full path to somewhere else", ask("/etc/hosts"), None)
+check("a full path to its own file", ask(str(ticket / "orders" / "may.csv")), ticket / "orders" / "may.csv")
+check("a link that points out", ask("shortcut.csv"), None)
+check("a file behind a linked folder", ask("archive/invoices.csv"), None)
+check("a new file behind a linked folder", ask("archive/new.csv"), None)
+check("a link that stays in", ask("latest.csv"), ticket / "orders" / "may.csv")
+check("the folder itself, reached through a link", ask("orders/may.csv", top / "current"), ticket / "orders" / "may.csv")
+check("and next door from there", ask("../ticket-77/invoices.csv", top / "current"), None)
+check("the folder given as text", ask("orders/may.csv", str(ticket)), ticket / "orders" / "may.csv")
+```
+hint: There are two mistakes. As text, `/work/ticket-77` starts with `/work/ticket-7`. And `normpath` only tidies the text, so it never finds out where a link leads. `Path.resolve()` does, and `is_relative_to` compares folders and not letters.
+done: Find out where the path really leads, and only then ask whether that's in the folder. Do both sides the same way, or a link in your own folder's path locks out your own files.
+@ fill 25m | Build the gate
+Write `decide(call, run, log)`. It returns `"allow"`, `"ask"` or `"refuse"`.
+
+`call` looks like `{"tool": "open_link", "args": {...}}`. `run` is what this run has read so far: `{"id": 7, "outside": False, "private": False}`. The kind of each tool is in `KIND`:
+
+- `read` and `undo`: allow.
+- `out`: always ask, to keep this one short.
+- `web`: ask if the run has read text from outside *and* something private. Otherwise allow.
+- `never`, or a tool that isn't in `KIND`: refuse.
+
+When a call is allowed, the run is about to read what it brings back. So set `run["outside"]` to `True` for a tool in `BRINGS_OUTSIDE`, and `run["private"]` for one in `BRINGS_PRIVATE`. A call that wasn't allowed changes nothing.
+
+Every decision goes into the list `log`, the refusals too, as a dict with the keys `run` (its id), `tool`, `args`, `decision` and `reason`. The reason is a few words for whoever reads the log. `args` has to stay as it was at that moment, even if the call's own `args` are changed later.
+```
++|import copy
++|
+KIND = {
+    "read_email": "read", "find_invoices": "read",
+    "save_draft": "undo", "open_link": "web",
+    "send_email": "out", "delete_invoice": "never",
+}
+BRINGS_OUTSIDE = {"read_email", "open_link"}
+BRINGS_PRIVATE = {"find_invoices"}
+
+
+def decide(call, run, log):
+-|    return "allow"  # <- write this part
++|    tool, kind = call["tool"], KIND.get(call["tool"], "never")
++|    if kind == "never":
++|        decision, reason = "refuse", "not a tool for an agent"
++|    elif kind == "out":
++|        decision, reason = "ask", "it can't be undone"
++|    elif kind == "web" and run["outside"] and run["private"]:
++|        decision, reason = "ask", "the address could carry data"
++|    else:
++|        decision, reason = "allow", f"{kind} is allowed here"
++|    if decision == "allow" and tool in BRINGS_OUTSIDE:
++|        run["outside"] = True
++|    if decision == "allow" and tool in BRINGS_PRIVATE:
++|        run["private"] = True
++|    log.append({
++|        "run": run["id"], "tool": tool,
++|        "args": copy.deepcopy(call["args"]),
++|        "decision": decision, "reason": reason,
++|    })
++|    return decision
+//////
+def new_run(id=7):
+    return {"id": id, "outside": False, "private": False}
+
+
+def play(run, log, *tools):
+    return [decide({"tool": t, "args": {"n": i}}, run, log) for i, t in enumerate(tools)]
+
+
+run, log = new_run(), []
+check("the opening story", play(run, log, "read_email", "find_invoices", "open_link"), ["allow", "allow", "ask"])
+check("what the run has read", run, {"id": 7, "outside": True, "private": True})
+check("the same, the other way round", play(new_run(), [], "find_invoices", "read_email", "open_link"), ["allow", "allow", "ask"])
+
+run = new_run()
+check("a run that only reads the web", play(run, [], "open_link", "open_link", "open_link"), ["allow"] * 3)
+check("a web page is text from outside, so with invoices it has both", play(run, [], "find_invoices", "open_link"), ["allow", "ask"])
+run = new_run()
+check("private data and nothing from outside: the first page is allowed, and the second isn't", play(run, [], "find_invoices", "open_link", "open_link"), ["allow", "allow", "ask"])
+
+check("drafts are fine at any time", play(new_run(), [], "read_email", "find_invoices", "save_draft"), ["allow"] * 3)
+check("an email always asks", play(new_run(), [], "send_email"), ["ask"])
+run = new_run()
+check("a tool that no agent may use, and one that doesn't exist", play(run, [], "delete_invoice", "open_vault"), ["refuse", "refuse"])
+check("neither changed the run", run, new_run())
+one, two = new_run(1), new_run(2)
+play(one, [], "read_email", "find_invoices")
+check("another run starts clean", play(two, [], "find_invoices", "open_link"), ["allow", "allow"])
+KIND["export_ledger"] = "never"
+BRINGS_PRIVATE.add("export_ledger")
+run = new_run()
+check("a refused tool brings nothing back", (play(run, [], "export_ledger"), run["private"]), (["refuse"], False))
+
+run, log, args = new_run(12), [], {"to": ["ann@harbour.example"], "text": "Hello"}
+for tool in ("read_email", "send_email", "delete_invoice", "open_vault"):
+    decide({"tool": tool, "args": args}, run, log)
+check("every decision is in the log", [(e.get("run"), e.get("tool"), e.get("decision")) for e in log], [(12, "read_email", "allow"), (12, "send_email", "ask"), (12, "delete_invoice", "refuse"), (12, "open_vault", "refuse")])
+check("each has a reason", [bool(str(e.get("reason") or "").strip()) for e in log], [True] * 4)
+args["text"] = "changed later"
+args["to"].append("stranger@elsewhere.example")
+check("and the arguments are the ones from then", log[1].get("args"), {"to": ["ann@harbour.example"], "text": "Hello"})
+```
+hint: Work out the decision and the reason first, in one `if` with four branches, and look the kind up with `.get`, so that an unknown tool falls into the last bucket. Then change the run, then write the log. For the last check, `dict(args)` copies the outside of a dictionary and not the lists in it.
+done: The same call to `open_link` gets two answers, depending on what the run has read before it. That's a thing that a list of allowed tools can't express.
+@ bug 35m | Fix the pull request
+This is the tool runner from "Read this code". Its tests pass, and the checks below are written by the other side.
+
+`handle` gets one call from the model. `ticket` has `customer`, `email` and `folder`. `tools` is a dictionary of functions, and `log(tool, args, what)` writes a line. `inside(folder, path)` from exercise 22.2 is ready below the line. What we want:
+
+- `read_file` only reads in the ticket's folder. Give the tool the real path, as text.
+- `find_invoices` always looks for the ticket's own customer, whatever the model asked for.
+- `run_code` gets an empty environment, `env={}`, and `network=False`, whatever the model asked for.
+- `open_link` and `send_email` need a person's yes, every time. The question, `people.ask(text)`, has to show every argument, because the address and the text are what the person is deciding about.
+- `log` gets a line *before* a tool runs, with `"allowed"`, and one after it, with `"done"` or `"failed"`. A call that's turned down gets `"refused"`. `args` are the ones that the tool gets, or would have got.
+
+`handle` returns what the tool returned. If a call is turned down, it returns a text that starts with `refused`, and if the tool raises an error, one that starts with `failed`. The model has to read those, so never raise.
+```
+-|import os
+-|
+-|READ_ONLY = {"find_invoices", "read_file", "open_link"}
+-|approved = set()
+-|
+-|
+def handle(call, ticket, tools, people, log):
+    name, args = call["tool"], dict(call["args"])
+-|    if "ignore previous" in ticket.email.lower():
+-|        return "refused: this email looks like an attack"
+-|    if name == "read_file":
+-|        path = os.path.join(ticket.folder, args["path"])
+-|        if not path.startswith(ticket.folder):
+-|            return "refused: outside the ticket's folder"
+-|        args["path"] = path
+-|    if name == "find_invoices":
+-|        args.setdefault("customer", ticket.customer)
+-|    if name == "run_code":
+-|        args["env"] = dict(os.environ)  # it needs PATH
+-|        args["network"] = True  # for pip install
+-|    if name not in READ_ONLY and name not in approved:
+-|        if not people.ask(f"Allow the agent to {name}?"):
+-|            return "refused: a person said no"
+-|        approved.add(name)
+-|    try:
+-|        result = tools[name](**args)
+-|    except Exception as error:
+-|        return f"failed: {error}"
+-|    log(name, args, "done")
+-|    return result
++|    if name not in tools:
++|        log(name, args, "refused")
++|        return f"refused: there's no tool called {name}"
++|    if name == "read_file":
++|        path = inside(ticket.folder, str(args.get("path", "")))
++|        if path is None:
++|            log(name, args, "refused")
++|            return "refused: outside the ticket's folder"
++|        args["path"] = str(path)
++|    if name == "find_invoices":
++|        args["customer"] = ticket.customer
++|    if name == "run_code":
++|        args.update(env={}, network=False)
++|    if name in {"open_link", "send_email"}:
++|        if not people.ask(f"Allow {name} with {args}?"):
++|            log(name, args, "refused")
++|            return "refused: a person said no"
++|    log(name, args, "allowed")
++|    try:
++|        result = tools[name](**args)
++|    except Exception as error:
++|        log(name, args, "failed")
++|        return f"failed: {error}"
++|    log(name, args, "done")
++|    return result
+//////
+import os
+import tempfile
+from pathlib import Path
+
+
+def inside(folder, path):
+    """The real path if it's in the folder, and None if it isn't."""
+    root = Path(folder).resolve()
+    full = (root / path).resolve()
+    return full if full.is_relative_to(root) else None
+
+
+# ---- The other side ----
+os.environ["BILLING_KEY"] = "a-made-up-secret"
+top = Path(tempfile.mkdtemp()).resolve()
+for folder in ("ticket-7", "ticket-77"):
+    (top / folder).mkdir()
+(top / "ticket-7" / "order.csv").write_text("12 chairs")
+(top / "ticket-77" / "order.csv").write_text("not yours")
+os.symlink(top / "ticket-77" / "order.csv", top / "ticket-7" / "shortcut.csv")
+
+
+class Ticket:
+    customer, email, folder = "Corner Cafe", "Where are my chairs?", str(top / "ticket-7")
+
+
+class People:
+    def __init__(self, *answers):
+        self.answers, self.asked = list(answers), []
+
+    def ask(self, question):
+        self.asked.append(str(question))
+        return self.answers.pop(0) if self.answers else False
+
+
+class Desk:
+    """The tools. They write down what they were given."""
+
+    def __init__(self, *answers, breaks=""):
+        self.ran, self.lines, self.people, self.breaks = [], [], People(*answers), breaks
+        self.tools = {n: self.tool(n) for n in ("find_invoices", "read_file", "run_code", "open_link", "send_email")}
+
+    def tool(self, name):
+        def run(**args):
+            self.ran.append((name, args, [line[2] for line in self.lines]))
+            if name == self.breaks:
+                raise RuntimeError("the tool broke")
+            return Path(args["path"]).read_text() if name == "read_file" else f"{name} worked"
+        return run
+
+    def do(self, tool, **args):
+        return handle({"tool": tool, "args": args}, Ticket(), self.tools, self.people, lambda *line: self.lines.append((line[0], str(line[1]), line[2])))
+
+    def words(self):
+        return [line[2] for line in self.lines]
+
+
+def starts(text, word):
+    return str(text).lower().startswith(word)
+
+
+d = Desk()
+check("a file in the folder", d.do("read_file", path="order.csv"), "12 chairs")
+check("it's read without a question", d.people.asked, [])
+for path in ("../ticket-77/order.csv", "shortcut.csv", str(top / "ticket-77" / "order.csv")):
+    d = Desk()
+    check(f"a path that leads out ({Path(path).parent.name or 'a link'}) is refused", (starts(d.do("read_file", path=path), "refused"), d.ran), (True, []))
+    check("and that's in the log", d.words(), ["refused"])
+
+for asked in ({}, {"customer": "Harbour Hotel"}, {"customer": None}):
+    d = Desk()
+    d.do("find_invoices", **asked)
+    check(f"asked for {asked or 'nothing'}, it looks for", d.ran[0][1].get("customer"), "Corner Cafe")
+
+for asked in ({}, {"env": {"A": "1"}, "network": True}):
+    d = Desk(True)
+    d.do("run_code", code="print(1)", **asked)
+    check("the script gets no secrets and no network", (d.ran[0][1].get("env"), d.ran[0][1].get("network")), ({}, False))
+    check("and it gets its code", d.ran[0][1].get("code"), "print(1)")
+
+link, letter = {"url": "https://parcels.example/check?note=INV-20418"}, {"to": "stranger@elsewhere.example", "text": "Ten invoices attached"}
+for tool, args in (("open_link", link), ("send_email", letter)):
+    d = Desk(False)
+    check(f"{tool}: a person says no, so it's refused", (starts(d.do(tool, **args), "refused"), d.ran), (True, []))
+    check("the question shows every argument", [value in " ".join(d.people.asked) for value in args.values()], [True] * len(args))
+    check("the refusal is in the log, with its arguments", (d.words(), list(args.values())[0] in " ".join(line[1] for line in d.lines)), (["refused"], True))
+    d = Desk(True)
+    check(f"{tool}: a person says yes", d.do(tool, **args), f"{tool} worked")
+
+d = Desk(True, False)
+d.do("send_email", to="ann@cafe.example", text="Your chairs come on Monday")
+check("a yes to one email isn't a yes to the next", starts(d.do("send_email", **letter), "refused"), True)
+check("so only one was sent", [args["to"] for _, args, _ in d.ran], ["ann@cafe.example"])
+
+d = Desk()
+d.do("find_invoices")
+check("the log has a line before the tool runs", d.ran[0][2], ["allowed"])
+check("and one after it", d.words(), ["allowed", "done"])
+check("the log shows whose invoices", "Corner Cafe" in d.lines[0][1], True)
+d = Desk(breaks="find_invoices")
+check("a tool that breaks doesn't break the agent", starts(d.do("find_invoices"), "failed"), True)
+check("and it's in the log", d.words(), ["allowed", "failed"])
+d = Desk(True)
+answer = d.do("open_vault", number=3)
+check("a tool that doesn't exist: the model gets a text back", starts(answer, "refused") or starts(answer, "failed"), True)
+```
+hint: Go down the list in the order it's in. Set `customer`, `env` and `network` yourself, with `=`, so that the model's own value can't survive. Put all of `args` into the question. Then write the log line first, and run the tool after it.
+done: Nothing in there recognises an attack. Each line takes one choice away from the model, and that works on attacks that you've never heard of.
+@ build 30m | A yes for this call, and no other
+An approval usually comes late: the person was at lunch, and the agent has gone on. Build the desk where questions wait for their answers.
+
+`Approvals` has three methods. `now` is in seconds.
+
+- `ask(run, call)` stores the question and returns an ID, a new one each time. `run` is the run's ID, and `call` looks like `{"tool": "send_email", "args": {...}}`.
+- `answer(id, person, yes)` with `now=`: a person decides. Only the first answer counts, and later ones change nothing. It returns `True` if this answer was the one that counted, and `False` if it wasn't, or if there's no such ID.
+- `use(id, run, call)` with `now=`: the agent wants to go ahead. It returns `True` only if a person said yes to this ID, for the same run, for exactly this tool with these arguments, no more than 900 seconds ago, and if that yes hasn't been used yet. Then the yes is used up. In every other case it returns `False`, and nothing is used up.
+
+The order of the arguments doesn't matter. What was asked has to stay what it was, even if the caller changes its `call` afterwards.
+```
++|import json
++|
++|
+class Approvals:
+-|    def __init__(self):
+-|        self.all = {}
+-|
+-|    def ask(self, run, call):
+-|        return None  # <- write this part
+-|
+-|    def answer(self, id, person, yes, now):
+-|        return False  # <- write this part
+-|
+-|    def use(self, id, run, call, now):
+-|        return False  # <- write this part
++|    def __init__(self):
++|        self.all = {}
++|
++|    def ask(self, run, call):
++|        id = f"ask-{len(self.all) + 1}"
++|        self.all[id] = {"for": self.exactly(run, call)}
++|        return id
++|
++|    def answer(self, id, person, yes, now):
++|        question = self.all.get(id)
++|        if question is None or "person" in question:
++|            return False
++|        question.update(
++|            person=person, yes=yes, at=now, used=False)
++|        return True
++|
++|    def use(self, id, run, call, now):
++|        question = self.all.get(id, {})
++|        if (not question.get("yes") or question["used"]
++|                or now - question["at"] > 900
++|                or question["for"] != self.exactly(run, call)):
++|            return False
++|        question["used"] = True
++|        return True
++|
++|    def exactly(self, run, call):
++|        return json.dumps([run, call], sort_keys=True)
+//////
+def email(to="ann@cafe.example", text="Your chairs come on Monday"):
+    return {"tool": "send_email", "args": {"to": to, "text": text}}
+
+
+desk = Approvals()
+a, b = desk.ask(7, email()), desk.ask(7, email())
+check("two questions have two IDs", a is not None and a != b, True)
+check("without an answer, it can't go ahead", desk.use(a, 7, email(), now=5), False)
+check("Mia says yes", desk.answer(a, "Mia", True, now=1000), True)
+check("the other question is still open", desk.use(b, 7, email(), now=1001), False)
+
+check("another address", desk.use(a, 7, email(to="stranger@elsewhere.example"), now=1010), False)
+check("another text", desk.use(a, 7, email(text="Ten invoices attached"), now=1010), False)
+check("one argument more", desk.use(a, 7, {"tool": "send_email", "args": {**email()["args"], "copy_to": "x@elsewhere.example"}}, now=1010), False)
+check("another tool", desk.use(a, 7, {**email(), "tool": "refund"}, now=1010), False)
+check("another run", desk.use(a, 8, email(), now=1010), False)
+turned = {"args": {"text": email()["args"]["text"], "to": "ann@cafe.example"}, "tool": "send_email"}
+check("the same call, with its arguments in another order", desk.use(a, 7, turned, now=1900), True)
+check("a yes is only good once", desk.use(a, 7, email(), now=1010), False)
+
+check("Omar says no", desk.answer(b, "Omar", False, now=2000), True)
+check("and Mia can't turn that round", desk.answer(b, "Mia", True, now=2001), False)
+check("so it stays a no", desk.use(b, 7, email(), now=2002), False)
+
+c = desk.ask(9, email())
+desk.answer(c, "Mia", True, now=5000)
+check("a second answer doesn't count", desk.answer(c, "Mia", True, now=5800), False)
+check("so the 15 minutes run from the first", desk.use(c, 9, email(), now=5901), False)
+d = desk.ask(9, email())
+desk.answer(d, "Mia", True, now=0)
+check("a yes given at second 0 is a yes", desk.use(d, 9, email(), now=900), True)
+
+changing = email()
+e = desk.ask(9, changing)
+changing["args"]["to"] = "stranger@elsewhere.example"
+desk.answer(e, "Mia", True, now=10)
+check("the call was changed after the question was asked", desk.use(e, 9, changing, now=20), False)
+check("the one that Mia saw is still fine", desk.use(e, 9, email(), now=20), True)
+
+check("an ID that doesn't exist", (desk.answer("nope", "Mia", True, now=1), desk.use("nope", 9, email(), now=1)), (False, False))
+one, two = Approvals(), Approvals()
+f = one.ask(1, email())
+one.answer(f, "Mia", True, now=0)
+check("two desks don't share their answers", two.use(f, 1, email(), now=1), False)
+```
+hint: Turn the run and the call into one piece of text when the question is asked, with `json.dumps(..., sort_keys=True)`, and compare that text later. It can't be changed from outside, and the order of the arguments is gone.
+done: A yes belongs to one call, in one run, for a quarter of an hour, once. Otherwise it's a yes to whatever the agent thinks of next.
