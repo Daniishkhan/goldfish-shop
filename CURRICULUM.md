@@ -627,12 +627,13 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 60. Show the evidence
 *Take-homes, an unfamiliar codebase, stories, CV and portfolio.*
-- **Opener:** Two CVs say "built production AI agents". One of them links to a run that was killed halfway and finished anyway, with the cost per success beside it.
-- **Primitive:** A take-home with a time limit, an eval and an honest "what I'd do next". Finding your way round an unfamiliar repo, and reviewing a stranger's pull request. Six true stories, told in two minutes each, with a customer in one and somebody you helped to grow in another. A page that shows work and not adjectives.
-- **Sum:** If one application in ten gets an answer, there's a 43% chance that 8 of them get none, and 1.5% that 40 do.
-- **Exercises:** 1. Cut a CV line until only the number is left. 2. Find the bug in a small repo you've never seen, in 30 minutes. 3. Write your six stories.
-- **Out loud:** Tell me about something that went wrong, and was your fault. What would you do differently in `tiny-shop`?
-- **In the wild:** Yours. That's the point.
+- **Opener:** A take-home's README says that 38 of 40 answers are right. The interviewer types the command from the README and gets 34. The code hasn't changed, and the candidate didn't lie.
+- **Primitive:** Something beside each claim that a stranger can open in two minutes. A recording, so that it runs without a key. Several runs, with the run in the key. The hole: an eval, one change at a time and keeping the best turn luck into a claim. The fix: questions held out from the start, asked once. A README with the failures and what was left out, inside the time limit. A check that each number in a CV is in a results file. Then a strange codebase (follow one request, ask what remembers, cut the path in half), six true stories, one CV line and the page behind it.
+- **Sum:** 15 prompts are equally good, and each gets 85% of 40 questions right. The best of them scores 38 or more 53% of the time. Run it again and it scores 34.
+- **Exercises:** 1. Change the number of questions until luck adds less than 5 points. 2. Repair a recording that passes a gap off as a wrong answer. 3. Fix the pull request that picks the luckiest run and publishes the API key. 4. Find the bug behind two tickets in a small codebase you've never seen. 5. Build `doubts(claims, sources)`, which says what a stranger would doubt in a CV.
+- **Out loud:** Walk us through what you built: how do you know that it works? Tell me about something that went wrong, and was your fault.
+- **In the wild:** promptfoo and Inspect save a model's answers, and keep each repeat apart. In promptfoo that was a bug until December 2023, and the cache was off for repeats until April 2026. Sierra, Applied Intuition and Datadog say that you'll be asked about what you built.
+- **Paper:** *The Leaderboard Illusion* (Singh et al., 2025): testing many versions in private and showing the best one biases a leaderboard. Its operators say that the effect is small and fades.
 
 ## The shelf
 
@@ -670,6 +671,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 50 | *Which Agent Causes Task Failures and When?* (Zhang et al., 2025) | The step that decides a failure is the earliest one that, put right, would have saved the run. The best method found it 14% of the time. **Proposed** |
 | 53 | *LoRA* (Hu et al., 2021) | Freeze the model, train a tiny fraction beside it |
 | 56 | *A Proof for the Queuing Formula: L = λW* (Little, 1961) | How many are inside is how fast they arrive, times how long they stay. **Proposed** |
+| 60 | *The Leaderboard Illusion* (Singh et al., 2025) | Test many versions, show the best, and the score is partly luck. The leaderboard disputes how much. **Proposed** |
 
 All but one are papers, and the other is an essay. The ones marked **Proposed** weren't in either plan. There's room for one or two more essays, and none has earned it yet.
 
@@ -757,4 +759,4 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 55 | interview loop, scorecard, debrief |
 | 56 | design round, envelope sum |
 | 57 | pre-filtering |
-| 60 | evidence pack |
+| 60 | recording, held-out question, evidence pack |

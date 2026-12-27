@@ -3394,5 +3394,65 @@
     "hint": "`itertools.product((False, True), repeat=n)` gives you every way to say yes or no to `n` fixes. For each: is it allowed, does it fit, and is it better than the best so far? A pair like `(catches, -cost)` compares both at once.",
     "done": "You've turned \"we'd add checks\" into a choice with a price. In a design round you do this in your head with three fixes, and out loud. The `must` ones are why the first step comes first.",
     "made": "e6c566bbc8c59bc9"
+  },
+  {
+    "id": "60.1",
+    "chapter": "60. Show the evidence",
+    "title": "How many questions beat luck?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/60_show_the_evidence/1_how_many_questions_beat_luck.py",
+    "solution": "solutions/60_show_the_evidence/1_how_many_questions_beat_luck.py",
+    "hint": "Double the questions and see how much the luck shrinks. It doesn't halve. Then try a number between that and the most that you can afford.",
+    "done": "Four times the questions only halves the luck, so you can't buy your way out. A few questions that you never tuned on do it for nothing.",
+    "made": "345b359864e712c6"
+  },
+  {
+    "id": "60.2",
+    "chapter": "60. Show the evidence",
+    "title": "The recording that fills in the gaps",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/60_show_the_evidence/2_the_recording_that_fills_in_the_gaps.py",
+    "solution": "solutions/60_show_the_evidence/2_the_recording_that_fills_in_the_gaps.py",
+    "hint": "Ask first whether the answer is in `saved`. Only when it isn't does it matter whether there's a model.",
+    "done": "When a recording can't answer, it has to say so. A gap that looks like a wrong answer costs you the interview, and you'd never hear why.",
+    "made": "f1c91feff25432b3"
+  },
+  {
+    "id": "60.3",
+    "chapter": "60. Show the evidence",
+    "title": "Fix the report",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/60_show_the_evidence/3_fix_the_report.py",
+    "solution": "solutions/60_show_the_evidence/3_fix_the_report.py",
+    "hint": "Write one function that counts how many a prompt gets right in one run over some cases, and that knows about the recording and about errors. Then `report` calls it for the 25, chooses, and calls it once for the 15. A key in a JSON file has to be text.",
+    "done": "Choose on one pile, and report on another. The README got shorter and the number got smaller, and now it's the same number on every machine.",
+    "made": "90d9c7cfbd4ee9b8"
+  },
+  {
+    "id": "60.4",
+    "chapter": "60. Show the evidence",
+    "title": "A codebase you've never seen",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/60_show_the_evidence/4_a_codebase_youve_never_seen.py",
+    "solution": "solutions/60_show_the_evidence/4_a_codebase_youve_never_seen.py",
+    "hint": "\"Now and then, and never when I try it\" means that it depends on what happened before. Which of the four files remembers anything between two questions? Then ask what the answer depends on, and whether all of it is there.",
+    "done": "You read about ten lines out of seventy. A question told you where to look: what in here remembers? And both tickets were one bug, which is worth saying out loud.",
+    "made": "74bd86f84304fcb8"
+  },
+  {
+    "id": "60.5",
+    "chapter": "60. Show the evidence",
+    "title": "What would a stranger doubt?",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/60_show_the_evidence/5_what_would_a_stranger_doubt.py",
+    "solution": "solutions/60_show_the_evidence/5_what_would_a_stranger_doubt.py",
+    "hint": "Split it into three small functions: the numbers in a text, the numbers that a source knows, and the doubts about one claim. Turn every number into the same kind of text first, with the `%` still on it. For digits that are joined to letters, a regular expression can look at what stands before and after.",
+    "done": "Put your own CV through it tonight. It can't tell whether a number means what your sentence says. Only you know that, and an interviewer who asks.",
+    "made": "3b00ed373c1fd71d"
   }
 ]
