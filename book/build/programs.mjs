@@ -24,8 +24,8 @@ function wrap(text, width = 88) {
   for (const w of text.replace(/\*(\S[^*]*?)\*/g, '$1').replace(/\s+/g, ' ').split(' ')) (out.at(-1) + ' ' + w).length > width && out.at(-1) ? out.push(w) : out[out.length - 1] += (out.at(-1) ? ' ' : '') + w;
   return out.map(l => '# ' + l).join('\n');
 }
-// A deep exercise has a longer story, so it keeps its paragraphs and its "- " lists
-const story = e => !e.mins ? wrap(e.story) : e.story.split(/\n\s*\n/).map(p => /^- /.test(p) ? p.split(/\n(?=- )/).map(l => wrap(l, 86).replace(/\n# /g, '\n#   ')).join('\n') : wrap(p)).join('\n#\n');
+// The story keeps its paragraphs and its "- " lists
+const story = e => e.story.split(/\n\s*\n/).map(p => /^- /.test(p) ? p.split(/\n(?=- )/).map(l => wrap(l, 86).replace(/\n# /g, '\n#   ')).join('\n') : wrap(p)).join('\n#\n');
 // A complete file: the story, the program, and `check` copied in, so that it runs by itself
 export function fullFile(e, which, modules) {
   const [top, checks] = shown(e, which).split(LINE);

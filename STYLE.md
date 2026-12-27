@@ -1,8 +1,8 @@
 # Style
 
-How to write this book. The way of teaching comes from *A Harness for a Goldfish*. The story doesn't: Dan cut the island and its cast after the pilot, on 26 December 2026.
+How to write this book.
 
-**[Chapter 39](book/chapters/39.md) is the model.** On 27 December 2026 Dan asked for a deeper kind of chapter, and that's the first one. Read it before you write anything. The other 59 still have the older, shorter shape, and they change only when Dan says so.
+**[Chapter 39](book/chapters/39.md) is the model.** Dan approved it on 27 December 2026. Read it before you write anything, and copy its way of thinking and not its sentences.
 
 ## Who's reading
 
@@ -27,7 +27,7 @@ Every chapter opens with a concrete production situation or failure in 2 to 4 se
 > A 40-step agent starts with a 20,000-token system prompt and tool list. Someone puts the current timestamp on line 1 so the model knows what day it is. Every test passes, the answers look great, and the input bill jumps nearly 9x.
 
 - **It stands alone.** You can paste it into a post on X and it makes sense to an engineer who has never seen the book.
-- **It has a number, or a thing that broke.** Preferably both—and every number used in the first code block must be stated in the prose first.
+- **It has a number, or a thing that broke.** Preferably both. Every number that the first program shows has been in the text already.
 - **Orient before puzzling.** On chapter 1 or any multi-component overview, establish what the system is before asking the reader to guess or calculate.
 - **It's typical, and we don't pretend it's news.** These are realistic incidents, written as examples. Never hint that one happened at a named company, or to Dan, unless it did and there's a public write-up to link to.
 
@@ -76,7 +76,7 @@ Say what happens, to what, and what it costs. Then say what you think.
 
 ### Flow
 
-Dan's first complaint about the old chapters was that they jump: "suddenly, there's the jump, and I see some code in there which I have to read, and I don't know the sequence." These rules are the answer.
+Dan's first complaint about the chapters before this one was that they jump: "suddenly, there's the jump, and I see some code in there which I have to read, and I don't know the sequence." These rules are the answer.
 
 - **A problem, an idea, a few lines, and what still goes wrong.** In that order, every time. What still goes wrong is the next step's problem.
 - **Never explain a fix before the reader has seen the thing break.**
@@ -172,7 +172,7 @@ Start with the question that decides it, in a sentence. Then a table of real opt
 
 ### In the wild
 
-What the pattern is called in real systems, their defaults, and what they leave to you. Check each one against its own documentation on the day, link to it, and stamp it: *(langgraph 1.3.6, temporalio 1.38.0, checked 26 December 2026)*.
+What the pattern is called in real systems, their defaults, and what they leave to you. If the chapter is about a practice and not a part, compare what each tool does for you and what it leaves you to do. Check each one against its own documentation on the day, link to it, and stamp it: *(langgraph 1.3.6, temporalio 1.38.0, checked 26 December 2026)*.
 
 Then **at most one** line for a paper, and only if that paper coined the primitive or proved the number. The small build always comes first. No summaries of papers, and nothing that's merely new.
 
@@ -216,9 +216,9 @@ Each has:
 - one answer
 - a *done* line that says what was learned, in a sentence or two: "Before you count a try, ask whether another one would help."
 
-`check` is copied into each file on purpose, so that a file runs by itself, in the page or in a terminal. An exercise must fail before it's solved, and with `not yet` rather than a traceback, unless the traceback is the lesson.
+`check` is copied into each file on purpose, so that a file runs by itself, in the page or in a terminal. An exercise must fail before it's solved, and with `not yet` rather than a traceback, unless the traceback is the lesson. It has to fail every time, so if it rolls dice, fix the seed.
 
-**Try the wrong answers.** Write a dozen that a tired, capable engineer might write, and run them. A check that lets one through is a bug, and there's nearly always one. In chapter 39, 12 of the first 40 got through. This is how:
+**Try the wrong answers.** Write a dozen for each exercise, of the kind that a tired, capable engineer might write, and run them with [tools/try_answers.py](tools/try_answers.py). A check that lets one through is a bug, and there's nearly always one. In chapter 39, 12 of the first 40 got through. This is how:
 
 - **Right by luck.** Every outage in the check lasted 60 seconds, so `now + 60` passed. Use a different number each time.
 - **Only one thing in the list.** With one file, every order is the right one. Put a second behind it, and don't put them in order.
@@ -234,7 +234,7 @@ Exercises never call a real model. They use `FakeModel`, or a small stand-in bel
 People will repeat this book in interviews, so one wrong default can cost them the job.
 
 - **Open the source on the day.** A link goes next to every claim about a real product, company or incident, and the page behind it has to say what the text says.
-- **Every sum is in `tools/sums.py`**, with its assumptions. The assumptions are in the text as well. A deep chapter's other numbers go there too, and `tools/check.py` looks for each one in the text.
+- **Every sum is in `tools/sums.py`**, with its assumptions. The assumptions are in the text as well. The chapter's other numbers go there too, and `tools/check.py` looks for each one in the text.
 - **Every program is run by the build.** If something couldn't be run, say so on the page, or leave it out.
 - **Measure a speed at its real size.** Chapter 39 said that 15 claims a second were easy. With 2 million rows in the table it managed 12, until there was an index.
 - **Say how sure you are.** "As far as I can tell from the code" is a good sentence.
@@ -242,12 +242,10 @@ People will repeat this book in interviews, so one wrong default can cost them t
 
 ## Look
 
-The type, the colours and the parts of a page come from the Rust book. The scenery doesn't.
-
 - **Type:** Literata for text, Familjen Grotesk for headings, Spline Sans Mono for code.
 - **Colour:** teal and orange, in `light-dark()` pairs. Page `#f4faf9` / `#0d2731`, ink `#14313b` / `#dceaea`, teal `#2a8592` / `#58b4bf`, orange `#ef6c2b` / `#ff9150`. In a drawing, orange means "this is new, or costs you", and teal means "this is saved".
 - **Drawings:** inline SVG of the real thing (requests, histories, workers), with a caption that states the point.
 - **Things to play with:** sliders for a number that the reader should feel, with the default set to the chapter's own story. A line of text underneath says what just happened, in words.
-- **Parts of a page:** `.recall`, `.ask`, `.pattern`, `.drawing`, `.play`, `.pick`, `.review`, `.interview`, `.ex`, `.hint`, `.answers`, `.wild` and, in the older chapters, `.aloud`.
+- **Parts of a page:** `.recall`, `.ask`, `.pattern`, `.drawing`, `.play`, `.pick`, `.review`, `.interview`, `.ex`, `.hint`, `.answers` and `.wild`.
 
 Every page works in light and dark, at phone width, from the keyboard, and with the largest text. If a page is read without JavaScript, only the interactive piece is missing.

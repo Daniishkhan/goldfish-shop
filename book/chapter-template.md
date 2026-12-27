@@ -1,6 +1,5 @@
 # N. A claim, in plain words
 
-!deep
 !draft
 !needs worker, heartbeat, idempotency key
 
@@ -41,7 +40,7 @@ ok
 
 ?> Ask before you tell. The answer comes straight after.
 
-!figure eventlog
+!figure job_states
 
 ## The hole
 

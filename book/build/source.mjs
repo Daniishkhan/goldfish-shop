@@ -34,7 +34,7 @@ export function glossary(file) {
   });
 }
 
-// "@ kind | Title", the story, a ``` program, "hint:" and "done:". In a deep chapter it's "@ kind 30m | Title", with the minutes.
+// "@ kind 30m | Title", with the minutes, the story, a ``` program, "hint:" and "done:".
 // In a program, "-|" lines are only in the unsolved file, "+|" lines only in the answer, and "//////" is where the checks begin.
 export function exercises(dir, n) {
   const file = path.join(dir, two(n) + '.txt');

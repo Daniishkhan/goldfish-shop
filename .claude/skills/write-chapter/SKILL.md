@@ -1,6 +1,6 @@
 ---
 name: write-chapter
-description: Write, rewrite or deepen one chapter of this book in the shape of chapter 39 - a pattern card, failures built one at a time, sliders, when to reach for it, a pull request to review, interview follow-ups and timed exercises. Use when asked to write, redo, restructure or roll out a chapter, or to bring one "up to chapter 39".
+description: Write one chapter of this book in the shape of chapter 39 - a pattern card, failures built one at a time, sliders, when to reach for it, a pull request to review, interview follow-ups and timed exercises. Use when asked to write, redo or roll out a chapter, or to bring one "up to chapter 39".
 argument-hint: "[chapter number]"
 ---
 
@@ -8,26 +8,28 @@ argument-hint: "[chapter number]"
 
 The chapter: $ARGUMENTS
 
-If no number was given, ask which one. Work on that chapter only. Rule 1 in `AGENTS.md` says which chapters may be rewritten now. If this one isn't among them, and it wasn't Dan who asked for it by its number, say so and stop.
+If no number was given, ask which one. Write that chapter, and change no others.
+
+**If several are being written at the same time,** each writer needs a copy of the repo of its own, because they all add to the curriculum, the glossary, the sums, the sliders and the drawings: `git worktree add ../goldfish-48 -b chapter-48`. Bring them together one at a time, with a build after each.
 
 ## Before you touch anything
 
 ```bash
-node book/build.mjs                                            # is it clean before you start?
-cp -r dist /path/to/scratch/dist-before                        # to see later which other pages you changed
-cp book/chapters/NN.md book/exercises/NN.txt /path/to/scratch/ # they may not be in git
+node book/build.mjs                         # is it clean before you start?
+cp -r dist /path/to/scratch/dist-before     # to see later which other pages you changed
 ```
 
-If the build already complains, say so before you change a word. Otherwise you can't tell your mistakes from the ones that were there.
+If the build already complains, say so before you write a word. Otherwise you can't tell your mistakes from the ones that were there.
 
 ## Read first
 
 1. [STYLE.md](../../../STYLE.md), all of it. It has the voice, the shape and the reasons.
 2. [Chapter 39](../../../book/chapters/39.md) and [its exercises](../../../book/exercises/39.txt). It's the model. Copy its way of thinking, and not its sentences.
-3. This chapter's entry in [CURRICULUM.md](../../../CURRICULUM.md), and the entries before and after it.
-4. What's there now. Keep what's good.
-5. The chapter before this one and the one after, as pages, and not only their entries. The first tells you which words the reader has by now. The second tells you where your last lines have to lead. `book/glossary.txt` has every word, with the number of the chapter that it comes from.
-6. [book/README.md](../../../book/README.md) for the markup, the drawings and the sliders.
+3. This chapter's entry in [CURRICULUM.md](../../../CURRICULUM.md), and the entries before and after it. The one after tells you where your last lines have to lead. If those chapters are written, read them as pages too.
+4. The table of words at the end of CURRICULUM.md, which says what the reader has met by now, and what it's your job to explain.
+5. [book/README.md](../../../book/README.md) for the markup, the drawings and the sliders.
+
+There's an earlier version of nearly every chapter in git. Leave it there. Dan wants this one written fresh.
 
 ## 1. Find out what's true
 
@@ -39,7 +41,12 @@ You need five things before you can design the chapter. Look in `research/` firs
 - **What interviewers ask,** and how they push. If you can't find it, the chapter mustn't claim it.
 - **The numbers for the sum:** sizes, prices, speeds, with a date.
 
-This is good work for subagents, one for each. Their reports are leads and not facts: open the page yourself before anything from it goes into the book. For a paper that's its abstract page, because some have been withdrawn.
+This is good work for subagents, one for each. Their reports are leads and not facts: open the page yourself before anything from it goes into the book. For a paper that's its abstract page, because some have been withdrawn. Keep a copy of each page that you cite in your scratch folder. You'll need it again in step 8.
+
+Two kinds of claim slip through:
+
+- **What the plan says.** The curriculum's one-line summary of a paper was wrong for chapter 48. Check it like any other.
+- **What sounds like common sense.** "No judge can do better than your experts agree with each other" sounds wise, and a paper had measured the opposite. If a sentence says how the world is, find out.
 
 Search GitHub without signing in, for example with `curl` at `api.github.com` (10 searches a minute). `gh` is signed in as the book's owner, so every search would carry their name.
 
@@ -66,7 +73,7 @@ In one scratch file, write every program in order and run it. The story has to f
 
 Then put the sum in `tools/sums.py`, with its assumptions, and the chapter's other numbers in `ALSO` in the same file. Copy the sum's sentence to this chapter's entry in `CURRICULUM.md` straight away, because `tools/check.py` compares the two.
 
-- Each program shows only what's new. About 12 lines is good, and 24 is the most.
+- Each program shows only what's new. About 12 lines is good, and 24 is the most. A line has 64 characters at most, and 60 in the code to review.
 - Real code, and never pseudocode. Named arguments and plain names, so that it reads aloud.
 - Time, chance and the model are passed in, so that it prints the same thing twice.
 - **Put the opening story's bad example through your own check.** Chapter 39's first check passed the very misreading that the chapter was about.
@@ -77,9 +84,9 @@ Then put the sum in `tools/sums.py`, with its assumptions, and the chapter's oth
 
 ## 4. Write the text
 
-Copy [the template](../../../book/chapter-template.md), and write from top to bottom. For each step: the problem, the idea, a few lines, and what still goes wrong.
+Copy [the template](../../../book/chapter-template.md), and write from top to bottom. For each step: the problem, the idea, a few lines, and what still goes wrong. The few lines are usually code, but a prompt or a small table can do the same job. The first of them comes within about 500 words.
 
-Then read it out loud, and cut:
+`uv run python tools/page_text.py 48` prints the chapter as a reader sees it. Read that out loud, and cut:
 
 - the first sentence of a paragraph, if it only says what's coming
 - the last sentence, if it only says what was said
@@ -88,10 +95,12 @@ Then read it out loud, and cut:
 
 Then check each paragraph against the voice table in STYLE.md. If it could be about any system, it isn't finished: put the file, the number or the money back in.
 
+What a source says goes in your own words, with the link beside it.
+
 ## 5. Drawings and sliders
 
 - **A drawing** for what's hard to say: who had it when, or which states there are. They're in `book/build/figures/`, one file for each part of the book.
-- **Sliders** for a number that the reader should feel. The default is the chapter's own story, and a line underneath says in words what just happened. They're in `book/web/play.js`. Test the maths against the real code, over a few hundred settings.
+- **Sliders** for a number that the reader should feel. The default is the chapter's own story, and a line underneath says in words what just happened. They're in `book/web/play.js`. Keep the sum in a function of its own, and compare it with the chapter's Python over a few hundred settings.
 
 Look at what's there before you make a new one.
 
@@ -99,31 +108,44 @@ Look at what's there before you make a new one.
 
 Four to six, from 5 minutes to an hour, and they rise. One of them you have already: the pull request from step 3, with its faults to fix.
 
-**Then break them.** For each, write a dozen wrong answers of the kind that a tired engineer would write, put them in one script, and run it after every change. A check that lets one through is a bug, and STYLE.md lists the four ways in which it happens. For the pull request, put each of its faults back into the right answer, one at a time, and see that a check catches it. Write three right answers that look different, and see that they pass.
+**Then break them.** For each, write a dozen wrong answers of the kind that a tired engineer would write, and three right ones that look different. They go in `book/exercises/48_tries.py`, and this runs them all in a second or two:
+
+```bash
+uv run python tools/try_answers.py 48
+```
+
+Run it after every change. A check that lets a wrong one through is a bug, and STYLE.md lists the four ways in which it happens. For the pull request, put each of its faults back into the right answer, one at a time, and see that a check catches it.
 
 Then read the instructions against the checks. Each thing that a check insists on has to be in there: what a helper returns, how long to wait, where an answer goes.
 
 ## 7. The words
 
-Put each new term in `book/glossary.txt`. What it is, in everyday words, and then what it saves you from. Read it to somebody who doesn't know it, or pretend to.
+Put each new term in `book/glossary.txt`, as `chapter|name|what it means|how it appears in the text`. Say what it is, in everyday words, and then what it saves you from, in 50 words at most. Read it to somebody who doesn't know it, or pretend to. Every term that's bold in your text needs a row. The build can't tell a term from an ordinary bold word, so check that yourself.
+
+**The words that you borrow are on your page too.** If their chapter isn't written yet, add them all the same, under its number. If the row is there and it's vague, make it better.
 
 The glossary feeds every page, so a new wording also shows up in later chapters that quote it.
 
 ## 8. Build, and look
 
-Bring the rest of the chapter's entry in `CURRICULUM.md` up to date first. If you changed its paper, that's also in "The shelf" there.
+Bring the rest of the chapter's entry in `CURRICULUM.md` up to date first. If you changed its paper, that's also in "The shelf" there, and its words are in the table at the end.
 
 ```bash
 node book/build.mjs
-node book/build.mjs browser NN      # your chapter. Without a number, the whole book
+node book/build.mjs browser 48      # every program and slider, in Chrome
+node tools/look.mjs 48              # what runs off the edge, what the keyboard can't reach, and pictures
 uv run python tools/check.py
 uv run python tools/check_runner.py # not while a build is running
-uv run python tools/same_pages.py /path/to/scratch/dist-before dist
+uv run python tools/same_pages.py --show /path/to/scratch/dist-before dist
 ```
 
-The build tells you what's missing. Take `!draft` out when it stops complaining.
+If you added to `book/web/` or `book/build/`, build the sample as well: `node book/build.mjs --sample`.
 
-Then look at the page itself: light and dark, at phone width, with the largest text, and from the keyboard. Nothing runs off the edge, and nothing is explained by colour alone. If the site is already being served on port 4180, leave that server alone. It serves the new build by itself.
+The build tells you what's missing, and lists it while the chapter is a draft. Take `!draft` out when the list is empty.
+
+**Open every source once more.** Rewording drifts. Take each sentence that has a link in it, and read it against your copy of the page.
+
+Then look at the pictures yourself: light and dark, at phone width, with the largest text. A tool can say that nothing runs off the edge. It can't say that a drawing makes sense. If the site is already being served on port 4180, leave that server alone. It serves the new build by itself.
 
 ## 9. Have it read
 
@@ -131,7 +153,7 @@ Follow [review-chapter](../review-chapter/SKILL.md). Four fresh readers find wha
 
 ## 10. Hand it over
 
-- Say what changed on *other* pages. There's always something, because of the glossary.
+- Say what changed on *other* pages. There's often something, because of the glossary.
 - Say what you couldn't check.
 - Don't commit or push, unless you were asked to.
 - Give the link, and stop. One chapter at a time.

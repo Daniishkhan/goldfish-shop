@@ -1,3 +1,3 @@
 # solutions/
 
-One answer for each exercise, under the same name. Made by the book's build, so there's nothing here yet.
+One answer for each exercise, under the same name. Made by the build, so change them in `book/exercises/`.

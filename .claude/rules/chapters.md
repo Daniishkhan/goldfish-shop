@@ -18,8 +18,8 @@ What goes wrong most often:
 4. **A definition describes the idea of the thing.** Say what it is and what it saves you from, in words that a friend who builds websites would know.
 5. **It could be about any system.** Put the file, the number or the money back in.
 6. **A claim about a real product, with no link,** or with a link to a page that doesn't say it.
-7. **An exercise accepts a wrong answer.** Write a dozen, and run them.
+7. **An exercise accepts a wrong answer.** Write a dozen, and run them with `tools/try_answers.py`.
 
-Then build: `node book/build.mjs`. In a deep chapter it stops at dashes, "somebody", "simply", abstract definitions, and code that's too wide for the page.
+Then build: `node book/build.mjs`. It stops at dashes, "somebody", "simply", abstract definitions, and code that's too wide for the page.
 
 `exercises/`, `solutions/`, `dist/` and `runner/list.json` are made by the build. Never edit them by hand.

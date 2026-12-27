@@ -1,16 +1,18 @@
 # Curriculum: *Agent Runtimes from Scratch*
 
-Sixty chapters in nine parts. Agreed on 26 December 2026, and reworded the same day, when Dan cut the story: the primitives, sums, papers and order didn't change. The title is a working one, and it lives in [book/book.json](book/book.json). The chapter titles and subtitles here are the ones the site uses, so change them here.
+Sixty chapters in nine parts, agreed on 26 December 2026. The title is a working one, and it lives in [book/book.json](book/book.json). The chapter titles and subtitles here are the ones the site uses, so change them here.
+
+[Chapter 39](#39-lend-the-job-dont-give-it-away) is written, and its entry shows what a finished one looks like. The other entries were made for a shorter kind of chapter. **They're where a chapter starts, and not a fence around it.** Fill in the design sheet, and then bring the entry up to date, title and all.
 
 How to read it:
 
 - **Opener** is the incident that the chapter starts with. They're typical ones, written as examples, and not reports of real events.
 - **Primitive** is what the reader builds.
 - **Sum** is the one that surprises. Each is worked out in [tools/sums.py](tools/sums.py), so change it there first. Prices, speeds and success rates in them are examples, not measurements.
-- **Exercises** rise: change one line, find the bug or fill it in, build it.
-- **Out loud** is the two interview questions.
+- **Exercises** rise: change one line, find the bug or fill it in, build it. Most entries have three. A finished chapter has four to six, and one of them is the pull request from its review.
+- **Out loud** is two interview questions. A finished chapter turns one of them into a design question with follow-ups.
 - **In the wild** was checked against the docs where [research/docs-check.md](research/docs-check.md) says so, and gets checked again, with versions, when the chapter is written.
-- **Paper** is there only if a paper coined the thing or proved the number.
+- **Paper** is there only if a paper coined the thing or proved the number. The line beside it is somebody's summary, so check it against the paper like any other claim.
 
 ### Questions for Dan
 
@@ -19,7 +21,7 @@ The research turned up things that are yours to decide. The draft works either w
 1. **Bring evals forward?** They're named in 30 of the 38 postings we read, second only to agents, but Part 7 is written in wave 3. Chapters 46 to 48 could move into wave 1.
 2. **Are parts 4 and 5 the right size?** They're 16 chapters of 60. Durable execution or Temporal is named in 5 of 38 postings, and in none of the 23 from the Gulf. The *ideas* (state, queues, recovery) are asked for far more, and runtime teams elsewhere do want them. The draft keeps all 16, and leads with the ideas.
 3. **Is shipping enough of a thread?** Cloud is in 20 of 38, containers in 15. The draft puts a container, a pipeline and one deployment into chapter 45 and the capstone. The other way is a chapter of its own, in place of another.
-4. **What's it called?** *Agent Runtimes from Scratch* is a stand-in, since *The Goldfish Opens a Shop* belonged to the story.
+4. **What's it called?** *Agent Runtimes from Scratch* is a stand-in.
 
 The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.md#build-order), and it isn't this order.
 
@@ -59,7 +61,7 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Sum:** 1,000 tokens need 500,500 attention scores in each head. 100,000 tokens need 5 billion: 100 times the tokens, 10,000 times the work.
 - **Exercises:** 1. Change one query until "it" attends to "server". 2. Fill in the mask that hides future tokens. 3. Build one attention head with lists, and no libraries.
 - **Out loud:** Explain attention to a good engineer who's never met it. Why does the first token take longer than the second?
-- **In the wild:** *A Harness for a Goldfish*, part 7, builds this for a real, tiny model in Rust.
+- **In the wild:** Every model that you'll call is made of this. Serving engines such as vLLM are built around its cache, and chapter 44 comes back to that.
 - **Paper:** *Attention Is All You Need* (Vaswani et al., 2017): every token looks at every other, and the price is quadratic.
 
 ### 5. Validate at the door
@@ -486,7 +488,7 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Exercises:** 1. Swap the order of two answers, and watch the judge change its mind. 2. Find the vague question. 3. Build Cohen's kappa, and use it to say no to a judge.
 - **Out loud:** When would you trust a model as a judge? Your judge and your expert disagree on 20%: what next?
 - **In the wild:** Every eval tool has a model judge built in. Few make you calibrate it.
-- **Paper:** *Judging LLM-as-a-Judge* (Zheng et al., 2023): judges like the first answer, the longer answer and their own.
+- **Paper:** *Judging LLM-as-a-Judge* (Zheng et al., 2023): judges like the first answer, and the longer one. It looked for a taste for their own answers too, and couldn't tell.
 
 ### 49. Outcome before path
 *Judging retrieval and agents.*
@@ -622,7 +624,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 40 | *Building Effective Agents* (Anthropic, 2024, essay) | Workflows against agents, and the simplest thing that works |
 | 43 | *The Tail at Scale* (Dean and Barroso, 2013) | One slow in a hundred, times 100 machines, is 63% slow. **Proposed** |
 | 44 | *PagedAttention / vLLM* (Kwon et al., 2023) | Gaps in the KV cache's memory limit how many you can serve |
-| 48 | *Judging LLM-as-a-Judge* (Zheng et al., 2023) | Judges favour first place, length and themselves |
+| 48 | *Judging LLM-as-a-Judge* (Zheng et al., 2023) | Judges favour first place and length |
 | 53 | *LoRA* (Hu et al., 2021) | Freeze the model, train a tiny fraction beside it |
 
 That's 15 papers and one essay. The three marked **Proposed** weren't in either plan. There's room for one or two more essays, and none has earned it yet.
@@ -645,3 +647,69 @@ The other companion page. One table, filled in as chapters are written.
 | New code, old jobs (37) | `patched` | your own care | Worker Versioning, patching | |
 | Sharing the work out (39) | a queue with leases | its server | task queues | SQS, Postgres |
 | Helpers (40) | `spawn` | subgraphs | child workflows | |
+
+## The words
+
+Which chapter explains which word, so that no two explain the same one, and none is used before its time. What they mean is in [book/glossary.txt](book/glossary.txt), for the chapters that are written and for the words that those borrow from the others.
+
+It's a plan like the rest. When a chapter turns out to need another word, or not to need one of these, change its row. `tools/check.py` makes sure that the glossary agrees.
+
+| Chapter | Words |
+| --- | --- |
+| 1 | model, harness, agent, worker, runtime, eval, AI engineer |
+| 2 | token, logit, temperature, softmax, sampling, context window, top-p sampling |
+| 3 | embedding, dot product, cosine similarity, nearest neighbour |
+| 4 | attention, attention head, causal mask, prefill, decode, KV cache |
+| 5 | type hint, boundary validation, dataclass |
+| 6 | generator, coroutine, event loop |
+| 7 | stop reason, streaming, server-sent events, time to first token |
+| 8 | system prompt, prompt template, few-shot example, prompt version |
+| 9 | structured output, constrained decoding, repair loop |
+| 10 | tool, tool schema, tool result |
+| 11 | reasoning token, reasoning effort, router |
+| 12 | microdollar, batch API, prompt cache |
+| 13 | agent loop, step budget, cycle detection |
+| 14 | verifier, verification loop, dry run |
+| 15 | actionable error, truncation |
+| 16 | Model Context Protocol, namespace, tool search |
+| 17 | prefix, cache hit rate |
+| 18 | offloading, compaction, pinned fact |
+| 19 | working memory, thread state, long-term memory |
+| 20 | chunking, inverted index, BM25 |
+| 21 | hybrid search, reciprocal rank fusion, reranker, MRR, NDCG |
+| 22 | prompt injection, permission gate, workspace, sandbox, audit log |
+| 23 | update, reducer |
+| 24 | node, edge, conditional edge, cycle, recursion limit |
+| 25 | super-step, fan-out, fan-in |
+| 26 | checkpoint, thread, checkpointer |
+| 27 | interrupt |
+| 28 | time travel, fork, subgraph |
+| 30 | workflow, activity, event history, replay, durable execution |
+| 31 | determinism, non-determinism error |
+| 32 | idempotency key, exponential backoff, jitter, at-least-once |
+| 33 | schedule-to-start, start-to-close, schedule-to-close, heartbeat, cancellation |
+| 34 | durable timer, schedule, overlap policy |
+| 35 | signal, query, entity workflow |
+| 36 | saga, compensation, child workflow, parent close policy |
+| 37 | worker versioning, patching, continue-as-new |
+| 38 | activity boundary, hybrid runtime |
+| 39 | lease, fencing token, dead-letter queue, polling, outbox |
+| 40 | orchestrator, subagent, handoff, context isolation |
+| 41 | token bucket, back-pressure, fair queuing |
+| 42 | event stream, cursor, heartbeat event |
+| 43 | trace, span, percentile, cost per success |
+| 44 | model gateway, circuit breaker, hedged request, continuous batching, quantization |
+| 45 | release bundle, canary rollout, tenant isolation |
+| 46 | task, trial, grader, pass@k, pass^k |
+| 47 | confidence interval, statistical power, paired comparison, bootstrap |
+| 48 | model judge, position bias, Cohen's kappa |
+| 49 | trajectory, outcome grading, component eval |
+| 50 | error analysis, failure mode |
+| 51 | implicit signal, stratified sample, eval flywheel |
+| 52 | eval gate, smoke suite, shadow run |
+| 53 | fine-tuning, loss, LoRA, adapter, rank |
+| 54 | teacher, student, distillation, synthetic data, cascade, data leakage |
+| 55 | interview loop |
+| 56 | design round, envelope sum |
+| 57 | pre-filtering |
+| 60 | evidence pack |

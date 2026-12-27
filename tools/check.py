@@ -3,8 +3,9 @@
     uv run python tools/check.py
 
 60 chapters in 9 parts, every field filled in, every sum the one that tools/sums.py works
-out, at most one paper to a chapter and all of them on the shelf, and no dead links. In a deep
-chapter, the other numbers have to be the ones that tools/sums.py works out as well.
+out, at most one paper to a chapter and all of them on the shelf, every word in the glossary
+under the chapter that explains it, and no dead links. In a chapter that's written, the other
+numbers have to be the ones that tools/sums.py works out as well.
 """
 
 import re
@@ -78,6 +79,16 @@ def links() -> None:
                 want(anchor in map(slug, re.findall(r"^#+ (.+)$", other.read_text(), re.M)), where)
 
 
+def words(text: str) -> None:
+    table = text.partition("\n## The words")[2]
+    home = {word: int(n) for n, row in re.findall(r"^\| (\d+) \| (.+) \|$", table, re.M) for word in row.split(", ")}
+    want(bool(home), "CURRICULUM.md has no table of words")
+    for line in (ROOT / "book/glossary.txt").read_text().splitlines():
+        if line and not line.startswith("#"):
+            n, name = line.split("|")[:2]
+            want(home.get(name) == int(n), f"glossary: '{name}' is under chapter {n}, and CURRICULUM.md has it under {home.get(name, 'no chapter')}")
+
+
 def numbers_in_the_text() -> None:
     for n, lines in ALSO.items():
         chapter = " ".join((ROOT / f"book/chapters/{n:02}.md").read_text().split())
@@ -85,11 +96,13 @@ def numbers_in_the_text() -> None:
             want(line in chapter, f"chapter {n} doesn't say '{line}', which is what tools/sums.py works out")
 
 
-chapters((ROOT / "CURRICULUM.md").read_text())
+plan = (ROOT / "CURRICULUM.md").read_text()
+chapters(plan)
+words(plan)
 links()
 numbers_in_the_text()
 for problem in problems:
     print("not yet ", problem)
 if problems:
     sys.exit(1)
-print("ok       60 chapters, every field, every sum, every paper, every link")
+print("ok       60 chapters, every field, every sum, every paper, every word, every link")

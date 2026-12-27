@@ -1,7 +1,7 @@
 [project]
 name = "goldfish-shop"
 version = "0.1.0"
-description = "Agent Runtimes from Scratch: the exercises, the primitives of a durable agent runtime, and the tiny-shop capstone."
+description = "Agent Runtimes from Scratch: a book with exercises, and the helper that runs them."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
@@ -9,7 +9,7 @@ dependencies = []
 [project.scripts]
 goldfish = "runner.cli:main"
 
-# The real libraries, for chapters 29 to 38 and the capstone. The versions are printed on
+# The real libraries, for the chapters that use them. The versions are printed on
 # the pages that use them, so change them here on purpose, and not by accident.
 #   uv sync --group frameworks
 [dependency-groups]

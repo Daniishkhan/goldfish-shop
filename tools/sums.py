@@ -6,7 +6,7 @@
 CURRICULUM.md quotes these lines word for word, and tools/check.py makes sure that it does.
 Where a sum needs an assumption (a price, a speed), the line says so.
 
-A deep chapter has more numbers than one. They're in ALSO, in the words that the chapter uses, and
+A chapter that's written has more numbers than one. They're in ALSO, in the words that the chapter uses, and
 tools/check.py looks for each of them in the chapter. So if you change an assumption, it tells you
 which sentences are now wrong.
 """

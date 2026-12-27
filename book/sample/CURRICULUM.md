@@ -11,10 +11,7 @@ Only for testing the build: `node book/build.mjs --sample`. None of this is in t
 *A chapter that's let off the rules until it's finished.*
 
 ### 3. Every part of a page
-*One of everything: "quotes", code, drawings, exercises and answers.*
+*One of everything: "quotes", code, drawings, sliders, a review, exercises and answers.*
 
-### 4. A deep chapter
-*The parts that only a deep chapter has.*
-
-### 5. Another that isn't written
-*So that chapter 4 has something to point at.*
+### 4. Another that isn't written
+*So that chapter 3 has something to point at.*

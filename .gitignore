@@ -20,3 +20,6 @@ jobs/private/
 
 # The sample chapter, built for testing
 dist-sample/
+
+# Pictures of a chapter, from tools/look.mjs
+dist-look/

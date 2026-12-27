@@ -4,7 +4,7 @@ import path from 'node:path';
 import { figures, symbols, icon } from './figures.mjs';
 import { KINDS, LINE, shown, slug } from './source.mjs';
 import { uses } from './programs.mjs';
-import * as deep from './deep.mjs';
+import * as shape from './shape.mjs';
 
 const web = path.join(import.meta.dirname, '../web');
 export const { highlight, esc } = new Function(fs.readFileSync(path.join(web, 'highlight.js'), 'utf8') + ';return {highlight, esc: escapeHtml}')();
@@ -12,7 +12,7 @@ export const plain = s => s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replac
 export const curl = s => s.replace(/(^|[\s(\[—*]|["'])(["'])(?=\S)/g, (_, a, q) => a + (q == '"' ? '“' : '‘')).replace(/"/g, '”').replace(/'/g, '’');
 export const urlOf = c => `chapters/${c.n}-${slug(c.title)}.html`;
 
-export function maker({ chapters, terms, modules, versions, playNames, problem }) {
+export function maker({ chapters, terms, modules, versions, playNames, problem, todo }) {
   const needs = new Map(); // chapter -> the words that its "!needs" line asks for
   const written = n => chapters.find(c => c.n == n && c.md);
   // Code is taken out first and put back last, so that nothing inside it is touched
@@ -29,7 +29,7 @@ export function maker({ chapters, terms, modules, versions, playNames, problem }
   }
 
   function chapter(c, exercises) {
-    const at = `chapter ${c.n}`, bad = m => problem(`${at}: ${m}`), programs = {}, jobs = [], seen = { ask: 0, figure: 0, play: 0, wild: 0, aloud: 0, answers: 0, exercises: 0, papers: 0, pattern: 0, pick: 0, must: 0, rest: 0, interview: 0 };
+    const at = `chapter ${c.n}`, bad = m => problem(`${at}: ${m}`), programs = {}, jobs = [], seen = { ask: 0, figure: 0, play: 0, wild: 0, answers: 0, exercises: 0, papers: 0, pattern: 0, pick: 0, must: 0, rest: 0, interview: 0 };
     const mine = exercises.filter(e => e.ch == c.n), outline = [], sizes = [];
     let L = c.md.replace(/<!--[\s\S]*?-->/g, '').split('\n'); let i = 0, count = 0; const heads = [];
     const label = code => {
@@ -62,12 +62,12 @@ export function maker({ chapters, terms, modules, versions, playNames, problem }
 
     function bench() {
       seen.exercises++; const list = mine, mins = list.reduce((n, e) => n + e.mins, 0), many = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][list.length];
-      if (!list.length) { if (!c.draft) bad('it has no exercises'); return ''; }
-      return heading('Hands on') + `<p>${inline(c.deep ? `${many} of them, and they rise. Together they take about ${mins} minutes. Change the marked part, press **Run**, and go on until every check says \`ok\`.` : list.every(e => e.local) ? 'Three small ones, and they run on your own machine. Change the marked part, and go on until every check says `ok`.' : 'Three small ones. Change the marked part, press **Run**, and go on until every check says `ok`.')}</p>` + list.map(e => {
+      if (!list.length) return '';
+      return heading('Hands on') + `<p>${inline(`${many} of them, and they rise. Together they take about ${mins} minutes. Change the marked part, ${list.every(e => e.local) ? '' : 'press **Run**, '}and go on until every check says \`ok\`.`)}</p>` + list.map(e => {
         const id = 'e' + e.n, use = uses(e.src, modules), answer = shown(e, 'solution').split(LINE)[0].trim();
         if (!e.local) programs[id] = { hidden: '', uses: use, check: true };
         for (const which of ['starter', 'solution']) jobs.push({ name: `exercise ${e.id}, ${which == 'starter' ? 'unsolved' : 'answer'}`, exercise: e, which, uses: use, local: e.local });
-        return `<section class="ex" id="${id}" data-e="${e.id}" aria-labelledby="t${e.n}"><h3 id="t${e.n}"><span class="no">${e.id}</span> ${inline(e.title)}${e.mins ? ` <span class="mins">about ${e.mins} minutes</span>` : ''}</h3>${c.deep ? `<div class="task">${sub(e.story.split('\n'))}</div>` : `<p class="task">${inline(e.story)}</p>`}
+        return `<section class="ex" id="${id}" data-e="${e.id}" aria-labelledby="t${e.n}"><h3 id="t${e.n}"><span class="no">${e.id}</span> ${inline(e.title)}${e.mins ? ` <span class="mins">about ${e.mins} minutes</span>` : ''}</h3><div class="task">${sub(e.story.split('\n'))}</div>
 <div class="code${e.local ? ' local' : ''}"${e.local ? '' : ` data-x="${id}"`}>${bar(e.local ? `${KINDS[e.kind]}. ${label(e.src)}` : KINDS[e.kind], !e.local)}${pre(shown(e, 'starter'))}${e.local ? `<p class="howto">Change <code>${e.file}</code>, and then type <code>uv run goldfish ${e.id}</code>.</p>` : ''}</div>
 <details class="hint"><summary>Give me a hint</summary><p>${inline(e.hint)}</p></details><details class="hint"><summary>Show me one answer</summary><div class="code" data-answer="${id}">${pre(answer)}</div></details>
 <label class="did"><input type="checkbox"><span>I’ve done this one</span></label><p class="after" hidden>${inline(e.done)}</p></section>`;
@@ -79,24 +79,23 @@ export function maker({ chapters, terms, modules, versions, playNames, problem }
       while (i < L.length) {
         const l = L[i]; let m;
         if (stop && l.trim() == stop) { i++; return o; }
-        if (!l.trim() || /^# /.test(l) || l == '!draft' || l == '!deep') { i++; continue; }
-        if (m = l.match(/^!needs (.+)/)) { needs.set(c.n, m[1].split(',').map(w => w.trim()).map(w => { const t = terms.findIndex(t => t.name == w); if (t < 0 || terms[t].ch >= c.n) bad(`!needs "${w}", and no earlier chapter explains it`); return t; }).filter(t => t >= 0)); i++; continue; }
+        if (!l.trim() || /^# /.test(l) || l == '!draft') { i++; continue; }
+        if (m = l.match(/^!needs (.+)/)) { needs.set(c.n, m[1].split(',').map(w => w.trim()).map(w => { const t = terms.findIndex(t => t.name == w); if (t < 0 || terms[t].ch >= c.n) bad(`!needs "${w}", and glossary.txt has no such word from an earlier chapter. If that chapter isn't written yet, add the word all the same: CURRICULUM.md says which chapter it belongs to`); return t; }).filter(t => t >= 0)); i++; continue; }
         if (m = l.match(/^## (.*)/)) { if (/^Hands on$/i.test(m[1])) bad('"Hands on" comes from !exercises, so take the heading out'); o += heading(m[1]); i++; continue; }
-        if (c.deep && (m = l.match(/^### (.*)/))) { o += heading(m[1], 3); i++; continue; }
+        if (m = l.match(/^### (.*)/)) { o += heading(m[1], 3); i++; continue; }
         if (m = l.match(/^::: (pattern|pick|review|interview) ?(.*)/)) {
-          if (!c.deep) bad(`::: ${m[1]} is for a deep chapter, so it needs a "!deep" line at the top`);
           const inside = []; let code = false; i++;
           while (i < L.length && (code || L[i].trim() != ':::')) { if (/^```/.test(L[i])) code = !code; inside.push(L[i++]); }
           if (i >= L.length) bad(`::: ${m[1]} is never closed`); i++;
-          const r = deep[m[1]](m[2].trim(), inside, { inline, heading, sub, bad, highlight, mine });
+          const r = shape[m[1]](m[2].trim(), inside, { inline, heading, sub, bad, highlight, mine });
           if (m[1] == 'pattern') { seen.pattern++; o += r; } else { o += r.html; if (m[1] == 'review') { seen.must += r.must; seen.rest += r.rest; } else seen[m[1]] += r.count; }
           continue;
         }
         if (l == '!exercises') { o += bench(); i++; continue; }
         if (m = l.match(/^!(figure|play) (\w+)$/)) {
           seen[m[1]]++; i++;
-          if (m[1] == 'figure') { if (!figures[m[2]]) bad(`there's no figure called ${m[2]}`); o += figures[m[2]] || ''; }
-          else { if (!playNames.includes(m[2])) bad(`there's nothing to play with called ${m[2]}`); o += `<div class="play" data-play="${m[2]}"><noscript>This part is interactive, and needs JavaScript.</noscript></div>`; }
+          if (m[1] == 'figure') { if (!figures[m[2]]) bad(`there's no drawing called ${m[2]}. It goes in book/build/figures/part${c.part.n}.mjs`); o += figures[m[2]] || ''; }
+          else { if (!playNames.includes(m[2])) bad(`there's nothing to play with called ${m[2]}. It goes in book/web/play.js`); o += `<div class="play" data-play="${m[2]}"><noscript>This part is interactive, and needs JavaScript.</noscript></div>`; }
           continue;
         }
         if (m = l.match(/^```(.*)/)) {
@@ -114,16 +113,6 @@ export function maker({ chapters, terms, modules, versions, playNames, problem }
           for (const [, p, v] of stamp.matchAll(/([\w-]+) (\d+[\w.]*)(?=,)/g)) if (versions[p] && versions[p] != v) bad(`"In the wild" was checked with ${p} ${v}, and pyproject.toml has ${versions[p]}`);
           seen.papers += (inside.match(/<p>(<strong>)?Paper:/g) || []).length;
           o += `<aside class="wild" aria-labelledby="in-the-wild"><h2 id="in-the-wild">In the wild</h2>${inside}<p class="stamp">${inline(stamp.replace(/checked/, 'Checked').replace(/^(.*), Checked (.*)$/, 'Checked on $2, with $1').replace(/^Checked (\d)/, 'Checked on $1'))}.</p></aside>`; continue;
-        }
-        if (/^::: aloud/.test(l)) {
-          i++; const qs = [];
-          while (i < L.length && L[i].trim() != ':::') {
-            if (!(m = L[i].match(/^\?\? (.*)/))) { if (L[i].trim()) bad(`"${L[i].slice(0, 50)}" in ::: aloud comes before any ?? question`); i++; continue; }
-            const from = ++i; while (i < L.length && !/^\?\? |^:::$/.test(L[i])) i++;
-            L.splice(i, 0, ':::end'); i = from; qs.push({ ask: m[1], say: blocks(':::end') });
-          }
-          i++; seen.aloud += qs.length;
-          o += `<section class="aloud" aria-labelledby="say-it-out-loud"><h2 id="say-it-out-loud">Say it out loud</h2><p>Two questions that an interviewer might ask. Answer each one aloud, in about a minute, and then look.</p>${qs.map(q => `<details><summary>${inline(q.ask)}</summary><div>${q.say}</div></details>`).join('')}</section>`; continue;
         }
         if (m = l.match(/^\?> (.*)/)) { seen.ask++; o += `<aside class="ask" aria-label="Stop and think"><p>${inline(m[1])}</p></aside>`; i++; continue; }
         if (/^> ?/.test(l)) { const b = []; while (/^>/.test(L[i] || '')) b.push(L[i++].replace(/^> ?/, '')); o += `<blockquote>${b.join('\n').split(/\n\s*\n/).map(p => `<p>${p.split('\n').map(inline).join('<br>')}</p>`).join('')}</blockquote>`; continue; }
@@ -147,18 +136,11 @@ export function maker({ chapters, terms, modules, versions, playNames, problem }
     }
     let html = blocks();
 
-    // The shape in STYLE.md. A chapter that says "!draft" is let off until it's finished.
-    const need = (ok, m) => ok || bad(m);
-    if (!c.draft && c.deep) {
-      deep.check(need, { seen, heads, mine, needs: (needs.get(c.n) || []).length, programs: sizes });
-      deep.wording(bad, [['the text', c.md], ...mine.map(e => [`exercise ${e.id}`, [e.title, e.story, e.hint, e.done].join('\n')])], terms.filter((t, i) => t.ch == c.n || (needs.get(c.n) || []).includes(i)));
-    }
-    else if (!c.draft) {
-      need(seen.ask >= 1, 'it never stops to ask the reader anything (?>)'); need(seen.figure >= 1, 'it has no drawing (!figure)'); need(seen.play <= 1, 'it has more than one thing to play with');
-      need(jobs.some(j => !j.exercise), 'it has no program that runs'); need(seen.wild == 1, 'it needs one "In the wild" (::: wild)'); need(seen.papers <= 1, 'it names more than one paper');
-      need(heads.includes('where-it-breaks-down'), 'it needs "## Where it breaks down"'); need(heads.includes('your-turn') && seen.answers >= 1, 'it needs "## Your turn" and ::: answers');
-      need(seen.aloud == 2, 'it needs two questions in ::: aloud'); need(seen.exercises == 1 && mine.length == 3, 'it needs !exercises, and three of them');
-      need(mine[0]?.kind == 'number' && ['bug', 'fill'].includes(mine[1]?.kind) && mine[2]?.kind == 'build', 'its exercises should rise: number, then bug or fill, then build');
+    // The shape in STYLE.md. While a chapter says "!draft", what's missing is a list of things to do, and not a problem.
+    {
+      const bad = m => (c.draft ? todo : problem)(`${at}: ${m}`);
+      shape.check((ok, m) => ok || bad(m), { first: c == chapters[0], seen, heads, mine, needs: (needs.get(c.n) || []).length, programs: sizes });
+      shape.wording(bad, [['the text', c.md], ...mine.map(e => [`exercise ${e.id}`, [e.title, e.story, e.hint, e.done].join('\n')])]);
     }
     html = link(html, c.n);
     const words = plain(html.replace(/<section class="ex"[\s\S]*?<\/section>/g, ' ')).split(/\s+/).length;
@@ -182,19 +164,10 @@ export function maker({ chapters, terms, modules, versions, playNames, problem }
     return html;
   }
 
-  // Words from earlier. A chapter can name the ones that it needs, with "!needs". Otherwise there are three:
-  // one from the last chapter, one from about five back, one from long ago
-  const used = new Map();
+  // The words that a chapter leans on, which it names with "!needs"
   function recall(ch) {
-    const got = [];
-    for (const back of [1, 5, 15]) {
-      const pool = terms.map((t, i) => ({ t, i })).filter(({ t, i }) => t.ch < ch && !got.includes(i)); if (!pool.length) break;
-      const cost = ({ t, i }) => (used.get(i) || 0) * 6 + Math.abs(ch - t.ch - back) + (got.some(g => terms[g].ch == t.ch) ? 30 : 0), x = pool.sort((a, b) => cost(a) - cost(b))[0].i;
-      got.push(x); used.set(x, (used.get(x) || 0) + 1);
-    }
-    const asked = needs.get(ch), list = asked || got;
-    if (!asked && got.length < 3) return '';
-    return `<aside class="recall" aria-label="${asked ? 'What you need first' : 'Three words from earlier'}"><p>${asked ? 'You’ll need these in this chapter. Say what each one means in your own words, and then look.' : 'Before you start: what do these three mean? Say it in your own words, and then look.'}</p>${list.map(i => `<details><summary>${curl(terms[i].name)}</summary><p>${esc(curl(terms[i].means))} ${where(terms[i].ch)}</p></details>`).join('')}</aside>`;
+    const list = needs.get(ch) || []; if (!list.length) return '';
+    return `<aside class="recall" aria-label="What you need first"><p>You’ll need these in this chapter. Say what each one means in your own words, and then look.</p>${list.map(i => `<details><summary>${curl(terms[i].name)}</summary><p>${esc(curl(terms[i].means))} ${where(terms[i].ch)}</p></details>`).join('')}</aside>`;
   }
   const where = n => written(n) ? `<a href="@/${urlOf(written(n))}">Chapter ${n}</a>` : `Chapter ${n}`;
   return { inline, chapter, recall, where, written };

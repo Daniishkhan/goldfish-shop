@@ -1,41 +1,65 @@
-@ number | How long can the job be?
-The model gets each step right 95% of the time. Find the longest job that at least *half* of the time still finishes.
+@ number 5m | One more try
+Two tries aren't enough. Set `TRIES` to 3.
 ```
--|STEPS = 20  # <- change this number
-+|STEPS = 13  # <- change this number
-
-finish = 0.95**STEPS
-print(f"{STEPS} steps: {finish:.0%} finish")
+-|TRIES = 2  # <- change this number
++|TRIES = 3  # <- change this number
 //////
-check("at least half finish", finish >= 0.5, True)
-check("one more step would be too many", finish * 0.95 < 0.5, True)
+check("three tries", TRIES, 3)
 ```
-hint: Try 10. Too short? Try 15.
-done: Thirteen steps. That isn't a long job.
-@ bug | Written down too late
-The server dies just after the refund is sent. When the job is picked up, its history is empty, so nothing knows that a refund was under way. Record the decision first.
+hint: It's one more than 2.
+done: Three.
+@ fill 10m | Look first
+Write `start`. It gives back `False` for a job that's done.
 ```
-def refund(history: list[str], sent: list[str], dies: bool) -> None:
-+|    history.append("scheduled: refund")
-    sent.append("$40")
-    if dies:
-        return  # everything after this is lost
--|    history.append("scheduled: refund")
-    history.append("completed: refund")
+def start(job: str, done: list[str]) -> bool:
+-|    return True  # <- change this line
++|    return job not in done
 //////
-class Payments(list):
-    def append(self, amount):  # also notes what the history said
-        super().append((amount, list(history)))
-
-
-history, sent = [], Payments()
-refund(history, sent, dies=True)
-check("the history, as the money went", sent[0][1], ["scheduled: refund"])
-check("what the history says", history, ["scheduled: refund"])
+check("a new job", start("a", []), True)
+check("an old one", start("a", ["a"]), False)
 ```
-hint: What should the history already say when the money goes?
-done: 'Scheduled, and not completed' is something you can act on. An empty history isn't.
-@ build | Ask until it stops
+hint: `in` looks through a list.
+done: Look before you start.
+@ bug 20m | Fix the worker
+This is the worker that you've just reviewed. Fix it, so that:
+
+- a job is only done once
+- an error isn't hidden, even if it's a strange one, and even if the line that says so is a long one that has to be wrapped
+
+The *checks* try both.
+```
+import sqlite3
+
+LIMIT_SECONDS = 30
+
+sql = """
+    SELECT id FROM jobs
+    WHERE state = 'queued'
+"""
+
+
+def work(job: str, done: list[str], act) -> bool:
+    print("starting", job)
+    try:
+        if job in done:
+            return False
+-|        act(job)
++|        act(job)  # tell the caller if it goes wrong
+        done.append(job)
+        return True
+    except Exception:
+-|        return True
++|        return False
+//////
+def broken(job):
+    raise RuntimeError("no")
+
+
+check("an error", work("a", [], broken), False)
+```
+hint: What does it say when `act` goes wrong?
+done: An error is an answer too.
+@ build 30m | Ask until it stops
 Write `answer(model, question)`. It asks the model, and goes on asking for as long as it wants a tool. Then it gives back what the model said.
 ```
 from fake_model import FakeModel, call

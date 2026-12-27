@@ -1,39 +1,14 @@
-import { symbols, icon } from './figures/helpers.mjs';
-import { pilotFigures } from './figures/pilot.mjs';
-import { part1Figures } from './figures/part1.mjs';
-import { part2Figures } from './figures/part2.mjs';
-import { part3Figures } from './figures/part3.mjs';
-import { part4Figures } from './figures/part4.mjs';
-import { part5Figures } from './figures/part5.mjs';
-import { part6Figures } from './figures/part6.mjs';
-import { part7Figures } from './figures/part7.mjs';
-import { part8Figures } from './figures/part8.mjs';
-import { part9Figures } from './figures/part9.mjs';
+// Every drawing in the book, by its name. Each part of the book has a file of its own, figures/part1.mjs to
+// figures/part9.mjs, that exports "figures". A new file is picked up by itself.
+import fs from 'node:fs';
+import path from 'node:path';
 
-function mergeFigures(...groups) {
-  const merged = {};
-  for (const group of groups) {
-    for (const [name, svg] of Object.entries(group)) {
-      if (Object.hasOwn(merged, name)) {
-        throw new Error(`Duplicate figure name: "${name}"`);
-      }
-      merged[name] = svg;
-    }
+export { symbols, icon } from './figures/helpers.mjs';
+export const figures = {};
+
+for (const file of fs.readdirSync(path.join(import.meta.dirname, 'figures')).filter(f => /^part\d\.mjs$/.test(f)).sort()) {
+  for (const [name, svg] of Object.entries((await import(`./figures/${file}`)).figures)) {
+    if (Object.hasOwn(figures, name)) throw Error(`figures/${file}: there's already a drawing called "${name}"`);
+    figures[name] = svg;
   }
-  return merged;
 }
-
-const figures = mergeFigures(
-  pilotFigures,
-  part1Figures,
-  part2Figures,
-  part3Figures,
-  part4Figures,
-  part5Figures,
-  part6Figures,
-  part7Figures,
-  part8Figures,
-  part9Figures,
-);
-
-export { symbols, icon, figures };

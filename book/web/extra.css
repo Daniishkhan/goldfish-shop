@@ -1,4 +1,4 @@
-/* What this book adds to the Rust book's look */
+/* The fonts, and the parts of a chapter */
 @font-face{font-family:"Familjen Grotesk";font-weight:400 700;font-display:swap;src:url(fonts/familjen-grotesk-latin-wght-normal.woff2) format("woff2")}
 @font-face{font-family:"Literata";font-weight:200 900;font-display:swap;src:url(fonts/literata-latin-wght-normal.woff2) format("woff2")}
 @font-face{font-family:"Literata";font-weight:200 900;font-style:italic;font-display:swap;src:url(fonts/literata-latin-wght-italic.woff2) format("woff2")}
@@ -9,15 +9,9 @@
 @layer parts{
   /* In the wild: the same thing, in the frameworks */
   .wild{margin:2.4em 0;padding:1.2rem 1.5rem 1.1rem;border-radius:1.1rem;border:2px solid var(--teal);background:var(--raised)}
-  .wild h2,.aloud h2{margin:0 0 .5em;font-size:1.32em}
+  .wild h2{margin:0 0 .5em;font-size:1.32em}
   .wild ul{padding-left:1.2em;margin-bottom:.6em} .wild p{margin:0 0 .7em} .wild>:last-child{margin-bottom:0}
   .wild .stamp{font:500 .9375rem/1.45 var(--head);color:var(--soft)}
-
-  /* Say it out loud: a question, and then an answer behind a reveal */
-  .aloud{margin:2.6em 0;padding:1.2rem 1.5rem .5rem;border-radius:1.1rem;background:var(--pale)}
-  .aloud>p{font-family:var(--head);font-weight:500;line-height:1.45;margin:0 0 .6em}
-  .aloud details{border-top:2px solid var(--page)} .aloud summary{cursor:pointer;padding:.8rem 0;font:600 1.125rem/1.4 var(--head)}
-  .aloud details>div{padding-bottom:.5rem}
 
   /* Programs that need the real thing, on your own machine */
   .code.local .codebar{border-left:.4rem solid var(--amber);padding-left:.85rem} .code .howto{margin:0;padding:.7rem 1.25rem .9rem;border-top:2px solid var(--page);font:500 .9375rem/1.45 var(--head);color:var(--soft)} .howto code{color:var(--ink)}
@@ -40,13 +34,9 @@
   .b8{background:var(--b8)} .b9{background:var(--b9)} .band.b8,.band.b9{color:#e6f3f3}
   .colophon{background:var(--b9)}
 }
-@layer play{
-  .steps{list-style:none;margin:1rem 0;padding:.4rem 1.1rem;background:var(--code);border-radius:.8rem} .steps li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 1rem;margin:0;padding:.55rem 0 .55rem 1.6rem;position:relative;color:var(--soft)} .steps li+li{border-top:2px solid var(--raised)}
-  .steps li::before{content:"";position:absolute;left:.1rem;top:.98rem;width:.7rem;height:.7rem;border:2px solid var(--metal2);border-radius:50%} .steps .did-it{color:var(--ink)} .steps .did-it::before{background:var(--orange);border-color:var(--orange)} .steps b{color:var(--green);font-weight:600}
-}
-@media print{.wild,.aloud{break-inside:avoid}}
+@media print{.wild{break-inside:avoid}}
 
-/* ---------- A deep chapter ---------- */
+/* ---------- The parts that make it a chapter: the outline, the pattern, pick, review, interview ---------- */
 @layer parts{
   .chapter h3{font-size:1.28em;font-weight:700;margin:2.1em 0 .6em} .ex h3,.play h3,.findings h3{margin-top:0}
   .mins{font:500 1rem/1.4 var(--head);letter-spacing:0;color:var(--soft);white-space:nowrap;margin-left:.4em}
@@ -55,7 +45,7 @@
   /* The outline, beside the text when there's room for it */
   .route{display:none}
   @media(min-width:1300px){
-    .deep{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,var(--measure)) minmax(0,1fr)} .deep>article{grid-column:2;width:100%}
+    .outlined{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,var(--measure)) minmax(0,1fr)} .outlined>article{grid-column:2;width:100%}
     .route{display:block;grid-column:1;grid-row:1;justify-self:end;align-self:start;position:sticky;top:4.5rem;width:13.5rem;max-height:calc(100vh - 6rem);overflow-y:auto;margin:clamp(2rem,7vw,5rem) 3.75rem 0 1rem;font:500 .9375rem/1.35 var(--head)}
     .route p{margin:0 0 .5rem;color:var(--soft)} .route ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)} .route li{margin:0;padding:0}
     .route a{display:block;padding:.32rem .3rem .32rem .9rem;margin-left:-2px;border-left:2px solid transparent;color:var(--soft);text-decoration:none} .route a:hover{color:var(--ink)} .route a[aria-current]{color:var(--ink);font-weight:700;border-color:var(--orange)}
@@ -77,7 +67,7 @@
 
   /* Read this code */
   .review{margin:1.7em 0 2.4em;counter-reset:ln} .review .code{margin:0} .review pre{padding:.75rem 0 1rem} .review pre code{display:block;width:max-content;min-width:100%}
-  .ln{display:inline-block;width:100%;padding:0 1.25rem 0 0;counter-increment:ln;white-space:pre} .ln::before{content:counter(ln);display:inline-block;width:2.9rem;margin-right:1rem;padding-right:.6rem;text-align:right;color:var(--soft);border-right:3px solid transparent;user-select:none;-webkit-user-select:none}
+  .ln{display:inline-block;width:100%;padding:0 .75rem 0 0;counter-increment:ln;white-space:pre} .ln::before{content:counter(ln);display:inline-block;width:2.9rem;margin-right:1rem;padding-right:.6rem;text-align:right;color:var(--soft);border-right:3px solid transparent;user-select:none;-webkit-user-select:none}
   .review.live .ln{cursor:pointer} .review.live .ln:hover{background:color-mix(in srgb,var(--teal) 14%,transparent)} .ln[aria-selected=true]{background:color-mix(in srgb,var(--orange) 22%,transparent)} .ln[aria-selected=true]::before{border-color:var(--orange);color:var(--ink);font-weight:700}
   .review pre:focus-visible{outline-offset:-3px} .review pre:focus-visible .at{box-shadow:inset 0 0 0 2px var(--teal)}
   .marked{margin:.8rem 0;font:500 1.0625rem/1.45 var(--head);min-height:1.45em}
@@ -93,6 +83,7 @@
 }
 @media print{.route,.options{display:none}.pattern{background:none;color:inherit;border:2px solid var(--line)}}
 @layer play{
+  @media(max-width:620px){.bars{grid-template-columns:1fr auto} .bars span{grid-column:1/-1}}
   .bars.wide i{width:100%;background:linear-gradient(90deg,var(--teal) var(--w,0%),var(--orange) 0)}
   .chart .hold{fill:none;stroke:var(--metal2);stroke-width:3} .chart .beat{fill:var(--metal2)} .chart .who{fill:var(--ink);font-weight:600} .play svg+.row{margin-top:.4rem} .play input:disabled{opacity:.4} .play label:has(input:disabled){color:var(--soft)}
 }

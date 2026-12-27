@@ -11,7 +11,7 @@ let read, places, did;
 function load() { read = new Set(store.get('read', [])); places = store.get('places', {}); did = new Set(store.get('did', [])); marks(); }
 function marks() {
   for (const a of $$('.band a,#toc li a')) {
-    const n = +a.dataset.n, all = DATA.many?.[n] || 3, k = Array.from({ length: all }, (_, i) => i + 1).filter(i => did.has(n + '.' + i)).length;
+    const n = +a.dataset.n, all = DATA.many[n], k = Array.from({ length: all }, (_, i) => i + 1).filter(i => did.has(n + '.' + i)).length;
     a.parentElement.classList.toggle('done', read.has(n));
     $$('.bits i', a).forEach((b, i) => b.classList.toggle('on', i < k));
     a.setAttribute('aria-description', `${read.has(n) ? 'Read. ' : ''}${k} of ${all} exercises done`);

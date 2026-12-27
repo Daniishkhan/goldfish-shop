@@ -1,5 +1,4 @@
-/* The look of A Harness for a Goldfish, without the parts that only that book needs.
-   What this book adds is in extra.css. */
+/* The type, the colours, the bars and dialogs, and the plainer parts of a page. The parts of a chapter are in extra.css. */
 @layer base, page, parts, play;
 :root{
   color-scheme:light dark;
