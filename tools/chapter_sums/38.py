@@ -19,7 +19,7 @@ def history_run(steps, in_one=1, kb=20, most=None):
 
 
 big, stopped = history_run(120)
-SUMS[38] = f"An agent's conversation grows by 20 KB a step, and each step is an activity that's given all of it. After 40 steps the event history is {history_run(40)[0] / 1024:.0f} MB. At step {stopped} it passes 50 MB, where Temporal stops the job, with only about {round(stopped * 8, -1)} of the 51,200 events that it allows."
+SUMS[38] = f"An agent's conversation grows by 20 KB a step, and each step is an activity that's given all of it. After 40 steps the event history is {history_run(40)[0] / 1024:.0f} MB. At step {stopped} it passes 50 MB, where Temporal stops the job, with only about {round(stopped * 6, -1)} of the 51,200 events that it allows."
 
 
 def step_cost(n):  # 5,000 tokens a step, and what was there before comes from the cache; the model writes 300
@@ -39,7 +39,7 @@ ALSO[38] = [
     f"about ${halfway * at_once:.0f} and a delay of up to 20 minutes",
     f"passes 10 MB at step {next(n for n in range(1, 99) if history_run(n)[0] > 10 * 1024)}",
     f"from step {stopped} to step {history_run(200, most=600)[1]}",
-    f"about {120 * 8} events",
+    f"about {120 * 6} events",
     f"{100 - 60} steps are paid for twice",
     f"{wrong_a_day * 22:.0f} payments a month",
     f"{500 * 22:,} payments a month",
