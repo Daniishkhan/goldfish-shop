@@ -56,9 +56,9 @@
 11|reasoning token|A token that a model writes while it's working something out, before it answers. You may not see it, but you pay for it, and you wait for it.|reasoning token,reasoning tokens
 11|reasoning effort|A setting for how much a model should work something out before it answers. Turn it down for easy work, so that you don't pay and wait for thinking that you didn't need.|reasoning effort
 11|router|Code, or a small model, that looks at each job first and decides which model should do it. It keeps easy jobs away from the expensive one.|router,routers
-12|batch API|A way to hand a provider thousands of requests at once, and collect the answers within a day. It costs about half as much, so use it for work that no customer is waiting for.|batch API,Batch API,batch APIs
-12|microdollar|A millionth of a dollar. Costs are counted in whole ones, because millions of tiny fractions added together drift away from the real bill.|microdollar,microdollars
-12|prompt cache|The provider's saved work from reading the start of a request. If your next request starts in exactly the same way, that part costs a fraction of the price.|prompt cache,prompt caching,prompt caches
+12|batch API|A way to hand a provider thousands of requests at once, and collect the answers within a day. It costs about half as much, so use it for work that no customer, and no next step, is waiting for.|batch API,Batch API,batch APIs
+12|microdollar|A millionth of a dollar. Costs are counted in whole ones, because one call often costs less than a cent. Rounded to cents, it would look free, and a million of them would be missing from your sum.|microdollar,microdollars
+12|prompt cache|The provider's saved work from reading the start of a request. If your next request starts in exactly the same way, and comes within minutes, you pay only a fraction for that part.|prompt cache,prompt caching,prompt caches
 13|agent loop|The cycle that an agent runs in: ask the model, run the tool that it wants, show it the result, and ask again, until something says stop.|agent loop,agent loops
 13|step budget|The most steps, money and time that one job may use. It makes sure that an agent which is stuck stops at a few cents, and not at the end of the weekend.|step budget,step budgets
 13|cycle detection|Noticing that an agent keeps doing the same thing and getting the same result, so that you can stop it before it has used up its budget.|cycle detection

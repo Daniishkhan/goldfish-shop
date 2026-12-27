@@ -133,14 +133,15 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** Fixed thinking budgets are on their way out. Claude and OpenAI take an effort level, and Gemini a thinking level. LiteLLM has a router that scores questions with rules, and Amazon Bedrock has one for some model families.
 - **Paper:** *DeepSeek-R1* (2025): a model learns to reason if it's rewarded for answers that check out.
 
-### 12. Where the money goes
-*Tokens, batches and a first look at caching.*
-- **Opener:** To cut costs, a team makes the agent's answers half as long. The bill falls by 2%. The money was going on input, which was sent again at every step.
-- **Primitive:** A cost function for one call and for a whole run: input, output, cached input, batch. The rule that the start of a request must stay the same to be cheap.
-- **Sum:** Fifty steps, with 300 tokens written at each. Output costs five times as much per token, and yet input is 96% of the bill: $3.45 against $0.15 (at $2 and $10 a million, no cache).
-- **Exercises:** 1. Change the length of the answers, and then of the history, and see which one matters. 2. Find the bug: cached tokens are counted twice. 3. Build `cost(usage, prices)` in whole microdollars.
-- **Out loud:** Your bill has doubled and your traffic hasn't: what do you check? When is a batch the right answer?
-- **In the wild:** Reading from a cache costs between 0.025 and 0.1 of the usual price on the Claude API, depending on the model. Writing to it costs 1.25 times.
+### 12. You pay for what you send again
+*Tokens, the prompt cache, batches, and a bill that you can explain.*
+- **Opener:** An insurer's agent works through 1,000 disputed claims a night, for $3,600. With the provider's cache it's $631. Then the team sends the same work by batch, where everything is half price, and the next bill is $2,231.
+- **Primitive:** A cost function in whole microdollars, for one call and for a whole run. Four counts that never hold the same token twice. The rule that the start of a request must stay the same. The hole: the cache needs the next request soon, and a batch is cheap because it may come late. Then the bill as four numbers multiplied, and which savings change the answers.
+- **Sum:** An agent works through a claim in 50 steps. It starts with 10,000 tokens, and each step adds 1,000, of which it writes 300 itself. Sent again in full each time, that's $3.60. With a cache that's kept for five minutes, it's $0.63. Send the same steps by batch, at half price but ten minutes apart, and it's $2.23.
+- **Exercises:** 1. Find how many steps you get for half the money. 2. Find the bug: cached tokens are paid for twice. 3. Build the cost of one call, and of a claim with both discounts. 4. Fix the agent from the pull request, until its ledger agrees with the invoice. 5. Build `explain(before, after)`, which says why the bill has doubled.
+- **Out loud:** Your bill has doubled and your traffic hasn't: what do you check? Our agent costs $1.3 million a year: how would you cut that in half without making its decisions worse?
+- **In the wild:** Claude, OpenAI and Gemini all have a cache and a batch service. They differ in how long an entry is kept, what it costs to write, and whether `input_tokens` includes the cached ones.
+- **Paper:** *Don't Break the Cache* (2026): over more than 500 agent runs with three providers, caching cut the cost by 41% to 80%.
 
 ## Part 3. The harness
 
@@ -618,6 +619,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 5 | *Parse, don't validate* (Alexis King, 2019) | Don't only look at the data. Turn it into a type that can't hold the bad value. **Proposed** |
 | 8 | *Calibrate Before Use* (Zhao et al., 2021) | Examples push a model towards some answers, and an empty request shows which way. **Proposed** |
 | 11, 54 | *DeepSeek-R1* (2025) | Reasoning trained by rewarding answers that check out, then distilled into small models |
+| 12 | *Don't Break the Cache* (2026) | Caching cut the cost of agent runs by 41% to 80%, with three providers |
 | 13 | *ReAct* (Yao et al., 2022) | Reasoning and acting in turns |
 | 14 | *SWE-bench* (Jimenez et al., 2023) | Real bugs, marked by the project's own tests |
 | 15 | *SWE-agent* (Yang et al., 2024) | An interface made for the agent matters as much as the model |

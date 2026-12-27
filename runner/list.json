@@ -660,6 +660,66 @@
     "made": "f518306ddede8736"
   },
   {
+    "id": "12.1",
+    "chapter": "12. You pay for what you send again",
+    "title": "Half the money isn't half the steps",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/12_you_pay_for_what_you_send_again/1_half_the_money_isnt_half_the_steps.py",
+    "solution": "solutions/12_you_pay_for_what_you_send_again/1_half_the_money_isnt_half_the_steps.py",
+    "hint": "Try 25 first, and see how much is left over.",
+    "done": "Half the money buys nearly two thirds of the steps, because the late steps are the dear ones. So the first place to look for savings is at the end of a long run.",
+    "made": "64471a73ee0b47a7"
+  },
+  {
+    "id": "12.2",
+    "chapter": "12. You pay for what you send again",
+    "title": "The tokens that were paid for twice",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/12_you_pay_for_what_you_send_again/2_the_tokens_that_were_paid_for_twice.py",
+    "solution": "solutions/12_you_pay_for_what_you_send_again/2_the_tokens_that_were_paid_for_twice.py",
+    "hint": "Claude's half is right already. For OpenAI, take both kinds of cached token out of `input_tokens`. `inside.get(\"cache_write_tokens\", 0)` is 0 when it isn't there.",
+    "done": "Sort the counts once, where the reply comes in. After that, no other code has to know which provider it was.",
+    "made": "8b989b040a3daae3"
+  },
+  {
+    "id": "12.3",
+    "chapter": "12. You pay for what you send again",
+    "title": "A night with two discounts",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/12_you_pay_for_what_you_send_again/3_a_night_with_two_discounts.py",
+    "solution": "solutions/12_you_pay_for_what_you_send_again/3_a_night_with_two_discounts.py",
+    "hint": "For `cost`, add up `n * PRICES[kind]` over all kinds and divide once. In a batch, divide by two million and not by one. For `claim`, work out `sent` first, then how much of it was in the last request.",
+    "done": "The whole hole is in one comparison, `gap < kept`. Whoever moves work to a batch changes the gap, and that's in none of the code that they touch.",
+    "made": "32b149e27ed848c3"
+  },
+  {
+    "id": "12.4",
+    "chapter": "12. You pay for what you send again",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/12_you_pay_for_what_you_send_again/4_fix_the_pull_request.py",
+    "solution": "solutions/12_you_pay_for_what_you_send_again/4_fix_the_pull_request.py",
+    "hint": "Go in this order: send the whole history, write the ledger straight after the call, use `counts` and `cost`, then `ask`, then the time. Work the time out once, before the loop, and put it behind the claim.",
+    "done": "Five of the six fixes made the code shorter. What's left is a list that only grows at the end, and a row for every call.",
+    "made": "82587e50aedb54a1"
+  },
+  {
+    "id": "12.5",
+    "chapter": "12. You pay for what you send again",
+    "title": "Why has the bill doubled?",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/12_you_pay_for_what_you_send_again/5_why_has_the_bill_doubled.py",
+    "solution": "solutions/12_you_pay_for_what_you_send_again/5_why_has_the_bill_doubled.py",
+    "hint": "Write one function that gives the four numbers for one list, and call it twice. Jobs are counted with a `set`. Then divide, and round only when you build the result.",
+    "done": "The first sum tells you which of the four grew, and only then do you need to know anything about caches, tools or models.",
+    "made": "45057977b85eceb4"
+  },
+  {
     "id": "14.1",
     "chapter": "14. Don't take its word for it",
     "title": "One try too many",

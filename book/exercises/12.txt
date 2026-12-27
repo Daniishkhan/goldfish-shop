@@ -1,0 +1,379 @@
+@ number 5m | Half the money isn't half the steps
+There's no cache here. The agent starts with 10,000 tokens, each step adds 1,000, and 50 steps cost $3.60. The team is told to get a claim down to $1.80 by stopping the agent earlier. "So it gets 25 steps", says the first person to answer.
+
+Set `STEPS` to the most steps that you can have for $1.80.
+```
+-|STEPS = 50  # <- change this number
++|STEPS = 32  # <- change this number
+
+
+def dollars(steps: int) -> float:
+    sent = sum(10_000 + 1_000 * step for step in range(steps))
+    return (sent * 2 + steps * 300 * 10) / 1_000_000
+
+
+print(f"{STEPS} steps cost ${dollars(STEPS):.2f}")
+last = dollars(STEPS) - dollars(STEPS - 1)
+print(f"the last one cost ${last:.3f}")
+//////
+check("it costs no more than $1.80", dollars(STEPS) <= 1.80, True)
+check("and one more step wouldn't fit", dollars(STEPS + 1) > 1.80, True)
+```
+hint: Try 25 first, and see how much is left over.
+done: Half the money buys nearly two thirds of the steps, because the late steps are the dear ones. So the first place to look for savings is at the end of a long run.
+@ bug 10m | The tokens that were paid for twice
+Two providers send you their counts, and `four_counts` turns them into the same four: `input`, `read`, `write` and `output`. No token may be in two of them. It treats both providers alike, so one of them comes out far too dear.
+
+- Claude's `input_tokens` holds only what the cache had no part in. The cached tokens are beside it.
+- OpenAI's `input_tokens` holds everything. The cached tokens are *inside* it, and `input_tokens_details` says how many. Older models leave out `cache_write_tokens`, and then it's 0.
+```
+def four_counts(provider: str, usage: dict) -> dict:
+    if provider == "claude":
+        return {
+            "input": usage["input_tokens"],
+            "read": usage["cache_read_input_tokens"],
+            "write": usage["cache_creation_input_tokens"],
+            "output": usage["output_tokens"],
+        }
+    inside = usage["input_tokens_details"]
++|    read = inside["cached_tokens"]
++|    write = inside.get("cache_write_tokens", 0)
+    return {
+-|        "input": usage["input_tokens"],
+-|        "read": inside["cached_tokens"],
+-|        "write": inside["cache_write_tokens"],
++|        "input": usage["input_tokens"] - read - write,
++|        "read": read,
++|        "write": write,
+        "output": usage["output_tokens"],
+    }
+//////
+def claude(plain, read, write, output):
+    return four_counts("claude", {"input_tokens": plain, "cache_read_input_tokens": read, "cache_creation_input_tokens": write, "output_tokens": output})
+
+
+def openai(everything, output, **inside):
+    return four_counts("openai", {"input_tokens": everything, "input_tokens_details": inside, "output_tokens": output})
+
+
+same = {"input": 40, "read": 58_000, "write": 960, "output": 300}
+check("step 50, from OpenAI", openai(59_000, 300, cached_tokens=58_000, cache_write_tokens=960), same)
+check("step 50, from Claude", claude(40, 58_000, 960, 300), same)
+check("OpenAI, and nothing in the cache", openai(700, 20, cached_tokens=0, cache_write_tokens=0), {"input": 700, "read": 0, "write": 0, "output": 20})
+check("OpenAI, the first step", openai(10_050, 280, cached_tokens=0, cache_write_tokens=10_000), {"input": 50, "read": 0, "write": 10_000, "output": 280})
+check("an older model, without cache_write_tokens", openai(5_000, 90, cached_tokens=4_096), {"input": 904, "read": 4_096, "write": 0, "output": 90})
+check("Claude, with more plain tokens than cached ones", claude(9_000, 2_000, 500, 10), {"input": 9_000, "read": 2_000, "write": 500, "output": 10})
+```
+hint: Claude's half is right already. For OpenAI, take both kinds of cached token out of `input_tokens`. `inside.get("cache_write_tokens", 0)` is 0 when it isn't there.
+done: Sort the counts once, where the reply comes in. After that, no other code has to know which provider it was.
+@ fill 20m | A night with two discounts
+Write the two functions behind this chapter's hole.
+
+`cost(tokens, batch)` gives the price of one call in whole microdollars. `tokens` says how many there are of each kind, and `PRICES` has the prices for a million. A batch costs half. Round once, at the very end, to the nearest whole one (either way will do for an exact half).
+
+`claim(steps, gap, kept, batch)` gives the price of a whole claim, one call for each step, in microdollars:
+
+- The first step sends 10,000 tokens, and each step after it sends everything again and 1,000 more. Every step writes 300.
+- What the step before sent is read from the cache, if `gap` (the minutes between two steps) is less than `kept`. Everything else is written to it. The first step finds nothing.
+- `kept` is 5 or 60. For 5, writing is the kind `write`, and for 60 it's `write_hour`.
+```
+PRICES = {  # microdollars for a million tokens
+    "input": 2_000_000,
+    "read": 200_000,
+    "write": 2_500_000,
+    "write_hour": 4_000_000,
+    "output": 10_000_000,
+}
+
+
+def cost(tokens: dict, batch: bool = False) -> int:
+-|    return 0  # <- write this part
++|    total = sum(n * PRICES[kind] for kind, n in tokens.items())
++|    whole = 2_000_000 if batch else 1_000_000
++|    return (total + whole // 2) // whole
+
+
+def claim(steps: int, gap: float, kept: int, batch: bool):
+-|    return 0  # <- write this part
++|    write = "write_hour" if kept == 60 else "write"
++|    money = 0
++|    for step in range(steps):
++|        sent = 10_000 + 1_000 * step
++|        read = sent - 1_000 if step > 0 and gap < kept else 0
++|        new = sent - read
++|        tokens = {"read": read, write: new, "output": 300}
++|        money += cost(tokens, batch)
++|    return money
+//////
+check("one step without a cache", cost({"input": 10_000, "output": 300}), 23_000)
+check("the same in a batch", cost({"input": 10_000, "output": 300}, batch=True), 11_500)
+check("all five kinds at once", cost({"input": 7, "read": 5_000, "write": 100, "write_hour": 10, "output": 3}), 1_334)
+check("four tokens from the cache are 0.8 of a microdollar", cost({"read": 4}), 1)
+check("two are 0.4", cost({"read": 2}), 0)
+check("0.8 and 2.5 together: it rounds once, and not for each kind", cost({"read": 4, "write": 1}), 3)
+check("seven from the cache by batch are 0.7", cost({"read": 7}, batch=True), 1)
+check("a batch of nothing", cost({}, batch=True), 0)
+check("it's a whole number", type(cost({"input": 3}, batch=True)), int)
+
+check("one step", claim(1, gap=1, kept=5, batch=False), 28_000)
+check("two steps", claim(2, gap=1, kept=5, batch=False), 35_500)
+check("two steps, and the second is late", claim(2, gap=6, kept=5, batch=False), 58_500)
+check("50 steps, seconds apart", claim(50, gap=0.2, kept=5, batch=False), 630_700)
+check("50 steps by batch, ten minutes apart", claim(50, gap=10, kept=5, batch=True), 2_231_250)
+check("the same, but kept for an hour", claim(50, gap=10, kept=60, batch=True), 359_600)
+check("and the rounds take 70 minutes", claim(50, gap=70, kept=60, batch=True), 3_525_000)
+check("exactly five minutes is too late", claim(2, gap=5, kept=5, batch=False), 58_500)
+check("kept for an hour, without a batch", claim(3, gap=30, kept=60, batch=False), 61_200)
+```
+hint: For `cost`, add up `n * PRICES[kind]` over all kinds and divide once. In a batch, divide by two million and not by one. For `claim`, work out `sent` first, then how much of it was in the last request.
+done: The whole hole is in one comparison, `gap < kept`. Whoever moves work to a batch changes the gap, and that's in none of the code that they touch.
+@ bug 30m | Fix the pull request
+This is the agent from "Read this code". Below the line there's a provider that keeps a cache for five minutes and writes an invoice. An ordinary call takes 10 seconds, and a batch takes 10 minutes.
+
+`api.ask(messages)` and `api.batch(messages)` take the same list of texts, and give back `text`, `stop`, `tool` and `usage`. Two functions are ready for you:
+
+- `counts(usage)` turns this provider's usage into the four counts.
+- `cost(tokens)` gives an ordinary call's price in whole microdollars.
+
+Fix `work_claim` so that:
+
+- the model sees the whole history, so its decision is right
+- every request says the time at which the claim was started, in the same words as now
+- each call gets a row in the ledger, `(claim, microdollars)`, and the ledger agrees with the invoice
+- it costs what it should: all that can be read from the cache is read from it, at every step
+```
+def work_claim(claim, api, clock, ledger):
++|    started = f"It is {clock.now()} seconds past midnight."
+    history = []
+    for _ in range(60):
+-|        messages = [
+-|            f"It is {clock.now()} seconds past midnight.",
+-|            RULES,
+-|            claim,
+-|            *history[-20:],
+-|        ]
+-|        # it's night, so take the half price
+-|        reply = api.batch(messages)
++|        messages = [
++|            RULES,
++|            claim,
++|            started,
++|            *history,
++|        ]
++|        reply = api.ask(messages)
++|        money = cost(counts(reply["usage"]))
++|        ledger.append((claim, money))
+        history.append(reply["text"])
+        if reply["stop"] == "tool_use":
+            history.append(run_tool(reply["tool"]))
+            continue
+-|        used = reply["usage"]
+-|        dollars = (
+-|            used["input_tokens"] * 2.00
+-|            + used["cached_tokens"] * 0.20
+-|            + used["written_tokens"] * 2.50
+-|            + used["output_tokens"] * 10.00
+-|        ) / 1_000_000
+-|        ledger.append((claim, round(dollars, 2)))
+        return reply["text"]
+//////
+# ---- Ready for you ----
+PRICES = {"input": 2_000_000, "read": 200_000, "write": 2_500_000, "output": 10_000_000}
+
+
+def counts(usage):
+    """The four counts. Here `input_tokens` is everything, with the cached and the written tokens inside it."""
+    read, write = usage["cached_tokens"], usage["written_tokens"]
+    return {"input": usage["input_tokens"] - read - write, "read": read, "write": write, "output": usage["output_tokens"]}
+
+
+def cost(tokens):
+    """One ordinary call, in whole microdollars."""
+    return (sum(n * PRICES[kind] for kind, n in tokens.items()) + 500_000) // 1_000_000
+
+
+# ---- The night ----
+RULES = "The rules and the tools. " * 320  # 2,000 tokens
+
+
+class Clock:
+    def __init__(self, t):
+        self.t = t
+
+    def now(self):
+        return self.t
+
+
+class Api:
+    """It remembers the start of each request for 300 seconds. Below, the model needs `steps` calls for a claim."""
+
+    def __init__(self, clock, steps):
+        self.clock, self.steps = clock, steps
+        self.kept, self.asked, self.invoice = {}, [], []
+
+    def ask(self, messages):
+        return self.call(messages, seconds=10, half=False)
+
+    def batch(self, messages):
+        return self.call(messages, seconds=600, half=True)
+
+    def call(self, messages, seconds, half):
+        messages, now = tuple(messages), self.clock.t
+        size = [len(text) // 4 for text in messages]
+        found = 0
+        for n in range(len(messages), 0, -1):
+            if now - self.kept.get(messages[:n], -9999) < 300:
+                found = n
+                break
+        for n in range(1, len(messages) + 1):
+            self.kept[messages[:n]] = now
+        self.asked.append(messages)
+        self.clock.t += seconds
+        claim = next(text for text in messages if text.startswith("Claim"))
+        step = sum(claim in m for m in self.asked)
+        last = step >= self.steps[claim]
+        if not last:
+            text = f"Step {step}: I need the next letter. ".ljust(1200, ".")
+        elif self.steps[claim] == 1 or any("We paid the builder $4,100" in m for m in messages):
+            text = "Pay $4,100."
+        else:
+            text = "Pay $41,000."
+        read, everything = sum(size[:found]), sum(size)
+        usage = {"input_tokens": everything, "cached_tokens": read, "written_tokens": everything - read, "output_tokens": max(1, len(text) // 4)}
+        self.invoice.append(cost(counts(usage)) // (2 if half else 1))
+        return {"text": text, "stop": "end_turn" if last else "tool_use", "tool": None if last else step, "usage": usage}
+
+
+def run_tool(step):
+    words = "We paid the builder $4,100 in May. " if step == 2 else "Nothing about money in here. "
+    return f"Letter {step}: {words}".ljust(2800, ".")
+
+
+big, tiny = "Claim 812. ".ljust(32_000, "."), "Claim 813. Is it one of ours?"
+clock, ledger = Clock(7200), []
+api = Api(clock, {big: 30, tiny: 1})
+answer = work_claim(big, api, clock, ledger)
+check("the letter with the amount came early, and the decision is", answer, "Pay $4,100.")
+check("no step is left out of the history", [sum(t.startswith("Letter") for t in m) for m in api.asked], list(range(30)))
+check("30 calls were made, and the ledger has", len(ledger), 30)
+check("and each row has the claim and whole microdollars", all(len(row) == 2 and row[0] == big and type(row[1]) is int for row in ledger), True)
+check("every request says when the claim was started", all(any("It is 7200 seconds past midnight." in t for t in m) for m in api.asked), True)
+
+check("no step had to wait for a batch", clock.now(), 7500)
+full = [i for i, m in enumerate(api.asked) if i and m[: len(api.asked[i - 1])] != api.asked[i - 1]]
+check("steps that don't start with all of the request before", full, [])
+check("the ledger and the invoice, call by call", [row[1] for row in ledger], api.invoice)
+check(f"the claim cost ${sum(api.invoice) / 1e6:.2f}, and it should be under $0.33", sum(api.invoice) < 330_000, True)
+
+clock.t += 1000
+check("a claim that takes one call", work_claim(tiny, api, clock, ledger), "Pay $4,100.")
+check("is in the ledger as well, though it's less than a cent", (len(ledger), ledger[-1]), (31, (tiny, api.invoice[-1])))
+clock.t += 1000
+other = "Claim 814. ".ljust(32_000, ".")
+api.steps[other] = 14
+work_claim(other, api, clock, ledger)
+check("the next claim says its own time", all(any("It is 9510 seconds past midnight." in t for t in m) for m in api.asked[31:]), True)
+check("and the ledger still agrees with the invoice", [row[1] for row in ledger], api.invoice)
+```
+hint: Go in this order: send the whole history, write the ledger straight after the call, use `counts` and `cost`, then `ask`, then the time. Work the time out once, before the loop, and put it behind the claim.
+done: Five of the six fixes made the code shorter. What's left is a list that only grows at the end, and a row for every call.
+@ build 30m | Why has the bill doubled?
+Write the report that you'd want on the morning when the bill has doubled. `before` and `after` are lists of calls. One looks like this:
+
+`{"job": 812, "input": 40, "read": 58000, "write": 960, "output": 300, "money": 17080}`
+
+`explain(before, after)` returns a dict:
+
+- `bill`: how many times the money has grown, from before to after
+- `jobs`, `calls`, `tokens`, `price`: the four numbers that the bill is made of, and how many times each has grown. They're how many different jobs, calls for each job, tokens in each call (all four kinds), and money for a token.
+- `grew_most`: the name of the one of those four that grew the most
+- `from_cache`: a pair, the share of the *input* that was read from the cache, before and after. Output isn't input. If there was no input, it's 0.
+
+Round to 2 places, but only in what you return. The four have to multiply to the bill, and `grew_most` has to be right when two of them look the same after rounding. Both lists have at least one call.
+```
+def explain(before: list[dict], after: list[dict]) -> dict:
+-|    return {}  # <- write this part
++|    kinds = ("input", "read", "write")
++|
++|    def total(calls, *names):
++|        return sum(c[name] for c in calls for name in names)
++|
++|    def four(calls):
++|        jobs = len({call["job"] for call in calls})
++|        tokens = total(calls, *kinds, "output")
++|        return {
++|            "jobs": jobs,
++|            "calls": len(calls) / jobs,
++|            "tokens": tokens / len(calls),
++|            "price": total(calls, "money") / tokens,
++|        }
++|
++|    def share(calls):
++|        everything = total(calls, *kinds)
++|        read = total(calls, "read")
++|        return round(read / everything, 2) if everything else 0
++|
++|    old, new = four(before), four(after)
++|    grew = {name: new[name] / old[name] for name in old}
++|    bill = total(after, "money") / total(before, "money")
++|    return {
++|        "bill": round(bill, 2),
++|        **{name: round(x, 2) for name, x in grew.items()},
++|        "grew_most": max(grew, key=grew.get),
++|        "from_cache": (share(before), share(after)),
++|    }
+//////
+PRICES = {"input": 2, "read": 0.2, "write": 2.5, "output": 10}
+
+
+def call(job, input=0, read=0, write=0, output=300, dearer=1):
+    tokens = {"input": input, "read": read, "write": write, "output": output}
+    return {"job": job, **tokens, "money": round(sum(n * PRICES[k] for k, n in tokens.items()) * dearer)}
+
+
+def look(result, *keys):
+    return {key: result.get(key, "missing") for key in keys}
+
+
+def steps(job, many, late=(), adds=1_000):
+    """One claim, step by step. In a late step, the cache is gone."""
+    calls = []
+    for step in range(many):
+        sent = 10_000 + adds * step
+        read = 0 if step == 0 or step in late else sent - adds
+        calls.append(call(job, read=read, write=sent - read))
+    return calls
+
+
+four = ("jobs", "calls", "tokens", "price")
+usual = steps(1, 50) + steps(2, 50)
+
+got = explain(usual, usual)
+check("nothing changed", look(got, "bill", *four, "from_cache"), {"bill": 1.0, "jobs": 1.0, "calls": 1.0, "tokens": 1.0, "price": 1.0, "from_cache": (0.97, 0.97)})
+
+got = explain(usual, steps(1, 50, late=range(4, 50, 6)) + steps(2, 50, late=range(4, 50, 6)))
+check("a slow tool, eight times in each claim", look(got, "bill", *four), {"bill": 1.99, "jobs": 1.0, "calls": 1.0, "tokens": 1.0, "price": 1.99})
+check("so look at", look(got, "grew_most", "from_cache"), {"grew_most": "price", "from_cache": (0.97, 0.81)})
+
+got = explain(usual, steps(7, 50) + steps(8, 50) + steps(9, 50))
+check("more traffic", look(got, "bill", "grew_most", *four), {"bill": 1.5, "grew_most": "jobs", "jobs": 1.5, "calls": 1.0, "tokens": 1.0, "price": 1.0})
+
+got = explain([call(1, input=100), call(2, input=100)], [call(1, input=100)] * 5 + [call(2, input=100)])
+check("one job goes round in circles", look(got, "bill", "grew_most", *four), {"bill": 3.0, "grew_most": "calls", "jobs": 1.0, "calls": 3.0, "tokens": 1.0, "price": 1.0})
+
+got = explain([call(1, input=1_000, output=0), call(1, read=3_000, output=0)], [call(1, input=9_000, output=0), call(1, read=3_000, output=0)])
+check("one prompt got longer", look(got, "bill", "tokens", "price", "from_cache"), {"bill": 7.15, "tokens": 3.0, "price": 2.38, "from_cache": (0.75, 0.25)})
+check("so look at", look(got, "grew_most"), {"grew_most": "tokens"})
+
+got = explain([call(1, input=1_000)] * 4, [call(1, input=1_000, dearer=3)] * 2 + [call(2, input=1_000, dearer=3)] * 3)
+check("a dearer model, more jobs, and fewer calls for each", look(got, "bill", "grew_most", *four), {"bill": 3.75, "grew_most": "price", "jobs": 2.0, "calls": 0.62, "tokens": 1.0, "price": 3.0})
+check("nothing was cached", look(got, "from_cache"), {"from_cache": (0, 0)})
+
+got = explain([call(1, input=1_000)] * 1000, [call(1, input=1_000)] * 1001 + [call(1, input=1_000, dearer=5)])
+check("two that look the same after rounding", look(got, "calls", "price", "grew_most"), {"calls": 1.0, "price": 1.0, "grew_most": "price"})
+
+got = explain([call(1, output=50)], [call(1, output=100)])
+check("a call without any input", look(got, "bill", "tokens", "from_cache"), {"bill": 2.0, "tokens": 2.0, "from_cache": (0, 0)})
+```
+hint: Write one function that gives the four numbers for one list, and call it twice. Jobs are counted with a `set`. Then divide, and round only when you build the result.
+done: The first sum tells you which of the four grew, and only then do you need to know anything about caches, tools or models.
