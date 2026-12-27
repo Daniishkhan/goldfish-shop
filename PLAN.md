@@ -32,25 +32,12 @@ Parts 4 and 5 are the heart.
 
 `tiny-shop` is a durable, multi-model **coding-agent runtime** in about 1,000 lines of Python, made from the book's own pieces: a workspace, approval tiers, a verifier loop, checkpoints and replay. It runs in a container, with a pipeline and one real deployment. The same agent is then built on real LangGraph, on real Temporal, and as the hybrid from chapter 38. A report compares the four on evals and cost. Nothing of it exists yet.
 
-## Build order
-
-The reader goes from 1 to 60. The writing doesn't have to. Dan says which chapter comes next, and this is the order that the plan suggests:
-
-| Wave | Chapters | Why then |
-| --- | --- | --- |
-| 1 | 7–22, 44 | The gateway and the harness: what most teams need first. [Evals may join it](CURRICULUM.md#questions-for-dan) |
-| 2 | 23–38 | The two schools |
-| 3 | 46–52, then the capstone | Evals, and the thing to show people |
-| 4 | 1–6, 40–43, 45, 53–60 | The rest |
-
-A chapter often leans on one that isn't written yet. Until it is, its entry in CURRICULUM.md stands in for it, and the words that it will explain can go in `book/glossary.txt` already.
-
 ## Steps
 
 - [x] **1. The style guide, the curriculum and the research.** Agreed 26 December 2026.
 - [x] **2. The site, the build and the exercise runner.** How they work is in [book/README.md](book/README.md).
 - [x] **3. The model chapter.** Chapter 39, approved 27 December 2026. The 59 others from before that were deleted the same day, because they explained how things work and stopped there. They're in git, under the tag `all-60-chapters`.
-- [ ] **4. The other chapters,** each written fresh with `/write-chapter`.
+- [x] **4. The other chapters.** Each was written fresh, read by a cold reader and a fact checker, and fixed. Nobody has read the fixes as a whole yet. Finished 27 December 2026.
 - [ ] **5. The capstone, the Rosetta page, the Shelf page and an interview kit.**
 
 ## How we'll know it works
@@ -61,4 +48,4 @@ A chapter often leans on one that isn't written yet. Until it is, its entry in C
 - The LangGraph and Temporal chapters run against the real libraries, with versions pinned and printed on the page.
 - Pages are looked at in light, dark, phone width, keyboard only, and with the largest text.
 - Dan does the exercises cold. Anything that needed the answer is rewritten.
-- `tools/check.py` passes: every chapter, every field filled in, every sum worked out by `tools/sums.py`.
+- `tools/check.py` passes: every chapter, every field filled in, every sum worked out in `tools/chapter_sums/`.

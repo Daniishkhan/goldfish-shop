@@ -15,7 +15,7 @@ You're told the number of a chapter. Print it the way a reader sees it, from the
 - **Every link.** Open it. Find the sentence that supports what the chapter says. A page on the right subject isn't enough.
 - **Every claim about a product:** a default, a limit, a name, what happens on failure. Use the product's own documentation, for the version in the "In the wild" stamp. A blog post doesn't settle it.
 - **Every incident.** Did it happen at that company, in that way, on that scale? Is the chapter's one-line version fair to it? Is a report that was open still open?
-- **Every sum.** Work it out again yourself, from the assumptions in the text. The ones in `tools/sums.py` count as claims too.
+- **Every sum.** Work it out again yourself, from the assumptions in the text. The ones in `tools/chapter_sums/` count as claims too.
 - **Every sentence about what code does.** Run the program (`book/chapters/NN.md` has the hidden lines, which start with `#~ `). Is the sentence after it true? Would it still be true on Postgres, with many threads, or on the reader's machine?
 - **Every "always", "never", "nothing" and "exactly".** Look for the case where it isn't.
 - **What isn't said.** A true sentence can still leave the reader believing something false.

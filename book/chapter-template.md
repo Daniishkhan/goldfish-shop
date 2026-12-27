@@ -44,7 +44,7 @@ ok
 
 ## The hole
 
-<!-- Pieces that are each sensible, and go wrong together. Then the sum, from tools/sums.py. -->
+<!-- Pieces that are each sensible, and go wrong together. Then the sum, from tools/chapter_sums/. -->
 
 !play lease
 

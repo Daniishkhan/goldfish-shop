@@ -38,7 +38,7 @@ Every chapter opens with a concrete production situation or failure in 2 to 4 se
 3. **Idea first, name second—for the chapter's main primitive.** When contrasting three or four components side by side (like model, harness, runtime, eval), name each piece up front so the reader isn't decoding stacked riddles. Every bold term is defined once and goes on the *Words you've met* page.
 4. **The words you need, at the door.** Two to four terms from earlier chapters that this one really leans on. You choose them.
 5. **Build it a few lines at a time, then name the big one.** First a queue in one table. Only then: this is what SQS does, and here's what it leaves to you.
-6. **A sum that surprises.** 99% a step over 30 steps is 74%. Numbers, not adjectives. Every sum is in `tools/sums.py`, and an assumption is always stated.
+6. **A sum that surprises.** 99% a step over 30 steps is 74%. Numbers, not adjectives. Every sum is in `tools/chapter_sums/`, and an assumption is always stated.
 7. **Tables of cases.** "The history ends with / It means / So." If the reader has to hold three cases in their head, draw the table.
 8. **Where it breaks down.** Every chapter says what its small version leaves out, and when the idea is the wrong one.
 9. **Chapters lean on each other.** The last lines raise the problem that the next chapter solves.
@@ -234,7 +234,7 @@ Exercises never call a real model. They use `FakeModel`, or a small stand-in bel
 People will repeat this book in interviews, so one wrong default can cost them the job.
 
 - **Open the source on the day.** A link goes next to every claim about a real product, company or incident, and the page behind it has to say what the text says.
-- **Every sum is in `tools/sums.py`**, with its assumptions. The assumptions are in the text as well. The chapter's other numbers go there too, and `tools/check.py` looks for each one in the text.
+- **Every sum is in `tools/chapter_sums/`**, in its chapter's file, with its assumptions. The assumptions are in the text as well. The chapter's other numbers go there too, and `tools/check.py` looks for each one in the text.
 - **Every program is run by the build.** If something couldn't be run, say so on the page, or leave it out.
 - **Measure a speed at its real size.** Chapter 39 said that 15 claims a second were easy. With 2 million rows in the table it managed 12, until there was an index.
 - **Say how sure you are.** "As far as I can tell from the code" is a good sentence.

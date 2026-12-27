@@ -2,28 +2,23 @@
 
 Sixty chapters in nine parts, agreed on 26 December 2026. The title is a working one, and it lives in [book/book.json](book/book.json). The chapter titles and subtitles here are the ones the site uses, so change them here.
 
-[Chapter 39](#39-lend-the-job-dont-give-it-away) is written, and its entry shows what a finished one looks like. The other entries were made for a shorter kind of chapter. **They're where a chapter starts, and not a fence around it.** Fill in the design sheet, and then bring the entry up to date, title and all.
+All sixty are written, and each entry says what its chapter does. If you change a chapter, bring its entry up to date, title and all.
 
 How to read it:
 
 - **Opener** is the incident that the chapter starts with. They're typical ones, written as examples, and not reports of real events.
 - **Primitive** is what the reader builds.
-- **Sum** is the one that surprises. Each is worked out in [tools/sums.py](tools/sums.py), so change it there first. Prices, speeds and success rates in them are examples, not measurements.
-- **Exercises** rise: change one line, find the bug or fill it in, build it. Most entries have three. A finished chapter has four to six, and one of them is the pull request from its review.
-- **Out loud** is two interview questions. A finished chapter turns one of them into a design question with follow-ups.
-- **In the wild** was checked against the docs where [research/docs-check.md](research/docs-check.md) says so, and gets checked again, with versions, when the chapter is written.
+- **Sum** is the one that surprises. Each is worked out in its chapter's file in [tools/chapter_sums/](tools/chapter_sums/), so change it there first. Prices, speeds and success rates in them are examples, not measurements.
+- **Exercises** rise: change one line, find the bug or fill it in, build it. A chapter has four to six, and one of them is the pull request from its review.
+- **Out loud** is two interview questions. The chapter turns one of them into a design question with follow-ups.
+- **In the wild** was checked against the docs on 27 December 2026. The versions are in the chapters.
 - **Paper** is there only if a paper coined the thing or proved the number. The line beside it is somebody's summary, so check it against the paper like any other claim.
 
-### Questions for Dan
+### Still open
 
-The research turned up things that are yours to decide. The draft works either way.
+**What's it called?** *Agent Runtimes from Scratch* is a stand-in, and that's Dan's to decide.
 
-1. **Bring evals forward?** They're named in 30 of the 38 postings we read, second only to agents, but Part 7 is written in wave 3. Chapters 46 to 48 could move into wave 1.
-2. **Are parts 4 and 5 the right size?** They're 16 chapters of 60. Durable execution or Temporal is named in 5 of 38 postings, and in none of the 23 from the Gulf. The *ideas* (state, queues, recovery) are asked for far more, and runtime teams elsewhere do want them. The draft keeps all 16, and leads with the ideas.
-3. **Is shipping enough of a thread?** Cloud is in 20 of 38, containers in 15. The draft puts a container, a pipeline and one deployment into chapter 45 and the capstone. The other way is a chapter of its own, in place of another.
-4. **What's it called?** *Agent Runtimes from Scratch* is a stand-in.
-
-The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.md#build-order), and it isn't this order.
+The voice is in [STYLE.md](STYLE.md).
 
 ## Part 1. Foundations
 

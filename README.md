@@ -2,7 +2,7 @@
 
 A guide to getting hired as a senior AI engineer, in Python. It's about the small set of ideas underneath agent runtimes and workflow engines such as LangGraph and Temporal. You build each one by hand until it breaks, meet the real thing, review a colleague's version of it, and practise what you'd say in the interview.
 
-**Where it stands, 27 December 2026:** one chapter of sixty is written, [chapter 39](book/chapters/39.md), and it's the model for the others. The site, the exercise runner, and the rules and skills for writing the rest are done. The title is a working one.
+**Where it stands, 27 December 2026:** all sixty chapters are written, with their exercises, and so are the site and the exercise runner. [Chapter 39](book/chapters/39.md) was the model for the others. Temporal's server was never run for the book: those chapters rest on its documentation, its code, and its own replayer. The capstone isn't built, and the title is a working one.
 
 ## Things to type
 
@@ -17,13 +17,13 @@ You need [uv](https://docs.astral.sh/uv/), and [Node](https://nodejs.org/) for t
 | `uv sync --group frameworks` | The real LangGraph and Temporal, with pinned versions |
 | `uv run python tools/check_runner.py` | Does the exercise runner work? Every command, every exercise and every answer |
 
-## Writing the next chapter
+## Changing a chapter
 
-In Claude Code, type `/write-chapter 48`, and then `/review-chapter 48`. The first goes from research to a finished page, and the second has it read by four fresh readers. Other tools and people can follow the same steps, which are in [.claude/skills/](.claude/skills/write-chapter/SKILL.md). The short version of the rules is in [AGENTS.md](AGENTS.md).
+In Claude Code, `/write-chapter 48` writes a chapter again from the research on, and `/review-chapter 48` has it read by four fresh readers. Other tools and people can follow the same steps, which are in [.claude/skills/](.claude/skills/write-chapter/SKILL.md). The short version of the rules is in [AGENTS.md](AGENTS.md).
 
 ## Doing the exercises
 
-There are four to six for each chapter.
+There are five or six for each chapter.
 
 | | |
 | --- | --- |
@@ -43,7 +43,7 @@ The web page keeps its own ticks, in the browser, so the two don't know about ea
 | --- | --- |
 | [STYLE.md](STYLE.md) | How the book is written, and the shape of a chapter |
 | [CURRICULUM.md](CURRICULUM.md) | All sixty chapters, one by one |
-| [PLAN.md](PLAN.md) | Who it's for, the order of writing, and what's left |
+| [PLAN.md](PLAN.md) | Who it's for, and what's left |
 | [book/](book/README.md) | Chapter sources, and the build that makes the site. The [chapter template](book/chapter-template.md) is here |
 | [exercises/](exercises/README.md), [solutions/](solutions/README.md) | Made by the build |
 | `runner/` | The helper behind `uv run goldfish` |

@@ -2,7 +2,7 @@
 
 A book for software engineers who want a senior AI engineer's job, most likely at a large company with a lot of data. It's a website with exercises, in Python, made from the sources in `book/`.
 
-[CURRICULUM.md](CURRICULUM.md) plans sixty chapters. **One is written:** [chapter 39](book/chapters/39.md). Dan approved it on 27 December 2026, as the model for the rest.
+[CURRICULUM.md](CURRICULUM.md) describes sixty chapters, and **all of them are written.** Dan approved [chapter 39](book/chapters/39.md) on 27 December 2026, as the model for the rest.
 
 ## Where things are
 
