@@ -2376,6 +2376,66 @@
     "made": "326db0f0158499cd"
   },
   {
+    "id": "41.1",
+    "chapter": "41. Wait first, then choose",
+    "title": "You aren't alone on this key",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/41_wait_first_then_choose/1_you_arent_alone_on_this_key.py",
+    "solution": "solutions/41_wait_first_then_choose/1_you_arent_alone_on_this_key.py",
+    "hint": "The provider doesn't care which team a token came from. What's left of the million when the other team has had its share? Then look at the time: too low a number is wrong as well.",
+    "done": "A limit belongs to the account, and not to your program. So find out who else is on it, and leave them their part. Better still, have the provider give each team a limit of its own.",
+    "made": "616a1e88c554c8ce"
+  },
+  {
+    "id": "41.2",
+    "chapter": "41. Wait first, then choose",
+    "title": "Two machines, one bucket, twice the limit",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/41_wait_first_then_choose/2_two_machines_one_bucket_twice_the_limit.py",
+    "solution": "solutions/41_wait_first_then_choose/2_two_machines_one_bucket_twice_the_limit.py",
+    "hint": "Between the `SELECT` and the `UPDATE`, the other machine changes the row, and then you write your own old number over it. Can the database do the sum itself, inside the `UPDATE`? `RETURNING` gives you the new level.",
+    "done": "Look and change in one query, as with claiming a job. A shared number that's read, changed and written back isn't shared.",
+    "made": "2e9b213a01e935e8"
+  },
+  {
+    "id": "41.3",
+    "chapter": "41. Wait first, then choose",
+    "title": "What a full system says",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/41_wait_first_then_choose/3_what_a_full_system_says.py",
+    "solution": "solutions/41_wait_first_then_choose/3_what_a_full_system_says.py",
+    "hint": "Add this job to what the customer has waiting already, and call it `mine`. Then go through everyone in the line, with this customer among them. Each of them gets `min(theirs, mine)` before you're done.",
+    "done": "Your own line decides how long you wait, and the size of the biggest one doesn't. That's why the same system can tell A \"no\" and B \"two seconds\", and be right both times.",
+    "made": "f319c92d53d6a246"
+  },
+  {
+    "id": "41.4",
+    "chapter": "41. Wait first, then choose",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/41_wait_first_then_choose/4_fix_the_pull_request.py",
+    "solution": "solutions/41_wait_first_then_choose/4_fix_the_pull_request.py",
+    "hint": "Start with `work_once`, and in this order: `with alone(db)`, then `room`, and only if that's 0, `claim`, `take` and `charge`. Leave the `with` before you sleep or call. After the call, give back what's left to two places. `submit` is exercise 41.3 with `waiting(db)` and `add`.",
+    "done": "The worker never holds a job that it can't start. So the line is in one place, where the next customer is chosen, and the dashboard sees all of it.",
+    "made": "7535b64bdc31edd2"
+  },
+  {
+    "id": "41.5",
+    "chapter": "41. Wait first, then choose",
+    "title": "A line that takes turns",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/41_wait_first_then_choose/5_a_line_that_takes_turns.py",
+    "solution": "solutions/41_wait_first_then_choose/5_a_line_that_takes_turns.py",
+    "hint": "Keep three things: a line for each customer, how much each has had, and the mark. `next` looks at the customers that have something waiting, and takes the `min`. The order inside `next` matters: read the mark before you charge.",
+    "done": "That's fair queuing, in about 20 lines. Count in tokens, divide by the weight, and don't let anyone save up. You can write it on a whiteboard now.",
+    "made": "0ea1f09337c50e8a"
+  },
+  {
     "id": "48.1",
     "chapter": "48. Grade the grader",
     "title": "A pile that a rubber stamp can't pass",

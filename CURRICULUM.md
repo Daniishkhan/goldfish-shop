@@ -422,14 +422,30 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** Subagents in Claude Code, `as_tool()` and handoffs in the OpenAI Agents SDK, subgraphs in LangGraph, the `task` tool in Deep Agents, child workflows in Temporal. All of them start a helper fresh, and none knows what it left out.
 - **Paper:** *Building Effective Agents* (Anthropic, 2024, an essay): begin with the simplest thing that works, and keep the orchestrator for jobs whose parts you can't predict.
 
-### 41. One customer, 1,000 jobs
+### 41. Wait first, then choose
 *Rate limits, back-pressure and fairness.*
-- **Opener:** At 9:00 one customer uploads 1,000 documents. At 9:01 another asks one question, and waits an hour for the answer. The system is healthy, and every dashboard is green.
-- **Primitive:** A token bucket for requests and another for tokens. A queue that's allowed to say no. A turn for each customer.
-- **Sum:** One customer queues 1,000 jobs, and then you arrive with one. First come, first served: you're number 1,001. One each in turn: you're second.
-- **Exercises:** 1. Change the bucket until nothing's refused by the provider. 2. Find the bug: the limit is counted separately in each worker. 3. Build a queue that serves customers in turn.
-- **Out loud:** You're limited by tokens a minute, and you don't know how long an answer will be: what do you do? What should a full system say?
-- **In the wild:** Providers limit requests and tokens separately, and send headers that say what's left. Temporal has priorities and fairness for its task queues.
+- **Opener:** A service reads contracts for 200 law firms. At nine, one uploads 1,000. At 9:01 another asks one question, and waits 20 minutes for the answer. The queue takes turns, so the question was next, and the dashboard says that it waited one second.
+- **Primitive:** A token bucket that all machines share, which takes out the worst case and gets the rest back. A wait that's worked out for each customer, so that the queue can say no, or when. Turns by tokens, and no saving up. And the order: a worker waits for room first, and chooses a job second.
+- **Sum:** The limit lets 25 contracts a minute through. 500 workers take jobs in turns, so a new customer's question is next out of the queue, and then it waits behind about 490 contracts that other workers already hold: 20 minutes.
+    and: 25 contracts a minute
+    and: 40 minutes for all of them
+    and: The other 975 are refused
+    and: 167 questions a minute instead of 435
+    and: 10 million tokens a minute
+    and: 5% of the tokens
+    and: only about 8 calls are open
+    and: behind about 490 other workers
+    and: 500 questions a minute, at 6 seconds each, is 50 workers
+    and: 100 seconds
+    and: costs $85, or $42.50 by batch
+    and: 97% of the day's questions
+    and: That's 30% of the customers
+    and: 96 million tokens
+    and: 96 minutes behind
+- **Exercises:** 1. Find your part of a limit that two teams share. 2. Find the bug: two machines take from one bucket at the same moment. 3. Work out what a full system says to each customer. 4. Fix the pull request from the review. 5. Build a queue that serves customers in turn, with weights.
+- **Out loud:** One firm uploads 1,000 contracts at nine: design it so that the other 199 don't notice. You're limited by tokens a minute, and you don't know how long an answer will be: what do you do? What should a full system say?
+- **In the wild:** SQS fair queues, fairness keys in Temporal, priority and fairness in the Kubernetes API, LiteLLM's priorities, and Celery's `rate_limit`, which still has the hole. Providers differ on whether `max_tokens` counts.
+- **Paper:** *Fairness in Serving Large Language Models* (Sheng et al., 2023): count the tokens that each client has had, serve the one with the fewest, and lift a client that was away.
 
 ### 42. Reconnect without losing events
 *Streaming out of a durable run.*
@@ -640,6 +656,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 36 | *Sagas* (Garcia-Molina and Salem, 1987) | A long job undone in reverse, one explicit step at a time |
 | 39 | *Leases* (Gray and Cheriton, 1989) | Permission that expires by itself. **Proposed** |
 | 40 | *Building Effective Agents* (Anthropic, 2024, essay) | Workflows against agents, and the simplest thing that works |
+| 41 | *Fairness in Serving Large Language Models* (Sheng et al., 2023) | Count the tokens that each client has had, and serve the one with the fewest |
 | 43 | *The Tail at Scale* (Dean and Barroso, 2013) | One slow in a hundred, times 100 machines, is 63% slow. **Proposed** |
 | 44 | *PagedAttention / vLLM* (Kwon et al., 2023) | Gaps in the KV cache's memory limit how many you can serve |
 | 48 | *Judging LLM-as-a-Judge* (Zheng et al., 2023) | Judges favour first place and length |
