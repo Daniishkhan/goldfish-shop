@@ -1,0 +1,522 @@
+@ number 5m | The alarm that rings when errors vanish
+People have marked a sample of a distributor's emails, and about 4% of them don't name a delivery date. So on a healthy day about 4% of the model's answers should say `null` for it. On two of these days a new version of the prompt told the model to "always fill in every field".
+
+The alarm rings when the share of `null` falls below `ALARM_BELOW`. It's set to 0, so it never rings. Set it so that it rings on both bad days and stays quiet on all the others.
+```
+-|ALARM_BELOW = 0  # percent  <- change this number
++|ALARM_BELOW = 2.6  # percent  <- change this number
+
+null_share = {  # percent of the orders with no delivery date
+    "Mon 1": 4.1, "Tue 2": 3.8, "Wed 3": 4.4, "Thu 4": 3.6,
+    "Fri 5": 3.1, "Mon 8": 0.9, "Tue 9": 2.2, "Wed 10": 3.9,
+}
+
+
+def rings(share: float) -> bool:
+    return share < ALARM_BELOW
+
+
+for name, share in null_share.items():
+    print(f"{name}: {share}%", "ALARM" if rings(share) else "")
+//////
+rang = [name for name, share in null_share.items() if rings(share)]
+check("the days on which it rang", rang, ["Mon 8", "Tue 9"])
+```
+hint: The number has to sit between the worst healthy day and the best bad one. Which days are those?
+done: Most alarms watch for too many errors. This one watches for too few "I don't know"s, because that's what a model that makes things up looks like from the outside.
+@ bug 10m | One customer's note, on every order
+One customer has an unpaid invoice, so their order gets the note "unpaid". From then on, every order that comes without notes of its own has "unpaid" on it as well, and the driver's sheet shows it to the customer.
+
+Find out why and fix it. When you're done, an order's notes belong to that order alone. Nothing that the rest of the program does to a list afterwards may change them, so keep them as a tuple.
+```
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Order:
+    customer: str
+-|    notes: list
++|    notes: tuple
+
+
+-|def make_order(customer, notes=[], unpaid=False):
+-|    if unpaid:
+-|        notes.append("unpaid")
+-|    return Order(customer, notes)
++|def make_order(customer, notes=(), unpaid=False):
++|    notes = tuple(notes)
++|    if unpaid:
++|        notes = notes + ("unpaid",)
++|    return Order(customer, notes)
+//////
+def notes_of(order):
+    return list(order.notes)
+
+
+one = make_order("Al Noor", unpaid=True)
+two = make_order("Bright Homes")
+three = make_order("Casa Verde", unpaid=True)
+check("Al Noor, who hasn't paid", notes_of(one), ["unpaid"])
+check("Bright Homes, who has", notes_of(two), [])
+check("Casa Verde, who hasn't either", notes_of(three), ["unpaid"])
+
+usual = ["call first"]
+four = make_order("Dune Tiles", usual, unpaid=True)
+check("notes of its own, and unpaid", notes_of(four), ["call first", "unpaid"])
+check("the list that was passed in is still", usual, ["call first"])
+five = make_order("Dune Tiles", usual)
+usual.append("gate code 4411")
+check("the list changes later, and the order doesn't", notes_of(five), ["call first"])
+check("notes are kept as", [type(o.notes).__name__ for o in (one, two, four, five)], ["tuple"] * 4)
+```
+hint: Python makes a default value once, when it reads the `def` line, and not once for each call. So who owns that list? Then look at the list that a caller passes in: who else is holding it?
+done: A frozen dataclass stops you from putting another list in the field. It doesn't stop the list from changing. A tuple does.
+@ fill 20m | Three strict readers
+Write the readers for a number of pallets, a yes or no, and a date. Each is given one value from the model's JSON. It returns the value, ready to use, or it raises a `ValueError`.
+
+- `whole` takes a whole number, 1 or more, that arrived as a number. `"12"`, `12.0` and `True` are refused.
+- `yes_no` takes `True` or `False` and nothing else.
+- `day` takes text like `"2027-03-15"` and returns a `date`. Text that isn't a real date is refused, and so is anything that isn't text.
+
+The error is what the model gets to see, so it has to help. Put the `repr` of the bad value in the message (`{value!r}` in an f-string). And in `day`, show what a good one looks like, with the example `2027-03-15`.
+```
+from datetime import date
+
+
+def whole(value) -> int:
+-|    return int(value)  # <- write this part
++|    if type(value) is not int or value < 1:
++|        raise ValueError(f"{value!r} isn't a number from 1 up")
++|    return value
+
+
+def yes_no(value) -> bool:
+-|    return bool(value)  # <- write this part
++|    if type(value) is not bool:
++|        raise ValueError(f"{value!r} isn't true or false")
++|    return value
+
+
+def day(value) -> date:
+-|    return value  # <- write this part
++|    try:
++|        return date.fromisoformat(value)
++|    except (TypeError, ValueError):
++|        raise ValueError(
++|            f"{value!r} isn't a date like 2027-03-15")
+//////
+def tried(reader, value):
+    """What it returns, or "refused" if it raises a ValueError that names the value."""
+    try:
+        return reader(value)
+    except ValueError as error:
+        return "refused" if repr(value) in str(error) else f"refused, but the message doesn't show {value!r}"
+    except Exception as error:
+        return f"{type(error).__name__}, which isn't a ValueError"
+
+
+def all_of(reader, *values):
+    return {repr(value): tried(reader, value) for value in values}
+
+
+def refused(*values):
+    return {repr(value): "refused" for value in values}
+
+
+check("whole: good ones", all_of(whole, 1, 12, 6200), {"1": 1, "12": 12, "6200": 6200})
+bad = (0, -3, 12.0, 12.9, "12", "twelve", "", float("nan"), [12], {})
+check("whole: bad ones", all_of(whole, *bad), refused(*bad))
+check("whole: True and False aren't numbers here", all_of(whole, True, False), refused(True, False))
+check("yes_no: good ones", [tried(yes_no, value) is value for value in (True, False)], [True, True])
+bad = ("no", "false", "true", "", 0, 1, [], 1.0)
+check("yes_no: bad ones", all_of(yes_no, *bad), refused(*bad))
+check("day: good ones", all_of(day, "2027-03-15", "2028-02-29"), {"'2027-03-15'": date(2027, 3, 15), "'2028-02-29'": date(2028, 2, 29)})
+bad = ("soon", "", "03/04/2027", "2027-02-29", "2027-13-01", "next Friday", 20270315, 1800000000, True, ["2027-03-15"])
+check("day: bad ones", all_of(day, *bad), refused(*bad))
+try:
+    day("soon")
+    message = "nothing was raised"
+except Exception as error:
+    message = str(error)
+check("day: the message shows a good one", "2027-03-15" in message, True)
+```
+hint: `isinstance(True, int)` is `True` in Python, so compare `type(value)` instead. `date.fromisoformat` raises a `ValueError` for bad text and a `TypeError` for a number, and you want your own message for both.
+done: `int()` and `bool()` answer "can I turn this into one?" At the door the question is "is this one already?"
+@ bug 30m | Fix the pull request
+This is the code from "Read this code". It gets the first complete email right. The checks below are the other days.
+
+`model.read(email, problems)` returns the model's answer as a dict with five keys: `customer`, `pallets`, `deliver_on`, `tail_lift`, and `date_words`, which is a copy of the words in the email that the date came from. The model has been told to write `None` where the email doesn't say.
+
+Every email has to end in exactly one of three ways:
+
+- `desk.accept(order)`, if everything's there and it holds up. The only note is `"tail lift"`, and only if this order needs one.
+- `desk.ask_customer(email, missing)`, if the answer has no problems but some fields are `None`. `missing` is the list of their names. Don't ask the model again about those.
+- `desk.to_person(email, reasons)`, if three answers in a row had problems (the reasons are the last answer's problems), or if the date's words don't back up the date (`["deliver_on"]`), or if it's more than `MOST` pallets (`["pallets"]`). For the last two, don't ask the model again.
+
+A problem is a key that isn't there, or a value that its reader refuses. When you ask the model again, send all the problems of its last answer in one list. Each is a text that starts with the field's name and a colon, like `"pallets: 'twelve' isn't a whole number"`.
+
+Below the line there are `READERS`, which has a reader for each of the five keys, and a reader returns the value or raises a `ValueError`. There's also `read_day(words, email)`. It gives you the date that these words stand for, or `None` if they aren't in the email or it can't read them. Compare that with `deliver_on`.
+```
+from dataclasses import dataclass
+from datetime import date
+
+MOST = 5000  # pallets. Our biggest order so far had 1,900
+
+
+@dataclass(frozen=True)
+class Order:
+    customer: str
+    pallets: int
+    deliver_on: date
+    notes: tuple
+
+
+-|def take_order(email, model, desk, notes=[]):
+-|    raw = model.read(email, [])
+-|    while True:
+-|        try:
+-|            pallets = int(raw.get("pallets", 1))
+-|            due = date.fromisoformat(raw["deliver_on"])
+-|            tail_lift = bool(raw["tail_lift"])
+-|            break
+-|        except (KeyError, TypeError, ValueError) as error:
+-|            print("asking again:", email, error)
+-|            raw = model.read(email, [f"fix this: {error}"])
+-|    if pallets > MOST:
+-|        return desk.to_person(email, ["pallets"])
+-|    if tail_lift:
+-|        notes.append("tail lift")
+-|    desk.accept(Order(raw["customer"], pallets,
+-|                      due, tuple(notes)))
++|def take_order(email, model, desk):
++|    problems = []
++|    for attempt in range(3):
++|        raw = model.read(email, problems)
++|        problems, missing, good = [], [], {}
++|        for name, reader in READERS.items():
++|            if name not in raw:
++|                problems.append(f"{name}: it isn't there")
++|            elif raw[name] is None:
++|                missing.append(name)
++|            else:
++|                try:
++|                    good[name] = reader(raw[name])
++|                except ValueError as error:
++|                    problems.append(f"{name}: {error}")
++|        if not problems:
++|            break
++|    if problems:
++|        return desk.to_person(email, problems)
++|    if missing:
++|        return desk.ask_customer(email, missing)
++|    said = read_day(good["date_words"], email)
++|    if said != good["deliver_on"]:
++|        return desk.to_person(email, ["deliver_on"])
++|    if good["pallets"] > MOST:
++|        return desk.to_person(email, ["pallets"])
++|    notes = ("tail lift",) if good["tail_lift"] else ()
++|    desk.accept(Order(good["customer"], good["pallets"],
++|                      good["deliver_on"], notes))
+//////
+# ---- The chapter's functions ----
+
+
+def text(value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{value!r} isn't a text")
+    return value
+
+
+def whole(value):
+    if type(value) is not int or value < 1:
+        raise ValueError(f"{value!r} isn't a whole number")
+    return value
+
+
+def yes_no(value):
+    if type(value) is not bool:
+        raise ValueError(f"{value!r} isn't true or false")
+    return value
+
+
+def day(value):
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{value!r} isn't a date like 2027-03-15. If the email doesn't give one, write null")
+
+
+READERS = {"customer": text, "pallets": whole, "deliver_on": day, "tail_lift": yes_no, "date_words": text}
+
+
+def read_day(words, email):
+    """The date that these words stand for, or None if they aren't in the email or it can't read them."""
+    import re
+    from datetime import datetime
+
+    def tidy(some):
+        return " " + " ".join(re.findall(r"\w+", some.lower())) + " "
+    if tidy(words) not in tidy(email):
+        return None
+    for form in ("%d %B %Y", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(" ".join(words.split()), form).date()
+        except ValueError:
+            pass
+    return None
+
+
+# ---- The other days ----
+class NeverStops(BaseException):
+    pass
+
+
+class Model:
+    """A stand-in. It gives the answers in the list, one for each call, and then the last one again and again."""
+
+    def __init__(self, *answers):
+        self.answers, self.told = answers, []
+
+    def read(self, email, problems=()):
+        self.told.append(list(problems))
+        if len(self.told) > 20:
+            raise NeverStops
+        return dict(self.answers[min(len(self.told), len(self.answers)) - 1])
+
+
+class Desk:
+    def __init__(self):
+        self.got = []
+
+    def accept(self, order):
+        self.got.append(("accept", order))
+
+    def ask_customer(self, email, missing):
+        self.got.append(("ask_customer", missing))
+
+    def to_person(self, email, reasons):
+        self.got.append(("to_person", reasons))
+
+
+EMAIL = "12 pallets of grey pavers please, for 15 March 2027. No forklift on the site. Al Noor"
+SOON = "12 pallets of grey pavers please. Soon as you can. No forklift on the site. Al Noor"
+GOOD = {"customer": "Al Noor", "pallets": 12, "deliver_on": "2027-03-15", "tail_lift": True, "date_words": "15 March 2027"}
+
+
+def without(name, answer=GOOD):
+    return {key: value for key, value in answer.items() if key != name}
+
+
+def day_with(email, *answers):
+    """Where the email ended up, with what, and what the model was told on each call."""
+    import contextlib, io
+    model, desk = Model(*answers), Desk()
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            take_order(email, model, desk)
+    except NeverStops:
+        return "it never stops asking", [], model.told
+    except Exception as error:
+        return f"{type(error).__name__}: {error}", [], model.told
+    if len(desk.got) != 1:
+        return f"{len(desk.got)} ways out, and there has to be one", [], model.told
+    return *desk.got[0], model.told
+
+
+def plain(what):
+    """The list, or a list with the one thing that came in its place."""
+    return list(what) if isinstance(what, (list, tuple)) else [str(what)]
+
+
+def names(problems):
+    return sorted(str(problem).split(":")[0] for problem in plain(problems))
+
+
+end, order, told = day_with(EMAIL, GOOD)
+check("a good answer", (end, order), ("accept", Order("Al Noor", 12, date(2027, 3, 15), ("tail lift",))))
+check("it asked the model", len(told), 1)
+end, order, told = day_with(EMAIL, GOOD | {"tail_lift": False, "date_words": "15  march 2027"})
+check("the next customer has a forklift, so no notes", (end, getattr(order, "notes", None)), ("accept", ()))
+
+end, missing, told = day_with(SOON, GOOD | {"deliver_on": None, "date_words": None}, GOOD)
+check("the email doesn't name a date: it goes to", end, "ask_customer")
+check("and that's about the date", "deliver_on" in plain(missing), True)
+check("the model was asked", len(told), 1)
+end, missing, told = day_with("Pavers for 15 March 2027 please", GOOD | {"pallets": None, "tail_lift": None})
+check("the email doesn't say how many, or about a lift", (end, sorted(plain(missing))), ("ask_customer", ["pallets", "tail_lift"]))
+
+end, reasons, told = day_with(SOON, GOOD)
+check("a date that the email never gave", (end, plain(reasons)), ("to_person", ["deliver_on"]))
+check("the model wasn't asked again", len(told), 1)
+end, reasons, told = day_with(SOON, GOOD | {"date_words": "Soon as you can"})
+check("the words are in the email, and they aren't a date", (end, plain(reasons)), ("to_person", ["deliver_on"]))
+end, reasons, told = day_with(EMAIL, GOOD | {"deliver_on": "2027-05-15"})
+check("the words say March, and the date says May", (end, plain(reasons)), ("to_person", ["deliver_on"]))
+end, reasons, told = day_with(SOON, GOOD | {"deliver_on": "soon", "date_words": "Soon as you can"}, GOOD)
+check("the date appears when you ask again, and it's made up", (end, plain(reasons)), ("to_person", ["deliver_on"]))
+
+end, order, told = day_with(EMAIL, without("pallets"), GOOD)
+check("the model forgot the pallets, and then it didn't", (end, getattr(order, "pallets", None)), ("accept", 12))
+check("on the second call it was told about", names(told[-1]), ["pallets"])
+end, order, told = day_with(EMAIL, GOOD | {"tail_lift": "no"}, GOOD | {"tail_lift": False})
+check('"no" as a text is a problem, and not a yes', (end, getattr(order, "notes", None), len(told)), ("accept", (), 2))
+end, order, told = day_with(EMAIL, GOOD | {"pallets": 12.9}, GOOD)
+check("12.9 pallets is a problem", (end, getattr(order, "pallets", None), len(told)), ("accept", 12, 2))
+
+three = without("tail_lift") | {"pallets": "twelve", "deliver_on": "15/3"}
+end, order, told = day_with(EMAIL, three, GOOD)
+check("three problems at once: the model was told about", names(told[-1]), ["deliver_on", "pallets", "tail_lift"])
+check("and that took this many calls", len(told), 2)
+end, order, told = day_with(EMAIL, three, GOOD | {"pallets": 0}, GOOD)
+check("the third answer is good", (end, len(told)), ("accept", 3))
+check("the third call was only told what was still wrong", names(told[-1]), ["pallets"])
+
+end, reasons, told = day_with(EMAIL, three, GOOD | {"customer": " "})
+check("it's never right: it goes to, after this many calls", (end, len(told)), ("to_person", 3))
+check("with the reasons", names(reasons), ["customer"])
+end, missing, told = day_with(SOON, GOOD | {"deliver_on": None, "date_words": None, "pallets": "12"}, GOOD | {"deliver_on": None, "date_words": None})
+check("a problem and a missing date: first the model, then the customer", (end, "deliver_on" in plain(missing), len(told)), ("ask_customer", True, 2))
+check("the model was only asked about the problem", names(told[-1]), ["pallets"])
+
+end, reasons, told = day_with(EMAIL, GOOD | {"pallets": 6200}, GOOD)
+check("6,200 pallets", (end, plain(reasons), len(told)), ("to_person", ["pallets"], 1))
+end, order, told = day_with(EMAIL, GOOD | {"pallets": 5000})
+check("5,000 is still fine", (end, getattr(order, "pallets", None)), ("accept", 5000))
+```
+hint: Start with one answer: loop over `READERS` and sort each field into a problem, a missing one or a good one. When that works, put a `for` around it that runs three times at most and stops when there are no problems. The four ways out come after the loop, in this order: problems, missing, the date and its words, too many pallets.
+done: Ask who can fix it. The model can fix a field that it forgot. Only the customer knows the date, and only a person can say whether 6,200 pallets is a big day or a typing mistake.
+@ build 40m | The whole order, and every problem in it
+Real orders have lines. Write `parse_order(raw, sent_on)` for answers like this one, where `sent_on` is the `date` of the email:
+
+`{"customer": "Al Noor", "deliver_on": "2027-03-15", "lines": [{"sku": "PAV-20", "quantity": 12}]}`
+
+It returns three things: `(order, problems, missing)`. It never raises, whatever `raw` is.
+
+- `order` is an `Order` if there are no problems and nothing's missing, and `None` if not. Its `lines` are a tuple of `Line`.
+- `problems` is a list of texts. Each starts with where it is and a colon: `"deliver_on: …"`, `"lines[1].quantity: …"`. Count lines from 0. What comes after the colon is up to you.
+- `missing` is a list of places, without a colon, where the value is `None`.
+
+These are problems: a field that isn't there, a value that its reader refuses, a field that you don't know (`"lines[0].colour: …"`), a delivery date before `sent_on`, `lines` that isn't a list or is empty, a line that isn't a dict (`"lines[1]: …"`), and an answer that isn't a dict at all (`"order: …"`). Report all of them, once each, in any order.
+
+`text`, `whole` and `day` are ready below the line. Each returns the value or raises a `ValueError`.
+```
+from dataclasses import dataclass
+from datetime import date
+
+
+@dataclass(frozen=True)
+class Line:
+    sku: str
+    quantity: int
+
+
+@dataclass(frozen=True)
+class Order:
+    customer: str
+    deliver_on: date
+    lines: tuple[Line, ...]
+
+
+def parse_order(raw, sent_on):
+-|    return None, [], []  # <- write this part
++|    problems, missing = [], []
++|
++|    def fields(where, raw, readers):
++|        """Reads the fields of one dict. A bad one is None."""
++|        if not isinstance(raw, dict):
++|            problems.append(f"{where}: {raw!r} isn't an object")
++|            return dict.fromkeys(readers)
++|        dot = "" if where == "order" else f"{where}."
++|        for name in raw:
++|            if name not in readers:
++|                problems.append(f"{dot}{name}: no such field")
++|        good = dict.fromkeys(readers)
++|        for name, reader in readers.items():
++|            if name not in raw:
++|                problems.append(f"{dot}{name}: it isn't there")
++|            elif raw[name] is None:
++|                missing.append(f"{dot}{name}")
++|            else:
++|                try:
++|                    good[name] = reader(raw[name])
++|                except ValueError as error:
++|                    problems.append(f"{dot}{name}: {error}")
++|        return good
++|
++|    def all_lines(value):
++|        if not isinstance(value, list) or not value:
++|            raise ValueError("it needs a list of lines")
++|        readers = {"sku": text, "quantity": whole}
++|        read = [fields(f"lines[{i}]", line, readers)
++|                for i, line in enumerate(value)]
++|        return tuple(Line(**line) for line in read)
++|
++|    def delivery(value):
++|        found = day(value)
++|        if found < sent_on:
++|            raise ValueError(f"{found} is before the email")
++|        return found
++|
++|    good = fields("order", raw, {
++|        "customer": text, "deliver_on": delivery,
++|        "lines": all_lines})
++|    order = None if problems or missing else Order(**good)
++|    return order, problems, missing
+//////
+def text(value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{value!r} isn't a text")
+    return value
+
+
+def whole(value):
+    if type(value) is not int or value < 1:
+        raise ValueError(f"{value!r} isn't a whole number")
+    return value
+
+
+def day(value):
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{value!r} isn't a date like 2027-03-15")
+
+
+SENT = date(2027, 3, 1)
+LINE = {"sku": "PAV-20", "quantity": 12}
+GOOD = {"customer": "Al Noor", "deliver_on": "2027-03-15", "lines": [LINE, {"sku": "SAND-1", "quantity": 3}]}
+
+
+def result(raw):
+    """The order, and the places of the problems and of what's missing, sorted."""
+    try:
+        order, problems, missing = parse_order(raw, SENT)
+    except Exception as error:
+        return f"it raised {type(error).__name__}", [], []
+    places = sorted(str(p).split(":")[0] if ":" in str(p) else f"no colon in {p!r}" for p in problems)
+    return order, places, sorted(missing)
+
+
+want = Order("Al Noor", date(2027, 3, 15), (Line("PAV-20", 12), Line("SAND-1", 3)))
+check("a good order", result(GOOD), (want, [], []))
+check("delivered on the day of the email", result(GOOD | {"deliver_on": "2027-03-01"})[1:], ([], []))
+check("delivered the day before it", result(GOOD | {"deliver_on": "2027-02-28"}), (None, ["deliver_on"], []))
+check("no date in the email", result(GOOD | {"deliver_on": None}), (None, [], ["deliver_on"]))
+check("the date's field isn't there", result({k: v for k, v in GOOD.items() if k != "deliver_on"}), (None, ["deliver_on"], []))
+check("the field has another name", result({"customer": "Al Noor", "delivery_date": "2027-03-15", "lines": [LINE]}), (None, ["deliver_on", "delivery_date"], []))
+check("bad lines", result(GOOD | {"lines": [LINE, {"sku": "", "quantity": True}, {"quantity": 2}, LINE | {"quantity": None, "colour": "grey"}]}), (None, ["lines[1].quantity", "lines[1].sku", "lines[2].sku", "lines[3].colour"], ["lines[3].quantity"]))
+check("a line that's a text, a null and a list", result(GOOD | {"lines": ["12 pavers", None, [], LINE]}), (None, ["lines[0]", "lines[1]", "lines[2]"], []))
+check("everything at once", result({"customer": 7, "deliver_on": "soon", "lines": [{}], "vip": True}), (None, ["customer", "deliver_on", "lines[0].quantity", "lines[0].sku", "vip"], []))
+check("no lines", [result(GOOD | {"lines": lines}) for lines in ([], "PAV-20", {}, 0)], [(None, ["lines"], [])] * 4)
+check("the email doesn't say what they want", result(GOOD | {"lines": None}), (None, [], ["lines"]))
+check("not an order at all", [result(raw) for raw in (None, [], "sorry, I can't", 7, [GOOD])], [(None, ["order"], [])] * 5)
+check("an empty answer", result({}), (None, ["customer", "deliver_on", "lines"], []))
+order, problems, missing = parse_order(GOOD, SENT)
+check("the lines are kept as a", type(getattr(order, "lines", None)).__name__, "tuple")
+raw = {"customer": "Al Noor", "deliver_on": "soon", "lines": [dict(LINE)]}
+result(raw)
+check("the answer that came in hasn't been changed", raw, {"customer": "Al Noor", "deliver_on": "soon", "lines": [LINE]})
+check("the next good order is still good", result(GOOD), (want, [], []))
+```
+hint: Write one inner function that reads the fields of any dict: it's given a place, the dict, and a reader for each field. The order and each line can both use it. A reader can be a function of your own, so `lines` gets one that checks the list and then reads each line.
+done: You've written the heart of a validation library. Now you know what Pydantic does for you, and which decisions it can't make: what counts as missing, and who gets asked.

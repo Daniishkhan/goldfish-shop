@@ -120,6 +120,66 @@
     "made": "da2bd43972314fb7"
   },
   {
+    "id": "5.1",
+    "chapter": "5. Validate at the door",
+    "title": "The alarm that rings when errors vanish",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/05_validate_at_the_door/1_the_alarm_that_rings_when_errors_vanish.py",
+    "solution": "solutions/05_validate_at_the_door/1_the_alarm_that_rings_when_errors_vanish.py",
+    "hint": "The number has to sit between the worst healthy day and the best bad one. Which days are those?",
+    "done": "Most alarms watch for too many errors. This one watches for too few \"I don't know\"s, because that's what a model that makes things up looks like from the outside.",
+    "made": "23d5ec92514c5c39"
+  },
+  {
+    "id": "5.2",
+    "chapter": "5. Validate at the door",
+    "title": "One customer's note, on every order",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/05_validate_at_the_door/2_one_customers_note_on_every_order.py",
+    "solution": "solutions/05_validate_at_the_door/2_one_customers_note_on_every_order.py",
+    "hint": "Python makes a default value once, when it reads the `def` line, and not once for each call. So who owns that list? Then look at the list that a caller passes in: who else is holding it?",
+    "done": "A frozen dataclass stops you from putting another list in the field. It doesn't stop the list from changing. A tuple does.",
+    "made": "fbbdc962ddd86ef1"
+  },
+  {
+    "id": "5.3",
+    "chapter": "5. Validate at the door",
+    "title": "Three strict readers",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/05_validate_at_the_door/3_three_strict_readers.py",
+    "solution": "solutions/05_validate_at_the_door/3_three_strict_readers.py",
+    "hint": "`isinstance(True, int)` is `True` in Python, so compare `type(value)` instead. `date.fromisoformat` raises a `ValueError` for bad text and a `TypeError` for a number, and you want your own message for both.",
+    "done": "`int()` and `bool()` answer \"can I turn this into one?\" At the door the question is \"is this one already?\"",
+    "made": "1ed1f7db74ae1ba6"
+  },
+  {
+    "id": "5.4",
+    "chapter": "5. Validate at the door",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/05_validate_at_the_door/4_fix_the_pull_request.py",
+    "solution": "solutions/05_validate_at_the_door/4_fix_the_pull_request.py",
+    "hint": "Start with one answer: loop over `READERS` and sort each field into a problem, a missing one or a good one. When that works, put a `for` around it that runs three times at most and stops when there are no problems. The four ways out come after the loop, in this order: problems, missing, the date and its words, too many pallets.",
+    "done": "Ask who can fix it. The model can fix a field that it forgot. Only the customer knows the date, and only a person can say whether 6,200 pallets is a big day or a typing mistake.",
+    "made": "0619bb3fbe3e4d6a"
+  },
+  {
+    "id": "5.5",
+    "chapter": "5. Validate at the door",
+    "title": "The whole order, and every problem in it",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/05_validate_at_the_door/5_the_whole_order_and_every_problem_in_it.py",
+    "solution": "solutions/05_validate_at_the_door/5_the_whole_order_and_every_problem_in_it.py",
+    "hint": "Write one inner function that reads the fields of any dict: it's given a place, the dict, and a reader for each field. The order and each line can both use it. A reader can be a function of your own, so `lines` gets one that checks the list and then reads each line.",
+    "done": "You've written the heart of a validation library. Now you know what Pydantic does for you, and which decisions it can't make: what counts as missing, and who gets asked.",
+    "made": "e35b791526fbc6ec"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

@@ -26,9 +26,11 @@
 4|prefill|The first part of a model call, when it reads your whole prompt. The longer the prompt, the longer you wait for the first word.|prefill
 4|decode|The second part of a model call, when it writes the answer, one token at a time. The longer the answer, the longer this takes.|decode,decoding
 4|KV cache|The model's notes on the tokens it has already read, kept in memory. Without them, it would have to read everything again for each new token that it writes.|KV cache,KV caches
-5|type hint|A note in Python code that says what kind of value belongs there. An editor or a checker warns you when you pass something else, but Python itself doesn't stop you.|type hint,type hints
-5|boundary validation|Checking data at the moment it comes in from outside, before any other code sees it. A bad value is refused at the door, with its name, and doesn't turn up as a strange crash three functions later.|boundary validation
+5|type hint|A note in Python code that says what kind of value belongs there. An editor or a type checker reads it and warns you about mistakes in your code. Python itself doesn't check it, so it doesn't stop bad data that arrives while the program runs.|type hint,type hints
 5|dataclass|A short way to write a Python class that holds a few named values. You get names that your editor knows, so a typing mistake is found before the code runs.|dataclass,dataclasses
+5|boundary validation|Checking data at the moment it comes in from outside, before any other code sees it. A bad value is refused at the door, with its name, and doesn't turn up as a strange crash three services later.|boundary validation
+5|coercion|Turning a value into the type that was asked for, like the text "12" into the number 12. It saves you from refusing data that's fine, but it can also turn a wrong value into one that looks right.|coercion,coerce,coerces
+5|schema|A written description of the shape that data has to have: which fields there are, what type each one is, and which may be empty. Two programs, or your code and a model, can then agree on it before anything is sent.|schema,schemas
 6|generator|A Python function that can hand back a value, wait where it is, and carry on later from the same line. It lets you work through a long list without holding all of it.|generator,generators
 6|coroutine|A Python function, written with "async def", that can wait for something slow and let other work go on in the meantime. A hundred slow calls can then share one program.|coroutine,coroutines
 6|event loop|The part of Python that runs coroutines in turn. When one is waiting, it runs another. If one of them never waits, all the others are stuck.|event loop

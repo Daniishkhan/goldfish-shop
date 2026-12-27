@@ -66,13 +66,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Paper:** *Attention Is All You Need* (Vaswani et al., 2017): every token looks at every other, and the price is quadratic.
 
 ### 5. Validate at the door
-*The Python you need: types, dataclasses and validation.*
-- **Opener:** The model fills in the delivery date as "soon". The type hint says `date`, Python doesn't check it, and the string reaches the billing system three services later.
-- **Primitive:** Parse at the boundary: a dataclass, a validator that lists every problem at once, and trusted values from there on.
-- **Sum:** Ten fields, each filled in correctly 99% of the time: 10% of records have something wrong with them.
-- **Exercises:** 1. Change one type so that the bad order is refused. 2. Find the bug: one customer's items turn up on everybody's order (a mutable default). 3. Build `parse_order(dict)`, which gives back an order or all of its problems.
-- **Out loud:** Type hints aren't checked when the program runs, so what are they for? Where in a system do you validate, and where don't you?
-- **In the wild:** Pydantic models, which turn up as tool schemas, graph state and API bodies alike.
+*Types, dataclasses, and a check that taught the model to make things up.*
+- **Opener:** A distributor gets 400,000 orders a month by email, and a model turns each one into a record. One of them says "soon" where the delivery date belongs, and three services later it stops the billing run. So the team checks every date at the door, and asks the model again when one is wrong. The errors nearly vanish, and 15,360 orders a month now have a delivery date that no customer gave.
+- **Primitive:** Parse at the boundary: a dataclass, strict readers, every problem in one list, and an order that can't change afterwards. Then three ways out of the door, chosen by who can fix it: accept, ask the model, ask the customer. And a check that the date's words are in the email.
+- **Sum:** Of 400,000 orders a month, 4% don't name a delivery date. The door refuses them and asks the model again, twice at most, and each time it makes up a date 80% of the time (an assumption). So the error rate falls from 4% to 0.16%, and 15,360 orders have a date that no customer gave.
+- **Exercises:** 1. Set an alarm for too few "I don't know"s. 2. Find the bug: one customer's note turns up on everybody's order (a mutable default). 3. Fill in three strict readers. 4. Fix the pull request from the review. 5. Build `parse_order(raw, sent_on)` for an order with lines in it, with every problem and where it is.
+- **Out loud:** Customers email us 400,000 orders a month, and we want them in the order system without typing them in. How would you build it? The provider guarantees that the JSON fits the schema: why check it again?
+- **In the wild:** Pydantic models, which turn up as tool schemas, graph state and API bodies alike. FastAPI, strict structured outputs from Claude and OpenAI, LangGraph's state, Temporal's data converters.
+- **Paper:** *Parse, don't validate* (Alexis King, 2019): don't only look at the data, turn it into a type that can't hold the bad value. It's an essay. *(Proposed: not in either plan.)*
 
 ### 6. Pause and resume
 *The Python you need: generators and async.*
@@ -613,6 +614,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | --- | --- | --- |
 | 2 | *The Curious Case of Neural Text Degeneration* (Holtzman et al., 2019) | Top-p, under the name nucleus sampling. The likeliest text is bland, and repeats itself |
 | 4 | *Attention Is All You Need* (Vaswani et al., 2017) | Every token looks at every other, and the price is quadratic |
+| 5 | *Parse, don't validate* (Alexis King, 2019) | Don't only look at the data. Turn it into a type that can't hold the bad value. **Proposed** |
 | 11, 54 | *DeepSeek-R1* (2025) | Reasoning trained by rewarding answers that check out, then distilled into small models |
 | 13 | *ReAct* (Yao et al., 2022) | Reasoning and acting in turns |
 | 14 | *SWE-bench* (Jimenez et al., 2023) | Real bugs, marked by the project's own tests |
@@ -662,7 +664,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 2 | token, logit, temperature, softmax, sampling, context window, top-p sampling, greedy decoding, logprobs, top-k |
 | 3 | embedding, dot product, cosine similarity, nearest neighbour |
 | 4 | attention, attention head, causal mask, prefill, decode, KV cache |
-| 5 | type hint, boundary validation, dataclass |
+| 5 | type hint, dataclass, boundary validation, coercion, schema |
 | 6 | generator, coroutine, event loop |
 | 7 | stop reason, streaming, server-sent events, time to first token |
 | 8 | system prompt, prompt template, few-shot example, prompt version |
