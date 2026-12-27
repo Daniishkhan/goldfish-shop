@@ -60,6 +60,66 @@
     "made": "0be9475107f068f8"
   },
   {
+    "id": "2.1",
+    "chapter": "2. An answer is one roll of the dice",
+    "title": "Three readings that can't disagree",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/02_an_answer_is_one_roll_of_the_dice/1_three_readings_that_cant_disagree.py",
+    "solution": "solutions/02_an_answer_is_one_roll_of_the_dice/1_three_readings_that_cant_disagree.py",
+    "hint": "Try a few numbers between 0 and 2, and watch both lines. A low one hides the doubt, and a high one makes doubt where there isn't any.",
+    "done": "The torn file was just as torn at 0.05. You only couldn't see it. With the dice left alone, at 1, the readings differ where the model is in doubt, and hardly anywhere else.",
+    "made": "fb87f43cfb68d8fd"
+  },
+  {
+    "id": "2.2",
+    "chapter": "2. An answer is one roll of the dice",
+    "title": "The chances that add up to more than one",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/02_an_answer_is_one_roll_of_the_dice/2_the_chances_that_add_up_to_more_than_one.py",
+    "solution": "solutions/02_an_answer_is_one_roll_of_the_dice/2_the_chances_that_add_up_to_more_than_one.py",
+    "hint": "Which line knows about the temperature, and which one doesn't? For the large scores, the biggest thing you then raise `e` to is 0, and `math.exp(0)` is 1.",
+    "done": "Every chance is a share of a total, so the total has to be made of the same things. And temperature 0 isn't a sum at all. It's a rule: take the top one.",
+    "made": "ed0876687628af11"
+  },
+  {
+    "id": "2.3",
+    "chapter": "2. An answer is one roll of the dice",
+    "title": "Top-p, and the roll",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/02_an_answer_is_one_roll_of_the_dice/3_top_p_and_the_roll.py",
+    "solution": "solutions/02_an_answer_is_one_roll_of_the_dice/3_top_p_and_the_roll.py",
+    "hint": "For `top_p`, go through `sorted(chances, key=chances.get, reverse=True)`. Keep the token first, and only then ask whether you have enough. For `pick`, keep a running total, and stop at the first token that takes it above the roll.",
+    "done": "That's the whole step between a model's scores and a word on the screen. \"Write temperature, top-k and top-p from scratch\" is an interview question, and you've now done two of the three.",
+    "made": "4f6c0d545243b839"
+  },
+  {
+    "id": "2.4",
+    "chapter": "2. An answer is one roll of the dice",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/02_an_answer_is_one_roll_of_the_dice/4_fix_the_pull_request.py",
+    "solution": "solutions/02_an_answer_is_one_roll_of_the_dice/4_fix_the_pull_request.py",
+    "hint": "Start at the top. Count before you pay. Then ask with room for the answer and with the temperature left alone, and look at `reply.stop` before you look at the text. Compare amounts and not texts, so a `set` of `amount(reply.text)` says it all: how many are in there, and is `None` one of them?",
+    "done": "Three readings are only worth their price if they can differ, and if one that does differ counts. Everything else in here makes sure that the model saw the whole file, and that you saw the whole answer.",
+    "made": "9d4d3a723f00f505"
+  },
+  {
+    "id": "2.5",
+    "chapter": "2. An answer is one roll of the dice",
+    "title": "Write the loop",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/02_an_answer_is_one_roll_of_the_dice/5_write_the_loop.py",
+    "solution": "solutions/02_an_answer_is_one_roll_of_the_dice/5_write_the_loop.py",
+    "hint": "One `while True`, in this order: is the answer long enough, is the window full, ask, pick, is it `END`, add it. For `lowest`, call `chances` a second time, with a temperature of 1. At temperature 0 the first call says that everything was certain, which is how the insurer lost sight of 5,000 files.",
+    "done": "This is what runs inside every model server, minus the arithmetic that makes the scores. You also kept the one number that temperature 0 hides.",
+    "made": "da2bd43972314fb7"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

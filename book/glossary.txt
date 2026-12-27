@@ -13,6 +13,9 @@
 2|sampling|Picking the next token by chance, with the likelier ones picked more often. It's why the same question can get two different answers.|sampling
 2|context window|The most tokens that a model can take in and write in one call. Whatever doesn't fit has to be left out, so your code has to choose.|context window,context windows
 2|top-p sampling|Picking only from the likeliest tokens that together make up, say, 90% of the chances. It keeps very unlikely tokens out of the answer.|top-p sampling,top-p
+2|greedy decoding|Always taking the likeliest next token, with no dice. That's what temperature 0 asks for. You get nearly the same answer every time, but you can no longer see when the model was torn.|greedy decoding,Greedy decoding
+2|logprobs|The chance that the model gave to each token it wrote, sent back beside the answer. They show you where it was torn between two choices, so that a person can look there.|logprobs
+2|top-k|Picking only from a fixed number of the likeliest tokens, such as 40. It keeps very unlikely tokens out, but it can't tell whether the model has two good choices or two hundred.|top-k,Top-k
 3|embedding|A list of numbers that stands for what a piece of text means. Texts that mean similar things get similar numbers, so a search for "get my money back" can find a page that's called "Refund policy".|embedding,embeddings
 3|dot product|Multiply two lists of numbers, pair by pair, and add up the results. It's a quick way to score how well two embeddings match.|dot product,dot products
 3|cosine similarity|A score for how closely two embeddings point the same way: 1 is the same direction, and 0 is unrelated. Length doesn't count, so a long text doesn't win only because it's long.|cosine similarity,cosine similarities

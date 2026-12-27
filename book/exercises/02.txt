@@ -1,0 +1,364 @@
+@ number 5m | Three readings that can't disagree
+Two kinds of file, and the model's scores for the first piece of the amount. In the `torn` file it can't decide between two amounts. In the `clear` one there's only one amount to find. Each file is read three times, and a person looks at it when the readings differ.
+
+Set `TEMPERATURE` so that the three readings differ on at least two torn files in three, and on no more than one clear file in a hundred. (Keep it above 0, because the sum divides by it.)
+```
+import math
+
+-|TEMPERATURE = 0.05  # <- change this number
++|TEMPERATURE = 1.0  # <- change this number
+
+files = {
+    "torn": {"4": 9.0, "41": 8.6},
+    "clear": {"4": 9.0, "41": 2.0},
+}
+
+
+def differ(scores: dict, temperature: float) -> float:
+    """How often three readings aren't all the same."""
+    gap = (scores["4"] - scores["41"]) / temperature
+    top = 1 / (1 + math.exp(-gap))
+    return 1 - top**3 - (1 - top)**3
+
+
+for name, scores in files.items():
+    print(f"{name}: {differ(scores, TEMPERATURE):.1%}")
+//////
+check("the temperature is above 0", TEMPERATURE > 0, True)
+torn, clear = (differ(files[name], TEMPERATURE) for name in ("torn", "clear"))
+check(f"torn files: the readings differ on {torn:.0%}, and at least two in three is wanted", torn >= 2 / 3, True)
+check(f"clear files: they differ on {clear:.1%}, and one in a hundred is the most", clear <= 0.01, True)
+```
+hint: Try a few numbers between 0 and 2, and watch both lines. A low one hides the doubt, and a high one makes doubt where there isn't any.
+done: The torn file was just as torn at 0.05. You only couldn't see it. With the dice left alone, at 1, the readings differ where the model is in doubt, and hardly anywhere else.
+@ bug 10m | The chances that add up to more than one
+This softmax passes its test at temperature 1. At any other temperature its chances don't add up to 1, at temperature 0 it crashes, and so it does with large scores.
+
+Fix all three:
+
+- The chances add up to 1 at every temperature.
+- At temperature 0 the token with the highest score gets a chance of 1, and the others get 0. If two are level, the one that comes first in `scores` wins.
+- Scores of 2,000 don't crash it. `math.exp(2000)` is too big for Python, but only the *differences* between scores matter. So take the highest score away from each of them first.
+```
+import math
+
+
+def chances(scores: dict, temperature: float) -> dict:
+-|    total = sum(math.exp(s) for s in scores.values())
+-|    return {token: math.exp(score / temperature) / total
+-|            for token, score in scores.items()}
++|    top = max(scores, key=scores.get)
++|    if temperature == 0:
++|        return {token: 1.0 if token == top else 0.0
++|                for token in scores}
++|    raised = {token: math.exp((s - scores[top]) / temperature)
++|              for token, s in scores.items()}
++|    total = sum(raised.values())
++|    return {token: r / total for token, r in raised.items()}
+//////
+def run(scores, temperature):
+    try:
+        got = chances(scores, temperature)
+        return {token: round(chance, 3) for token, chance in got.items()}
+    except (OverflowError, ZeroDivisionError) as error:
+        return type(error).__name__
+
+
+amounts = {"41": 8.6, "4": 9.0, " the": 3.5}
+check("at temperature 1", run(amounts, 1), {"41": 0.4, "4": 0.597, " the": 0.002})
+check("at temperature 0.5, they add up to", round(sum(run(amounts, 0.5).values()), 2), 1.0)
+check("and they are", run(amounts, 0.5), {"41": 0.31, "4": 0.69, " the": 0.0})
+check("at temperature 2", run(amounts, 2), {"41": 0.435, "4": 0.531, " the": 0.034})
+check("at temperature 0", run(amounts, 0), {"41": 0.0, "4": 1.0, " the": 0.0})
+check("at temperature 0, with two level at the top", run({"no": 1.0, "Queens": 5.0, "New": 5.0}, 0), {"no": 0.0, "Queens": 1.0, "New": 0.0})
+check("large scores", run({"4": 2000.0, "41": 1999.0}, 1), {"4": 0.731, "41": 0.269})
+check("large scores that are all below zero", run({"4": -2000.0, "41": -1999.0}, 1), {"4": 0.269, "41": 0.731})
+check("a temperature close to 0", run(amounts, 0.001), {"41": 0.0, "4": 1.0, " the": 0.0})
+check("your scores are still what they were", amounts, {"41": 8.6, "4": 9.0, " the": 3.5})
+```
+hint: Which line knows about the temperature, and which one doesn't? For the large scores, the biggest thing you then raise `e` to is 0, and `math.exp(0)` is 1.
+done: Every chance is a share of a total, so the total has to be made of the same things. And temperature 0 isn't a sum at all. It's a rule: take the top one.
+@ fill 20m | Top-p, and the roll
+Write the two functions that come after the softmax. `chances` is a dict of tokens and their chances, in no particular order.
+
+- `top_p(chances, p)` keeps the likeliest tokens, one by one, until what it has kept adds up to `p` or more. The token that gets it there is kept too, so there's always at least one. Then it makes the kept chances add up to 1 again, and returns them as a dict, the likeliest first.
+- `pick(chances, roll)` returns one token. `roll` is a number from 0 up to 1, but never 1 itself. Lay the chances end to end, in the order of the dict, and return the token that the roll lands on. With 0.6 and then 0.4, a roll of 0.59 is the first token, and 0.6 is the second.
+
+Adding up fractions can come out a hair below 1, so a roll that lands past the end gets the last token.
+```
+def top_p(chances: dict, p: float) -> dict:
+-|    return chances  # <- write this part
++|    kept, total = {}, 0.0
++|    for token in sorted(chances, key=chances.get, reverse=True):
++|        kept[token] = chances[token]
++|        total += chances[token]
++|        if total >= p:
++|            break
++|    return {token: c / total for token, c in kept.items()}
+
+
+def pick(chances: dict, roll: float) -> str:
+-|    return ""  # <- write this part
++|    reached = 0.0
++|    for token, chance in chances.items():
++|        reached += chance
++|        if roll < reached:
++|            return token
++|    return token
+//////
+def tidy(chances):
+    return [(token, round(chance, 3)) for token, chance in chances.items()]
+
+
+amounts = {" the": 0.03, "4": 0.55, "?": 0.02, "41": 0.4}
+check("p = 0.9: the second token gets it there", tidy(top_p(amounts, 0.9)), [("4", 0.579), ("41", 0.421)])
+check("p = 0.96: now it takes a third", tidy(top_p(amounts, 0.96)), [("4", 0.561), ("41", 0.408), (" the", 0.031)])
+check("p = 0.5: one is enough", tidy(top_p(amounts, 0.5)), [("4", 1.0)])
+check("p = 0.1: there's always one", tidy(top_p(amounts, 0.1)), [("4", 1.0)])
+check("exactly p is enough", tidy(top_p({"a": 0.25, "b": 0.5, "c": 0.25}, 0.75)), [("b", 0.667), ("a", 0.333)])
+check("p = 1: they're all there, with the likeliest first", [token for token, _ in tidy(top_p(amounts, 1))], ["4", "41", " the", "?"])
+check("your chances are still what they were", amounts, {" the": 0.03, "4": 0.55, "?": 0.02, "41": 0.4})
+
+two = {"4": 0.6, "41": 0.4}
+check("rolls of 0, 0.59, 0.6 and 0.99", [pick(two, roll) for roll in (0, 0.59, 0.6, 0.99)], ["4", "4", "41", "41"])
+check("the order is the dict's own", [pick({"a": 0.1, "b": 0.7, "c": 0.2}, roll) for roll in (0.05, 0.1, 0.5, 0.85)], ["a", "b", "b", "c"])
+check("a roll of 0.7 on 0.5, 0.3 and 0.2", pick({"a": 0.5, "b": 0.3, "c": 0.2}, 0.7), "b")
+check("a roll past the end", pick({"a": 0.1, "b": 0.2, "c": 0.6999}, 0.99995), "c")
+
+rolls = [(i + 0.5) / 1000 for i in range(1000)]
+picked = [pick(top_p(amounts, 0.9), roll) for roll in rolls]
+check("in 1,000 rolls, spread evenly", {token: picked.count(token) for token in sorted(set(picked))}, {"4": 579, "41": 421})
+```
+hint: For `top_p`, go through `sorted(chances, key=chances.get, reverse=True)`. Keep the token first, and only then ask whether you have enough. For `pick`, keep a running total, and stop at the first token that takes it above the roll.
+done: That's the whole step between a model's scores and a word on the screen. "Write temperature, top-k and top-p from scratch" is an interview question, and you've now done two of the three.
+@ bug 30m | Fix the pull request
+This is the function from "Read this code". It has to give back `("done", amount)`, with the amount in whole dollars, or `("review", None)` when a person has to look.
+
+What the pieces do:
+
+- `model.ask(text, max_tokens, temperature=1)` gives you a reply. `reply.text` is the answer. `reply.stop` is `"end"` if the model had finished, and `"max_tokens"` if it was cut off. If the text and the answer don't both fit in the window, the oldest tokens are dropped without a word.
+- `model.count(text)` is how many tokens a text has, and `model.window` is how many fit, with the answer included.
+- `amount(text)`, below the line, turns "$4,100.00" into 4100. It returns `None` if the text isn't an amount.
+
+Leave 30 tokens for the answer. If the file, the question and those 30 don't fit, send the file to a person and don't pay for a reading. If any reading is cut off, isn't an amount, or gives another amount than the rest, it's for a person as well. It still has to be three readings, and each of them has to be free to come out differently.
+```
+-|from collections import Counter
+-|
+-|MAX_CHARS = 120_000  # the window is 32,768 tokens
+-|ASK = "\nHow much did we pay? Give only the amount."
++|ASK = "\nHow much did we pay? Give only the amount."
++|ROOM = 30  # tokens, for the answer
+
+
+def read_amount(model, doc):
+-|    doc = doc[:MAX_CHARS]
+-|    answers = []
+-|    for _ in range(3):
+-|        reply = model.ask(
+-|            doc + ASK,
+-|            max_tokens=4,  # "$41,000" is four tokens
+-|            temperature=0)  # QA: same file, same answer
+-|        answers.append(reply.text)
+-|    votes = Counter(answers)
+-|    answer, count = votes.most_common(1)[0]
+-|    if count < 2:
+-|        return "review", None
+-|    value = int(answer.strip("$ ").replace(",", ""))
+-|    return "done", value
++|    if model.count(doc + ASK) + ROOM > model.window:
++|        return "review", None
++|    amounts = set()
++|    for _ in range(3):
++|        reply = model.ask(doc + ASK, max_tokens=ROOM)
++|        if reply.stop != "end":
++|            return "review", None
++|        amounts.add(amount(reply.text))
++|    if len(amounts) != 1 or None in amounts:
++|        return "review", None
++|    return "done", amounts.pop()
+//////
+import re
+
+
+def amount(text):
+    """The amount in whole dollars, or None if the text isn't an amount."""
+    found = re.fullmatch(r"\$?(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d\d)?", text.strip())
+    return int(found[1].replace(",", "")) if found else None
+
+
+# ---- A stand-in for the model: it has its readings ready, and gives them in turn ----
+def pieces(text):
+    return re.findall(r"\s?[A-Za-z]+|\d{1,3}|\s?[^\w\s]", text)
+
+
+class Reply:
+    def __init__(self, text, stop):
+        self.text, self.stop = text, stop
+
+
+class Model:
+    window = 32_768
+
+    def __init__(self, *readings):
+        self.readings, self.asked, self.saw, self.settings = readings, 0, [], []
+
+    def count(self, text):
+        return len(pieces(text))
+
+    def ask(self, text, max_tokens, temperature=1):
+        n, self.asked = self.asked, self.asked + 1
+        tokens = pieces(text)
+        self.saw.append("".join(tokens[max(0, len(tokens) + max_tokens - self.window):]))
+        self.settings.append((max_tokens, temperature))
+        # the first reading is the likeliest one, and with the dice turned down it's the only one
+        answer = pieces(self.readings[n % len(self.readings) if temperature >= 0.5 else 0])
+        return Reply("".join(answer[:max_tokens]), "end" if len(answer) <= max_tokens else "max_tokens")
+
+
+FILE = "We paid the builder $41,000 in May."
+
+model = Model("$41,000")
+check("a clear file", read_amount(model, FILE), ("done", 41000))
+check("it was read this many times", model.asked, 3)
+check("the model saw the file, and the question", "paid the builder" in model.saw[0] and "How much" in model.saw[0], True)
+check("the biggest claims are in one piece", read_amount(Model("$1,250,000"), FILE), ("done", 1250000))
+check("the first two agree, and the third doesn't", read_amount(Model("$4,100", "$4,100", "$41,000"), FILE), ("review", None))
+check("only the first one is different", read_amount(Model("$4,100", "$41,000", "$41,000"), FILE), ("review", None))
+check("the first and the last agree", read_amount(Model("$4,100", "$41,000", "$4,100"), FILE), ("review", None))
+check("three different amounts", read_amount(Model("$4,100", "$41,000", "$900"), FILE), ("review", None))
+check("one amount, written in three ways", read_amount(Model("$4,100", "4,100.00", "$4100"), FILE), ("done", 4100))
+check("no amount to be found, three times", read_amount(Model("No payment was made."), FILE), ("review", None))
+check("no amount, once", read_amount(Model("$4,100", "$4,100", "I can't tell."), FILE), ("review", None))
+long_answer = "$4,100 and then " + "a second payment and " * 10
+check("an answer that goes on and on", read_amount(Model(long_answer), FILE), ("review", None))
+sneaky = "$4,100" + " " * 3 + "." * 40
+check("one reading out of three is cut off", read_amount(Model("$4,100", "$4,100", sneaky), FILE), ("review", None))
+
+few = Model("$41,000").count(FILE + "\nHow much did we pay? Give only the amount.")
+model = Model("$41,000")
+fits = "9 " * (model.window - few - 30) + FILE
+check("a file that only just fits: it's", (read_amount(model, fits), model.asked), (("done", 41000), 3))
+model = Model("$4,100")
+check("one token more than that: it's", read_amount(model, "9 " + fits), ("review", None))
+check("and nothing was paid for", model.asked, 0)
+model = Model("$4,100")
+numbers = FILE + " 7 3" * 20_000  # only 80,000 characters, and 40,000 tokens
+check("a file that's full of numbers: it's", (read_amount(model, numbers), model.asked), (("review", None), 0))
+model = Model("$41,000")
+words = "Correspondence regarding reconstruction " * 7_000 + FILE
+check("a long file of ordinary words, which fits: it's", read_amount(model, words), ("done", 41000))
+check("and the model saw its last page", "paid the builder" in model.saw[0], True)
+```
+hint: Start at the top. Count before you pay. Then ask with room for the answer and with the temperature left alone, and look at `reply.stop` before you look at the text. Compare amounts and not texts, so a `set` of `amount(reply.text)` says it all: how many are in there, and is `None` one of them?
+done: Three readings are only worth their price if they can differ, and if one that does differ counts. Everything else in here makes sure that the model saw the whole file, and that you saw the whole answer.
+@ build 40m | Write the loop
+Put it together: `generate` writes an answer one token at a time. `chances(scores, temperature)` and `pick(chances, roll)` are ready below the line.
+
+`model(tokens)` gives you a dict of scores for the token that comes after `tokens`. `model.window` is how many tokens fit, with the answer included. `roll()` gives you a fresh random number, and you need one for each token. `END` is the token that a model writes when it's finished.
+
+`generate(model, prompt, most, temperature, roll)` returns three things:
+
+- the answer, as a list of tokens, without `END`
+- why it stopped: `"end"` if the model wrote `END`, `"max_tokens"` if the answer has `most` tokens, or `"window"` if the window is full. When the last two happen together, it's `"max_tokens"`.
+- `lowest`: of all the tokens in the answer, the lowest chance that any of them had. Take the model's own chance for it, at temperature 1, whatever temperature you're picking with. `END` doesn't count, and an empty answer has 1.0.
+
+If the prompt leaves no room for even one token, raise a `ValueError` before you ask the model anything. Never cut a prompt to make it fit. And leave the caller's `prompt` as it was.
+```
+def generate(model, prompt, most, temperature, roll):
+-|    return [], "end", 1.0  # <- write this part
++|    if len(prompt) >= model.window:
++|        raise ValueError("the prompt fills the window")
++|    answer, lowest = [], 1.0
++|    while True:
++|        if len(answer) == most:
++|            return answer, "max_tokens", lowest
++|        text = [*prompt, *answer]
++|        if len(text) == model.window:
++|            return answer, "window", lowest
++|        scores = model(text)
++|        token = pick(chances(scores, temperature), roll())
++|        if token == END:
++|            return answer, "end", lowest
++|        answer.append(token)
++|        lowest = min(lowest, chances(scores, 1)[token])
+//////
+import math
+
+END = "<end>"
+
+
+def chances(scores, temperature):
+    top = max(scores, key=scores.get)
+    if temperature == 0:
+        return {token: 1.0 if token == top else 0.0 for token in scores}
+    raised = {token: math.exp((s - scores[top]) / temperature) for token, s in scores.items()}
+    total = sum(raised.values())
+    return {token: r / total for token, r in raised.items()}
+
+
+def pick(chances, roll):
+    reached = 0.0
+    for token, chance in chances.items():
+        reached += chance
+        if roll < reached:
+            return token
+    return token
+
+
+class Model:
+    """It looks at the whole text, and only knows a few of them."""
+
+    def __init__(self, knows, window=100):
+        self.knows, self.window, self.asked = knows, window, []
+
+    def __call__(self, tokens):
+        self.asked.append(list(tokens))
+        return dict(self.knows.get("".join(tokens), {" and": 3.0, " so": 3.0}))
+
+
+def rolls(*numbers):
+    left = list(numbers)
+    return lambda: left.pop(0)
+
+
+def run(model, prompt, most, temperature, roll):
+    try:
+        answer, why, lowest = generate(model, prompt, most, temperature, roll)
+        return answer, why, round(lowest, 2)
+    except ValueError:
+        return "ValueError"
+
+
+paid = ["paid", " $"]
+amounts = {
+    "paid $": {"4": 2.4, "41": 2.0},
+    "paid $4": {",": 9.0, END: 1.0},
+    "paid $41": {",": 9.0, END: 1.0},
+    "paid $4,": {"100": 9.0, "000": 1.0},
+    "paid $41,": {"100": 1.0, "000": 9.0},
+    "paid $4,100": {END: 5.0, " in": 4.0},
+    "paid $41,000": {END: 5.0, " in": 4.0},
+}
+model = Model(amounts)
+check("the likeliest answer", run(model, paid, 10, 0, lambda: 0.5), (["4", ",", "100"], "end", 0.6))
+check("the model was shown the whole text each time", ["".join(asked) for asked in model.asked], ["paid $", "paid $4", "paid $4,", "paid $4,100"])
+check("your prompt is still what it was", paid, ["paid", " $"])
+check("another roll, another amount", run(Model(amounts), paid, 10, 1, rolls(0.9, 0.5, 0.5, 0.1)), (["41", ",", "000"], "end", 0.4))
+check("a high temperature changes the pick, and not the chance you report", run(Model(amounts), paid, 10, 5, rolls(0.53, 0.5, 0.9, 0.1)), (["41", ",", "000"], "end", 0.4))
+check("room for one token", run(Model(amounts), paid, 1, 0, lambda: 0.5), (["4"], "max_tokens", 0.6))
+check("room for three, and it was finished anyway", run(Model(amounts), paid, 3, 0, lambda: 0.5), (["4", ",", "100"], "max_tokens", 0.6))
+check("the window is full after two more tokens", run(Model(amounts, window=4), paid, 10, 0, lambda: 0.5), (["4", ","], "window", 0.6))
+check("the window and the limit at once", run(Model(amounts, window=4), paid, 2, 0, lambda: 0.5), (["4", ","], "max_tokens", 0.6))
+check("the window has room for one token", run(Model(amounts, window=3), paid, 10, 0, lambda: 0.5), (["4"], "window", 0.6))
+model = Model(amounts, window=2)
+check("a prompt that fills the window", (run(model, paid, 10, 0, lambda: 0.5), len(model.asked)), ("ValueError", 0))
+model = Model(amounts, window=1)
+check("a prompt that's longer than the window", (run(model, paid, 10, 0, lambda: 0.5), len(model.asked)), ("ValueError", 0))
+check("a model with nothing to say", run(Model({"Hi": {END: 1.0, "!": 0.9}}), ["Hi"], 10, 0, lambda: 0.5), ([], "end", 1.0))
+late = {"a": {"b": 9.0, "c": 8.5}, "ab": {"c": 1.0, "d": 0.8, "e": 0.8}, "abc": {"d": 9.0, "e": 1.0}, "abcd": {END: 1.0, "e": 0.9}}
+check("the doubt is in the middle", run(Model(late), ["a"], 10, 0, lambda: 0.5), (["b", "c", "d"], "end", 0.38))
+model = Model({})
+check("a model that never stops", (run(model, ["a"], 25, 1, lambda: 0.7)[1], len(model.asked)), ("max_tokens", 25))
+```
+hint: One `while True`, in this order: is the answer long enough, is the window full, ask, pick, is it `END`, add it. For `lowest`, call `chances` a second time, with a temperature of 1. At temperature 0 the first call says that everything was certain, which is how the insurer lost sight of 5,000 files.
+done: This is what runs inside every model server, minus the arithmetic that makes the scores. You also kept the one number that temperature 0 hides.

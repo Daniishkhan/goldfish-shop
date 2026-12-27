@@ -36,14 +36,15 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Out loud:** What's the difference between a model, a harness and a runtime? Our agent works in the demo and fails in production: where do you look first?
 - **In the wild:** LangGraph calls itself an orchestration framework and runtime for agents, and Temporal a platform for durable execution. Claude Code and Codex are harnesses. LangSmith does evals and tracing.
 
-### 2. One token at a time
+### 2. An answer is one roll of the dice
 *Tokens, probabilities, context and sampling.*
-- **Opener:** The same prompt, sent twice, gives two different answers. QA files it as a bug, and the test that compares the output with a fixed string fails every other run.
-- **Primitive:** The loop that picks the next token: scores, softmax, temperature, sampling.
-- **Sum:** If the model gives 99% to its top choice at every token, a 100-token answer follows the likeliest path from start to finish only 37% of the time.
-- **Exercises:** 1. Turn the temperature down until the output stops changing. 2. Find the bug in a softmax that adds up to more than one. 3. Build top-p sampling.
-- **Out loud:** Does temperature 0 give the same answer every time? What fills a context window, and what happens when it's full?
-- **In the wild:** Sampling settings differ from one provider to the next, and some newer models refuse them. The gateway in chapter 44 has to know.
+- **Opener:** An insurer has 100,000 claim files read three times each, and a person looks where the readings differ. Only 20 files do. An auditor checks 200 of the finished ones, and six amounts are wrong.
+- **Primitive:** The loop that picks the next token: scores, softmax, top-p, temperature, a roll of the dice. Readings that can disagree, and the model's own chances.
+- **Sum:** 100,000 claim files are read three times each, at temperature 0. The second and third readings cost $3,220, and they almost never disagree with the first, so 3,000 wrong amounts are marked as checked. With the dice left on, 3,600 files go to a person, and 1,624 wrong amounts are left.
+- **Exercises:** 1. Change the temperature until three readings can disagree. 2. Find the bugs in a softmax that adds up to more than one. 3. Build top-p and the roll. 4. Fix the pull request that reads each file three times. 5. Build the loop that writes an answer, with every way that it can stop.
+- **Out loud:** The same file sometimes gives two different amounts: what do you do? What fills a context window, and what happens when it's full?
+- **In the wild:** The defaults differ from one system to the next, and so does the order in which they're applied. Claude's newest API version refuses a temperature, and newer Gemini models ignore it. The gateway in chapter 44 has to know.
+- **Paper:** *The Curious Case of Neural Text Degeneration* (Holtzman et al., 2019): it introduced top-p, and found that always going for the likeliest text makes it bland and repetitive.
 
 ### 3. Meaning as coordinates
 *Embeddings and nearest neighbours.*
@@ -610,6 +611,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 
 | Chapter | Paper or essay | The one idea, or the number |
 | --- | --- | --- |
+| 2 | *The Curious Case of Neural Text Degeneration* (Holtzman et al., 2019) | Top-p, under the name nucleus sampling. The likeliest text is bland, and repeats itself |
 | 4 | *Attention Is All You Need* (Vaswani et al., 2017) | Every token looks at every other, and the price is quadratic |
 | 11, 54 | *DeepSeek-R1* (2025) | Reasoning trained by rewarding answers that check out, then distilled into small models |
 | 13 | *ReAct* (Yao et al., 2022) | Reasoning and acting in turns |
@@ -657,7 +659,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | Chapter | Words |
 | --- | --- |
 | 1 | model, harness, agent, worker, runtime, eval, AI engineer |
-| 2 | token, logit, temperature, softmax, sampling, context window, top-p sampling |
+| 2 | token, logit, temperature, softmax, sampling, context window, top-p sampling, greedy decoding, logprobs, top-k |
 | 3 | embedding, dot product, cosine similarity, nearest neighbour |
 | 4 | attention, attention head, causal mask, prefill, decode, KV cache |
 | 5 | type hint, boundary validation, dataclass |
