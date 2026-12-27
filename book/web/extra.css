@@ -45,3 +45,54 @@
   .steps li::before{content:"";position:absolute;left:.1rem;top:.98rem;width:.7rem;height:.7rem;border:2px solid var(--metal2);border-radius:50%} .steps .did-it{color:var(--ink)} .steps .did-it::before{background:var(--orange);border-color:var(--orange)} .steps b{color:var(--green);font-weight:600}
 }
 @media print{.wild,.aloud{break-inside:avoid}}
+
+/* ---------- A deep chapter ---------- */
+@layer parts{
+  .chapter h3{font-size:1.28em;font-weight:700;margin:2.1em 0 .6em} .ex h3,.play h3,.findings h3{margin-top:0}
+  .mins{font:500 1rem/1.4 var(--head);letter-spacing:0;color:var(--soft);white-space:nowrap;margin-left:.4em}
+  .task>:last-child{margin-bottom:0} .task ul{margin:.6em 0 1em}
+
+  /* The outline, beside the text when there's room for it */
+  .route{display:none}
+  @media(min-width:1300px){
+    .deep{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,var(--measure)) minmax(0,1fr)} .deep>article{grid-column:2;width:100%}
+    .route{display:block;grid-column:1;grid-row:1;justify-self:end;align-self:start;position:sticky;top:4.5rem;width:13.5rem;max-height:calc(100vh - 6rem);overflow-y:auto;margin:clamp(2rem,7vw,5rem) 3.75rem 0 1rem;font:500 .9375rem/1.35 var(--head)}
+    .route p{margin:0 0 .5rem;color:var(--soft)} .route ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)} .route li{margin:0;padding:0}
+    .route a{display:block;padding:.32rem .3rem .32rem .9rem;margin-left:-2px;border-left:2px solid transparent;color:var(--soft);text-decoration:none} .route a:hover{color:var(--ink)} .route a[aria-current]{color:var(--ink);font-weight:700;border-color:var(--orange)}
+  }
+
+  /* The pattern, on a card */
+  .pattern{margin:2.8em 0 2em;padding:1.5rem 1.6rem 1rem;border-radius:1.2rem;background:var(--ink);color:var(--page)} .pattern h2{margin:0 0 .9rem;font-size:1.5em}
+  .pattern dl{margin:0} .pattern dl>div{border-top:1px solid color-mix(in srgb,var(--page) 24%,transparent);padding:.75rem 0} .pattern dt{font:600 .9375rem/1.4 var(--head);opacity:.78} .pattern dd{margin:.15rem 0 0;font:500 1.0625rem/1.5 var(--head)}
+  @media(min-width:700px){.pattern dl>div{display:grid;grid-template-columns:10.5rem 1fr;gap:0 1.2rem}.pattern dd{margin:0}.pattern dt{padding-top:.08rem}}
+  .pattern .term{border-color:color-mix(in srgb,var(--page) 60%,transparent)} .pattern .term:hover{background:color-mix(in srgb,var(--page) 18%,transparent)}
+  .pattern code{background:color-mix(in srgb,var(--page) 16%,transparent);padding:.1em .3em;border-radius:.28em}
+
+  /* Pick one, and then see */
+  .pick{margin:1.8em 0} .pick>ol{list-style:none;margin:0;padding:0} .pick>ol>li{margin:0;padding:1.3rem 0 1.1rem;border-top:2px solid var(--line)} .pick .case{font-weight:600;margin:0 0 .8rem}
+  .options{display:flex;flex-wrap:wrap;gap:.45rem} .options button{border:2px solid var(--line);background:var(--raised);font:500 1rem/1.3 var(--head);padding:.55rem .85rem;border-radius:.7rem;min-height:2.75rem} .options button:hover{border-color:var(--metal2)}
+  .options [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--page)} .options .mine:not([aria-pressed=true]){border-color:var(--teal);border-style:dashed}
+  .why{margin-top:.7rem} .why summary{cursor:pointer;width:fit-content;font:600 1.0625rem/1.4 var(--head);color:var(--green);padding:.3rem 0} .why>div{padding:.3rem 0 0} .why .mine{font:700 1.0625rem/1.4 var(--head);margin:0 0 .35rem} .why>div>:last-child{margin-bottom:0}
+  .pick.live .why:not([open]){display:none} .pick.live .why summary{display:none}
+
+  /* Read this code */
+  .review{margin:1.7em 0 2.4em;counter-reset:ln} .review .code{margin:0} .review pre{padding:.75rem 0 1rem} .review pre code{display:block;width:max-content;min-width:100%}
+  .ln{display:inline-block;width:100%;padding:0 1.25rem 0 0;counter-increment:ln;white-space:pre} .ln::before{content:counter(ln);display:inline-block;width:2.9rem;margin-right:1rem;padding-right:.6rem;text-align:right;color:var(--soft);border-right:3px solid transparent;user-select:none;-webkit-user-select:none}
+  .review.live .ln{cursor:pointer} .review.live .ln:hover{background:color-mix(in srgb,var(--teal) 14%,transparent)} .ln[aria-selected=true]{background:color-mix(in srgb,var(--orange) 22%,transparent)} .ln[aria-selected=true]::before{border-color:var(--orange);color:var(--ink);font-weight:700}
+  .review pre:focus-visible{outline-offset:-3px} .review pre:focus-visible .at{box-shadow:inset 0 0 0 2px var(--teal)}
+  .marked{margin:.8rem 0;font:500 1.0625rem/1.45 var(--head);min-height:1.45em}
+  .findings{border:2px solid var(--green);border-radius:1rem} .findings summary{cursor:pointer;padding:.85rem 1.3rem;font:600 1.0625rem/1.4 var(--head);color:var(--green)} .findings>div{padding:0 1.3rem .3rem} .findings ol{list-style:none;margin:0;padding:0} .findings li{margin:0;padding:1.2rem 0 .3rem;border-top:1px solid var(--line)}
+  .findings h3{font-size:1.12em;margin:0 0 .25rem} .findings .at{display:flex;flex-wrap:wrap;gap:.2rem .9rem;margin:0 0 .6rem;font:500 1rem/1.4 var(--head);color:var(--soft)} .findings .must .at b{color:var(--stop)} .findings .later .at b{color:var(--hot)} .findings .fine .at b{color:var(--green)}
+  .findings .got .at::after{content:"You marked this";font-weight:700;color:var(--ink)}
+
+  /* In the interview */
+  .interview{margin:1.8em 0 2.4em} .interview blockquote{margin:0 0 1.2rem;font-size:1.08em;font-weight:500} .interview>ol{list-style:none;counter-reset:push;margin:0;padding:0} .interview>ol>li{counter-increment:push;margin:0;padding:0;border-top:2px solid var(--line)} .interview>ol>li:last-child{border-bottom:2px solid var(--line)}
+  .interview summary{cursor:pointer;display:grid;grid-template-columns:2rem 1fr;padding:.95rem 0;font:600 1.125rem/1.4 var(--head);list-style:none} .interview summary::-webkit-details-marker{display:none} .interview summary::before{content:counter(push);color:var(--hot);font-variant-numeric:tabular-nums} .interview summary:hover{color:var(--hot)}
+  .interview details>div{padding:0 0 .6rem 2rem} .interview .checking,.interview .weaker{font:500 1rem/1.5 var(--head);color:var(--soft);padding:.7rem 1rem;background:var(--pale);border-radius:.8rem} .interview .checking b,.interview .weaker b{display:block;color:var(--ink)} .interview .weaker{background:none;border:2px dashed var(--line)}
+  @media(max-width:620px){.interview details>div{padding-left:0}}
+}
+@media print{.route,.options{display:none}.pattern{background:none;color:inherit;border:2px solid var(--line)}}
+@layer play{
+  .bars.wide i{width:100%;background:linear-gradient(90deg,var(--teal) var(--w,0%),var(--orange) 0)}
+  .chart .hold{fill:none;stroke:var(--metal2);stroke-width:3} .chart .beat{fill:var(--metal2)} .chart .who{fill:var(--ink);font-weight:600} .play svg+.row{margin-top:.4rem} .play input:disabled{opacity:.4} .play label:has(input:disabled){color:var(--soft)}
+}

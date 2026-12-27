@@ -1,0 +1,77 @@
+@ number | Catch the rare failures
+Tool-error failures make up only 2% of traffic (20 out of 1,000 runs). Pure random sampling of 50 traces rarely catches more than one of them. Raise `ERROR_SLICE` on the marked line so at least 15 of the 50 sampled traces come from the rare error bucket (using stratified sampling).
+```
+-|ERROR_SLICE = 1  # <- change this number
++|ERROR_SLICE = 15  # <- change this number
+TOTAL_SAMPLE = 50
+
+error_pool = [f"err-{i}" for i in range(20)]
+normal_pool = [f"ok-{i}" for i in range(980)]
+
+sample = error_pool[:ERROR_SLICE] + normal_pool[: TOTAL_SAMPLE - ERROR_SLICE]
+print(f"sampled {len(sample)} traces, including {sum(x.startswith('err-') for x in sample)} tool errors")
+//////
+check("sample size stays 50", len(sample), 50)
+check("cannot exceed pool of 20 errors", ERROR_SLICE <= len(error_pool), True)
+check("at least 15 rare error traces included", sum(x.startswith("err-") for x in sample) >= 15, True)
+check("still keeps normal runs to catch silent bugs", sum(x.startswith("ok-") for x in sample) >= 20, True)
+```
+hint: Set `ERROR_SLICE` between `15` and `20` (for example `15`).
+done: Stratified sampling guarantees your weekly 50-trace read inspects enough rare failures without blinding you to normal runs.
+@ bug | When happy users look unhappy
+This detector flags every short session (`turns == 1`) as a user abandonment failure, so customers who got a fast right answer on the first try look like broken runs. Fix `is_likely_failure` so a single-turn session counts as a failure *only* if the user escalated to a human or re-asked, not when they left satisfied.
+```
+def is_likely_failure(session: dict) -> bool:
+-|    return session["turns"] == 1 or session["reasked"] or session["escalated"]
++|    return session["reasked"] or session["escalated"]
+//////
+happy_quick = {"turns": 1, "reasked": False, "escalated": False}
+silent_reask = {"turns": 3, "reasked": True, "escalated": False}
+gave_up_to_human = {"turns": 1, "reasked": False, "escalated": True}
+normal_chat = {"turns": 2, "reasked": False, "escalated": False}
+
+check("happy one-turn answer is NOT a failure", is_likely_failure(happy_quick), False)
+check("quiet re-ask IS a failure", is_likely_failure(silent_reask), True)
+check("escalation IS a failure", is_likely_failure(gave_up_to_human), True)
+check("normal chat is NOT a failure", is_likely_failure(normal_chat), False)
+```
+hint: Remove `session["turns"] == 1`—a quick exit after one answer usually means the user got what they came for.
+done: Never treat a fast session as failure without a real negative signal like a re-ask or escalation.
+@ build | Promote a trace
+Write `promote(trace)`. Given a production trace dict with `"id"`, `"customer"`, `"prompt"`, and `"expected"`, return a new regression task dict with keys `"id"` (`"reg-" + trace["id"]`), `"prompt"`, `"expected"`, and `"source": "production"`. Before storing `"prompt"`, replace all email addresses with `"[EMAIL]"`, all phone numbers matching `r"\+?\d[\d\s-]{7,}\d"` with `"[PHONE]"`, and occurrences of `trace["customer"]` (if non-empty) with `"[CUSTOMER]"`.
+```
+import re
+
+
+def promote(trace: dict) -> dict:
+-|    return {}  # <- write this part
++|    prompt = trace["prompt"]
++|    prompt = re.sub(r"[\w.+-]+@[\w-]+\.[\w.-]+", "[EMAIL]", prompt)
++|    prompt = re.sub(r"\+?\d[\d\s-]{7,}\d", "[PHONE]", prompt)
++|    if trace.get("customer"):
++|        prompt = prompt.replace(trace["customer"], "[CUSTOMER]")
++|    return {
++|        "id": f"reg-{trace['id']}",
++|        "prompt": prompt,
++|        "expected": trace["expected"],
++|        "source": "production",
++|    }
+//////
+raw = {
+    "id": "tr_108",
+    "customer": "Tariq Mansour",
+    "prompt": "Tariq Mansour here (tariq@acme.ae, +971 50 123 4567). Cancel order 901.",
+    "expected": "Cancel order 901",
+}
+task = promote(raw)
+check("task keys", sorted(task), ["expected", "id", "prompt", "source"])
+check("id prefixed", task["id"], "reg-tr_108")
+check("source tagged", task["source"], "production")
+check("customer name scrubbed", "Tariq Mansour" in task["prompt"], False)
+check("email scrubbed", "tariq@acme.ae" in task["prompt"], False)
+check("phone scrubbed", "4567" in task["prompt"], False)
+check("core request kept", "Cancel order 901" in task["prompt"], True)
+check("placeholders used", task["prompt"], "[CUSTOMER] here ([EMAIL], [PHONE]). Cancel order 901.")
+```
+hint: Use `re.sub` for email and phone first, then `.replace(trace["customer"], "[CUSTOMER]")`, and return the four-key dictionary.
+done: Every promoted failure locks the bug out for good without leaking customer details into your repo.

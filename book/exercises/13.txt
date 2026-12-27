@@ -1,0 +1,94 @@
+@ number | Stop the runaway loop
+The good run needs 4 steps to inspect two files and reply. The lost run tries the same lookup forever. Change `MAX_STEPS` so that the good run finishes and the lost run stops before step 10.
+```
+from fake_model import FakeModel, call
+
+-|MAX_STEPS = 2  # <- change this number
++|MAX_STEPS = 6  # <- change this number
+
+
+def run(model):
+    messages = [{"role": "user", "content": "check config"}]
+    for step in range(1, MAX_STEPS + 1):
+        reply = model.ask(messages)
+        if not reply.tool_calls:
+            return ("finished", step)
+        messages.append({"role": "assistant", "content": reply.tool_calls[0].name})
+        messages.append({"role": "user", "content": "missing"})
+    return ("out_of_steps", MAX_STEPS)
+//////
+good = FakeModel(
+    call("read", path="a.py"),
+    call("read", path="b.py"),
+    call("read", path="c.py"),
+    "All three checked.",
+)
+lost = FakeModel(*(call("read", path="missing.yml") for _ in range(20)))
+
+check("good job finishes", run(good), ("finished", 4))
+status, steps = run(lost)
+check("lost job stops", status, "out_of_steps")
+check("stops under 10 steps", steps < 10, True)
+```
+hint: The good run needs at least 4 steps, and the lost run must stop before step 10.
+done: A step budget has to sit above the longest normal run and well below an expensive runaway.
+@ bug | The unreachable exit
+The run has a dollar cap of `$0.20` (`max_cost = 0.20`), and each call costs `$0.05`. Yet a run that keeps looping hits `out_of_steps` at 6 steps (`$0.30`) instead of `out_of_money`. Find and fix the bug so the money exit works.
+```
+from fake_model import FakeModel, call
+
+
+def run_budget(model, max_steps=6, max_cost=0.20):
+    messages = [{"role": "user", "content": "investigate"}]
+    cost = 0.0
+    for step in range(1, max_steps + 1):
+        reply = model.ask(messages)
+        cost += 0.05
+        if not reply.tool_calls:
+            return ("finished", round(cost, 2))
+        messages.append({"role": "assistant", "content": reply.tool_calls[0].name})
+        messages.append({"role": "user", "content": "not found"})
+-|        if cost >= max_cost and step > max_steps:
++|        if round(cost, 6) >= max_cost:
+            return ("out_of_money", round(cost, 2))
+    return ("out_of_steps", round(cost, 2))
+//////
+looping = FakeModel(*(call("search", q="config") for _ in range(10)))
+check("stops on money cap", run_budget(looping), ("out_of_money", 0.20))
+
+quick = FakeModel(call("search", q="config"), "Found it.")
+check("quick run still finishes", run_budget(quick), ("finished", 0.10))
+```
+hint: Look closely at the condition on the `out_of_money` check inside the `for step in range(1, max_steps + 1)` loop: can `step > max_steps` ever be true? Also watch out for floating-point addition like `0.05 + 0.05 + 0.05 + 0.05`.
+done: Dead exit conditions look fine in code review and only show up when a run blows its budget. Always test every exit path directly.
+@ build | Catch a loop going in circles
+Write `is_stuck(history, limit=3)`, which returns `True` if the last `limit` tool calls in `history` are all the exact same `(name, arguments)` pair. Ignore differences in dictionary key order, and return `False` if fewer than `limit` calls have happened.
+```
+def is_stuck(history: list[tuple[str, dict]], limit: int = 3) -> bool:
+-|    return False  # <- write this part
++|    if len(history) < limit:
++|        return False
++|    tail = [(name, tuple(sorted(args.items()))) for name, args in history[-limit:]]
++|    return len(set(tail)) == 1
+//////
+check("too short", is_stuck([("read", {"p": "a"}), ("read", {"p": "a"})]), False)
+check("three identical", is_stuck([("read", {"p": "a"})] * 3), True)
+check("same args, different key order", is_stuck([
+    ("edit", {"a": 1, "b": 2}),
+    ("edit", {"b": 2, "a": 1}),
+    ("edit", {"a": 1, "b": 2}),
+]), True)
+check("different args", is_stuck([
+    ("read", {"p": "a.py"}),
+    ("read", {"p": "b.py"}),
+    ("read", {"p": "c.py"}),
+]), False)
+check("broke the streak", is_stuck([
+    ("read", {"p": "a"}),
+    ("read", {"p": "a"}),
+    ("write", {"p": "b"}),
+    ("read", {"p": "a"}),
+]), False)
+```
+hint: Turn each `(name, args)` in `history[-limit:]` into `(name, tuple(sorted(args.items())))` so dictionaries with the same keys compare equal, then check if all `limit` items match.
+done: Comparing exact `(tool, arguments)` pairs stops stuck loops in three turns instead of three hundred, while letting real multi-file work carry on.

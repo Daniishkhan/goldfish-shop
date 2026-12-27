@@ -1,0 +1,72 @@
+@ number 5m | One more try
+Two tries aren't enough. Set `TRIES` to 3.
+```
+-|TRIES = 2  # <- change this number
++|TRIES = 3  # <- change this number
+//////
+check("three tries", TRIES, 3)
+```
+hint: It's one more than 2.
+done: Three.
+@ fill 10m | Look first
+Write `start`. It gives back `False` for a job that's done.
+```
+def start(job: str, done: list[str]) -> bool:
+-|    return True  # <- change this line
++|    return job not in done
+//////
+check("a new job", start("a", []), True)
+check("an old one", start("a", ["a"]), False)
+```
+hint: `in` looks through a list.
+done: Look before you start.
+@ bug 20m | Fix the worker
+This is the worker that you've just reviewed. Fix it, so that:
+
+- a job is only done once
+- an error isn't hidden, even if it's a strange one, and even if the line that says so is a long one that has to be wrapped
+
+The *checks* try both.
+```
+import sqlite3
+
+LIMIT_SECONDS = 30
+
+sql = """
+    SELECT id FROM jobs
+    WHERE state = 'queued'
+"""
+
+
+def work(job: str, done: list[str], act) -> bool:
+    print("starting", job)
+    try:
+        if job in done:
+            return False
+-|        act(job)
++|        act(job)  # tell the caller if it goes wrong
+        done.append(job)
+        return True
+    except Exception:
+-|        return True
++|        return False
+//////
+def broken(job):
+    raise RuntimeError("no")
+
+
+check("an error", work("a", [], broken), False)
+```
+hint: What does it say when `act` goes wrong?
+done: An error is an answer too.
+@ build 45m | The whole thing
+Write `add`.
+```
+def add(a: int, b: int) -> int:
+-|    return 0  # <- write this part
++|    return a + b
+//////
+check("a sum", add(1, 2), 3)
+```
+hint: `+`
+done: That's all of it.

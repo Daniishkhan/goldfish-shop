@@ -9,7 +9,7 @@ ${lane('Worker 2', [['old', 'look up order', 'from history'], ['old', 'choose am
 export function home({ info, parts, chapters, written, exercises, jobs, urlOf, q }) {
   const first = written[0], start = first ? `<a class="start" href="@/${urlOf(first)}">Start with chapter ${first.n}</a> ` : '';
   const row = c => c.md
-    ? `<li><a href="@/${urlOf(c)}" data-n="${c.n}"><span class="num">${c.n}</span><span class="t">${q(c.title)}</span><span class="s">${q(c.sub)}</span><span class="bits" aria-hidden="true"><i></i><i></i><i></i></span></a></li>`
+    ? `<li><a href="@/${urlOf(c)}" data-n="${c.n}"><span class="num">${c.n}</span><span class="t">${q(c.title)}</span><span class="s">${q(c.sub)}</span><span class="bits" aria-hidden="true">${'<i></i>'.repeat(exercises.filter(e => e.ch == c.n).length || 3)}</span></a></li>`
     : `<li class="soon"><span class="num">${c.n}</span><span class="t">${q(c.title)}<span class="hid">, not written yet</span></span><span class="s">${q(c.sub)}</span></li>`;
   const bands = parts.map(p => {
     const k = p.chapters.filter(c => c.md).length, all = p.chapters.length;

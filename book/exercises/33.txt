@@ -1,0 +1,59 @@
+@ number | Four limits for a ten-minute job
+A healthy indexing job runs in 10 minutes (600 seconds), needs up to 1 minute in the queue, should allow one retry, and should notice a silent hang within 30 seconds. Right now `LIMITS` has only a huge `start_to_close` and no useful `heartbeat`. Change that one line so all four limits fit.
+```
+-|LIMITS = {"schedule_to_start": 5, "start_to_close": 7200, "schedule_to_close": 7200, "heartbeat": 7200}  # <- change this line
++|LIMITS = {"schedule_to_start": 60, "start_to_close": 720, "schedule_to_close": 1500, "heartbeat": 30}  # <- change this line
+
+print("limits:", LIMITS)
+//////
+check("queue allowance >= 60s", LIMITS["schedule_to_start"] >= 60, True)
+check("single attempt fits 10 min (> 600s, <= 900s)", 600 < LIMITS["start_to_close"] <= 900, True)
+check("whole job allows a retry (> 2 * start_to_close)", LIMITS["schedule_to_close"] > 2 * LIMITS["start_to_close"], True)
+check("heartbeat catches stalls fast (<= 30s)", 0 < LIMITS["heartbeat"] <= 30, True)
+```
+hint: Give `schedule_to_start` at least 60, `start_to_close` a little over 600 (say 720), `schedule_to_close` more than double `start_to_close` (say 1500), and `heartbeat` 30.
+done: Four independent limits let a healthy 10-minute job retry once while catching a silent stall in 30 seconds.
+@ bug | Beating after the work stopped
+This runner sends a heartbeat on every tick of the loop—even when `step_done` is `False` because the indexer is wedged. Fix the marked line so it only sends a heartbeat when work actually moved forward.
+```
+def run_ticks(work_ticks):
+    beats = []
+    for tick, step_done in enumerate(work_ticks, 1):
+        if step_done:
+            pass  # real work completed
+-|        beats.append(tick)  # <- fix: only heartbeat when step_done is True
++|            beats.append(tick)  # <- fixed: only heartbeat when step_done is True
+    return beats
+//////
+# 2 ticks of work, then 4 ticks stuck
+beats = run_ticks([True, True, False, False, False, False])
+print("beats recorded:", beats)
+check("heartbeats stop when work stops", beats, [1, 2])
+```
+hint: Indent `beats.append(tick)` under `if step_done:` (and remove the `pass` if you like).
+done: A heartbeat from a background timer lies about health; beating from inside the work loop tells the truth.
+@ build | Clean up when cancelled
+Write `index_docs(docs, cancel_at, cleanup)`. It iterates over `docs` (keeping a count `done` starting at 0). Before processing doc index `i` (0-based), if `i == cancel_at`, call `cleanup(done)` and return `("cancelled", done)`. Otherwise process the doc (`done += 1`). If all docs finish without cancelling, return `("finished", done)`.
+```
+def index_docs(docs: list[str], cancel_at: int | None, cleanup) -> tuple[str, int]:
+-|    return ("", 0)  # <- write this part
++|    done = 0
++|    for i, _doc in enumerate(docs):
++|        if cancel_at is not None and i == cancel_at:
++|            cleanup(done)
++|            return ("cancelled", done)
++|        done += 1
++|    return ("finished", done)
+//////
+cleaned = []
+docs = ["a.pdf", "b.pdf", "c.pdf", "d.pdf"]
+
+check("cancels mid-way", index_docs(docs, 2, cleaned.append), ("cancelled", 2))
+check("ran cleanup with progress", cleaned, [2])
+
+cleaned.clear()
+check("finishes without cancel", index_docs(docs, None, cleaned.append), ("finished", 4))
+check("no cleanup needed on finish", cleaned, [])
+```
+hint: Loop with `for i, _doc in enumerate(docs):`. Check `i == cancel_at` before incrementing `done`, call `cleanup(done)` and return `("cancelled", done)`.
+done: Cooperative cancellation lets a long job save its progress and release handles before exiting.

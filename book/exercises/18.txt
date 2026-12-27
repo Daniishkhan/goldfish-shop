@@ -1,0 +1,101 @@
+@ number | Offload large tool outputs
+Ten tool results of 15,000 tokens each are piling up inside the conversation, costing 150,000 tokens per turn. Short outputs (like `"3 passed"`, 20 tokens) should stay inline so the model sees them at once. Change `OFFLOAD_AT` so the large build logs (2,500+ tokens) are saved to files while the short outputs (<= 250 tokens) remain inline.
+```
+-|OFFLOAD_AT = 50_000  # <- change this number
++|OFFLOAD_AT = 500  # <- change this number
+
+
+def record_outputs(outputs: list[tuple[str, int]]) -> tuple[int, int]:
+    """Returns (inline_tokens, offloaded_count), replacing offloaded items with 200-token notes."""
+    inline = 0
+    offloaded = 0
+    for _, tok in outputs:
+        if tok > OFFLOAD_AT:
+            inline += 200
+            offloaded += 1
+        else:
+            inline += tok
+    return inline, offloaded
+//////
+outputs = [
+    ("test summary", 120),
+    ("file snippet", 250),
+    ("build log A", 2_500),
+    ("build log B", 15_000),
+]
+inline_tokens, offloaded = record_outputs(outputs)
+print(f"inline={inline_tokens}, offloaded={offloaded}")
+check("both large logs offloaded", offloaded, 2)
+check("short outputs stay inline and large become 200-token notes", inline_tokens, 120 + 250 + 200 + 200)
+```
+hint: Pick a threshold strictly between `250` (the largest short snippet) and `2_500` (the smallest big log).
+done: Writing a short pointer for anything above a few hundred tokens keeps raw build logs out of every future step while keeping small results instant to read.
+@ bug | Compaction dropped the open question
+When the history grows too long, `compact_history` summarises older messages—and throws away unresolved questions that were flagged in `open_questions`. Fix `compact_history` so every open question is pinned alongside `goal` and preserved verbatim in the compacted output.
+```
+def compact_history(goal: str, messages: list[str], open_questions: list[str]) -> list[str]:
+    pinned = [f"GOAL: {goal}"]
+-|    summary = f"SUMMARY: compressed {len(messages[:-2])} earlier messages"
+-|    return pinned + [summary] + messages[-2:]
++|    for q in open_questions:
++|        pinned.append(f"OPEN: {q}")
++|    summary = f"SUMMARY: compressed {len(messages[:-2])} earlier messages"
++|    return pinned + [summary] + messages[-2:]
+//////
+msgs = ["turn 1", "turn 2", "turn 3", "turn 4", "turn 5"]
+questions = ["Should refunds over $100 wait for finance?", "Which currency?"]
+out = compact_history("Handle ticket 812", msgs, questions)
+
+check("keeps goal", out[0], "GOAL: Handle ticket 812")
+check("keeps both open questions", all(any(q in item for item in out) for q in questions), True)
+check("keeps last 2 turns", out[-2:], ["turn 4", "turn 5"])
+```
+hint: Add each item from `open_questions` into `pinned` before building the returned list.
+done: Pinned fields—the goal, hard rules, and open questions—belong outside the free-text summary so compaction can never round them off.
+@ build | Compact within a token budget
+Write `compact(goal, steps, budget)`.
+Each item in `steps` is `(step_text, token_count)`. You MUST always keep `goal` (costing `goal_tokens = max(1, len(goal) // 4)`) and the last 3 steps in `steps` intact.
+With whatever tokens remain inside `budget`, pack as many earlier steps as fit—walking backwards from the most recent earlier step—stopping before adding a step would exceed `budget`. Return a list of strings: `[goal]` followed by the kept earlier steps (in their original chronological order) followed by the last 3 steps.
+```
+def compact(goal: str, steps: list[tuple[str, int]], budget: int) -> list[str]:
+-|    return []  # <- write this part
++|    goal_tokens = max(1, len(goal) // 4)
++|    tail = steps[-3:]
++|    older = steps[:-3]
++|    used = goal_tokens + sum(tok for _, tok in tail)
++|    kept_older = []
++|    for text, tok in reversed(older):
++|        if used + tok <= budget:
++|            kept_older.insert(0, text)
++|            used += tok
++|        else:
++|            break
++|    return [goal] + kept_older + [text for text, _ in tail]
+//////
+goal = "Migrate billing service cleanly"  # 31 chars -> 7 tokens
+steps = [
+    ("step 1: old scan", 50),
+    ("step 2: schema check", 30),
+    ("step 3: fixed tax", 20),
+    ("step 4: edited routes", 25),
+    ("step 5: ran tests", 25),
+    ("step 6: checked diff", 20),
+]
+# goal (7) + last 3 (70) = 77. Budget 110 leaves 33 tokens: step 3 (20) fits, step 2 (30) doesn't.
+check("fits goal, step 3, and last 3", compact(goal, steps, 110), [
+    goal,
+    "step 3: fixed tax",
+    "step 4: edited routes",
+    "step 5: ran tests",
+    "step 6: checked diff",
+])
+# Tight budget still keeps goal and last 3
+check("tight budget preserves tail", compact(goal, steps, 80), [
+    goal,
+    "step 4: edited routes",
+    "step 5: ran tests",
+    "step 6: checked diff",
+])
+```
+hint: Reserve `goal_tokens + sum(tok for _, tok in tail)` first, then iterate over `reversed(steps[:-3])`, prepending steps that still fit within `budget` and breaking as soon as one doesn't.
+done: Protecting the goal and the working tail first guarantees a bounded prompt even when a long run produces noisy middle steps.

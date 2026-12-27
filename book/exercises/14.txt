@@ -1,0 +1,88 @@
+@ number | Enough tries to clear 95%
+A model gets each attempt right 65% of the time (`right = 0.65`) and your verifier is strict (misses nothing). Change `TRIES` to the smallest integer that brings the overall pass rate to at least 95%.
+```
+RIGHT = 0.65
+-|TRIES = 2  # <- change this number
++|TRIES = 3  # <- change this number
+
+pass_rate = 1 - (1 - RIGHT) ** TRIES
+print(f"{TRIES} tries: {pass_rate:.1%} pass")
+//////
+check("integer >= 1", isinstance(TRIES, int) and TRIES >= 1, True)
+check("at least 95% pass", pass_rate >= 0.95, True)
+prev_rate = 1 - (1 - RIGHT) ** (TRIES - 1)
+check("one fewer try is below 95%", prev_rate < 0.95, True)
+```
+hint: With 2 tries, `1 - 0.35**2` is `87.8%`. Try one more.
+done: Three retries lift a 65% single-shot model past 95%—as long as the verifier catches mistakes and each failure teaches the next try.
+@ bug | Guard the tests
+A coding agent tried to fix a billing bug, modified `tests/test_billing.py`, and reported a clean pass. Fix `allowed_edit(path)` so edits inside `tests/` (or any file starting with `test_`) are refused, while normal source files are allowed.
+```
+def allowed_edit(path: str) -> bool:
+    clean = path.lstrip("./")
+-|    return clean.endswith(".py")
++|    name = clean.rsplit("/", 1)[-1]
++|    if clean.startswith("tests/") or name.startswith("test_"):
++|        return False
++|    return clean.endswith(".py")
+//////
+check("source file allowed", allowed_edit("src/billing.py"), True)
+check("root source file allowed", allowed_edit("app.py"), True)
+check("tests folder blocked", allowed_edit("tests/test_billing.py"), False)
+check("dot-slash tests blocked", allowed_edit("./tests/helpers.py"), False)
+check("top-level test file blocked", allowed_edit("test_refund.py"), False)
+check("non-python blocked", allowed_edit("README.md"), False)
+```
+hint: Check both whether the relative path begins with `"tests/"` and whether the filename begins with `"test_"`.
+done: A verifier is only as honest as its boundaries. Keep test files read-only to the agent or restore them before running checks.
+@ build | Verify and return only the first failure
+Write `verify_loop(attempt, checks, tries)`, where `attempt(feedback)` is a callable returning candidate code (receiving `None` on try 1, or the previous failure message on later tries), `checks` is an ordered list of `(name, fn)` pairs returning `""` on pass or an error string on failure, and `tries` is the maximum attempts.
+
+Stop as soon as all checks pass and return `("passed", attempt_number, code)`. Otherwise, pass ONLY the first failing check formatted as `f"{name}: {err}"` into the next `attempt(...)`. If all `tries` fail, return `("failed", tries, last_error)`.
+```
+def verify_loop(attempt, checks, tries: int):
+-|    return ("failed", 0, "")  # <- write this part
++|    feedback = None
++|    last_error = ""
++|    for n in range(1, tries + 1):
++|        code = attempt(feedback)
++|        last_error = ""
++|        for name, fn in checks:
++|            err = fn(code)
++|            if err:
++|                last_error = f"{name}: {err}"
++|                break
++|        if not last_error:
++|            return ("passed", n, code)
++|        feedback = last_error
++|    return ("failed", tries, last_error)
+//////
+seen_feedback = []
+
+
+def make_attempt(replies):
+    it = iter(replies)
+
+    def attempt(feedback):
+        seen_feedback.append(feedback)
+        return next(it)
+
+    return attempt
+
+
+checks = [
+    ("parse", lambda s: "" if "def " in s else "missing def"),
+    ("types", lambda s: "" if "-> int" in s else "missing -> int"),
+    ("tests", lambda s: "" if "return 1" in s else "expected 1"),
+]
+
+res1 = verify_loop(make_attempt(["bad", "def f(): pass", "def f() -> int: return 1"]), checks, 3)
+check("passes on try 3", res1, ("passed", 3, "def f() -> int: return 1"))
+check("only first failure sent", seen_feedback, [None, "parse: missing def", "types: missing -> int"])
+
+seen_feedback.clear()
+res2 = verify_loop(make_attempt(["bad", "still bad"]), checks, 2)
+check("fails after max tries", res2, ("failed", 2, "parse: missing def"))
+```
+hint: Track `feedback = None` before the loop. Inside `for n in range(1, tries + 1):`, loop over `checks` and `break` on the first non-empty error string.
+done: Short-circuiting on the first failure keeps expensive checks from running on broken syntax and keeps the model focused on one fix at a time.

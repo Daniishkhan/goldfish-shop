@@ -5,16 +5,33 @@
 
 CURRICULUM.md quotes these lines word for word, and tools/check.py makes sure that it does.
 Where a sum needs an assumption (a price, a speed), the line says so.
+
+A deep chapter has more numbers than one. They're in ALSO, in the words that the chapter uses, and
+tools/check.py looks for each of them in the chapter. So if you change an assumption, it tells you
+which sentences are now wrong.
 """
 
 import math
 import sys
 
 SUMS: dict[int, str] = {}
+ALSO: dict[int, list[str]] = {}
 
 
 def pct(x: float, digits: int = 0) -> str:
     return f"{100 * x:.{digits}f}%"
+
+
+def rounded(x: float, digits: int = 2) -> str:
+    """12,345 to two digits is 12,000."""
+    return f"{round(x, digits - 1 - math.floor(math.log10(x))):,.0f}"
+
+
+def likely(right: int, marked: int) -> tuple[float, float]:
+    """Where the real share probably is, after marking a sample (Wilson's interval, 95%)."""
+    p, z = right / marked, 1.96
+    middle, width = p + z * z / (2 * marked), z * math.sqrt(p * (1 - p) / marked + z * z / (4 * marked**2))
+    return (middle - width) / (1 + z * z / marked), (middle + width) / (1 + z * z / marked)
 
 
 def per_arm(p: float, q: float) -> int:
@@ -93,7 +110,34 @@ SUMS[37] = f"Temporal stops a history at 51,200 events and warns at 10,240. At a
 SUMS[38] = f"A 40-step agent inside one activity: a crash at step 40 throws away {40 - 1} finished steps. Make each step its own activity, and you lose one at most, for about {40 * 8} events."
 
 # Part 6
-SUMS[39] = f"The lease is 30 seconds. If 2% of 1,000 jobs run longer and nobody renews, {1000 * 2 // 100} jobs are done twice, and both workers report success."
+long_files = 2_000_000 * 2 // 100
+long_read, short_read = (70_000 * 2 + 1_000 * 10) / 1e6, (8_000 * 2 + 500 * 10) / 1e6  # at $2 and $10 a million tokens
+wasted, useful = long_files * 3 * long_read, (2_000_000 - long_files) * short_read
+SUMS[39] = f"A file takes 45 seconds to read, the lease is 30, and nobody renews it. After three tries the file is set aside: 3 answers paid for, and none kept. If 2% of 2 million files are that long, that's ${wasted:,.0f} for nothing, and {pct(wasted / (wasted + useful))} of the bill."
+short_files = 2_000_000 - long_files  # an ordinary one takes 20 seconds, and a long one 45
+weekend = (short_files * 20 + long_files * 45) / 300  # seconds, for 300 workers
+tokens_in, tokens_out = short_files * 8_000 + long_files * 70_000, short_files * 500 + long_files * 1_000
+once, to_a_person = useful + long_files * long_read, 1 - 0.99**12  # one quote in 100 isn't found, and a file has twelve
+low, high = likely(196, 200)
+ALSO[39] = [
+    f"{long_read * 100:.0f} cents a read",
+    f"{3 * long_files:,} of them, and not one crash",
+    f"{300 * 600 // 3 // 3:,} of them are dead",  # ten minutes, 300 workers, 3 seconds a try, 3 tries
+    f"about {rounded(tokens_out / 5 / weekend):} updates a second",  # one for each 5 tokens
+    f"Twelve of them are about {12 * 30} tokens, so they add ${2_000_000 * 12 * 30 * 10 / 1e6:,.0f}",
+    f"About {pct(to_a_person)} of them, or {rounded(2_000_000 * to_a_person, 3)} files",
+    f"that's {rounded(2_000_000 * to_a_person * 2 / 60)} hours, which is four people for a year",  # at 1,800 hours each
+    f"{2_000_000 * 12 // 100:,} fields. At 20 seconds each it's {rounded(2_000_000 * 12 / 100 * 20 / 3600)} hours",
+    f"somewhere between {pct(low)} and {pct(high)}",
+    f"only {pct(0.98**12)} of the finished files have no mistake in them, and about {rounded(short_files * (1 - 0.98**12))} have at least one",
+    f"about ${rounded(once / 2)} instead of ${rounded(once)}",
+    f"make {2_000_000 / weekend:.0f} claims a second",
+    f"{weekend / 3600:.0f} hours for 300 of them",
+    f"{tokens_in / weekend * 60 / 1e6:.0f} million tokens a minute",
+    f"{rounded(tokens_in / weekend, 3)} tokens a second",
+    f"files finished per hour against the {rounded(2_000_000 / weekend * 3600)}",
+    f"only six in every {6 * 2_000_000 // long_files} of those would be big files",
+]
 one_context = sum(10_000 * i for i in range(1, 21))
 SUMS[40] = f"One agent reads 20 reports of 10,000 tokens, and carries each one to the end: {one_context / 1e6:.1f} million tokens. Twenty helpers with a fresh context each, and 500 tokens back from each: {20 * 10_000 + 20 * 500:,} (no cache, and one step a report)."
 SUMS[41] = f"One customer queues 1,000 jobs, and then you arrive with one. First come, first served: you're number {1001:,}. One each in turn: you're second."
@@ -130,4 +174,4 @@ SUMS[60] = f"If one application in ten gets an answer, there's a {pct(0.9**8)} c
 if __name__ == "__main__":
     wanted = [int(a) for a in sys.argv[1:]] or sorted(SUMS)
     for number in wanted:
-        print(f"{number:>2}. {SUMS[number]}")
+        print(f"{number:>2}. {SUMS[number]}", *(f"    and: {line}" for line in ALSO.get(number, []) if len(wanted) == 1), sep="\n")

@@ -1,0 +1,129 @@
+@ number | Safe clock in the replay
+The workflow checks `real_clock()` directly. It runs at 10:00, crashes, and replays at 15:00—taking the wrong branch and failing. Swap the one marked line so the clock comes from `do("clock")` instead.
+```
+def make_runner(history, clock_hour):
+    pos = 0
+
+    def do(what):
+        nonlocal pos
+        if pos < len(history):
+            recorded, result = history[pos]
+            if recorded != what:
+                raise RuntimeError(f"mismatch: history has {recorded!r}, asked {what!r}")
+            pos += 1
+            return result
+        val = clock_hour if what == "clock" else f"ok:{what}"
+        history.append((what, val))
+        pos += 1
+        return val
+
+    return do
+
+
+def workflow(do, real_clock):
+-|    hour = real_clock()  # <- change this line
++|    hour = do("clock")  # <- change this line
+    if hour < 12:
+        return do("check_stock")
+    return do("email_only")
+//////
+history = []
+try:
+    first = workflow(make_runner(history, 10), lambda: 10)
+    replayed = workflow(make_runner(history[:1], 15), lambda: 15)
+except RuntimeError as err:
+    print("not yet  replay diverged:", err)
+    raise SystemExit(1)
+
+check("morning run", first, "ok:check_stock")
+check("afternoon replay matches morning", replayed, "ok:check_stock")
+```
+hint: Replace `real_clock()` with a call to `do("clock")` so the first run records the hour and replay reads it back.
+done: Putting the clock behind `do("clock")` freezes time for that step in every future replay.
+@ bug | Three things that won't replay
+This workflow reads the wall clock, picks a random shard and creates a trace ID directly instead of going through `do(...)`. On replay with a different clock, seed and ID counter, all three diverge. Fix the three marked lines so every one comes from `do(...)`.
+```
+def process_ticket(do, wall_clock, rand_shard, make_id):
+-|    hour = wall_clock()  # <- fix 1
+-|    shard = rand_shard()  # <- fix 2
+-|    trace = make_id()  # <- fix 3
++|    hour = do("clock")  # <- fix 1
++|    shard = do("shard")  # <- fix 2
++|    trace = do("id")  # <- fix 3
+    bucket = "morning" if hour < 12 else "afternoon"
+    return do(f"{bucket}:{shard}:{trace}")
+//////
+def replay(history, clock_val, shard_val, id_val):
+    pos = 0
+
+    def do(what):
+        nonlocal pos
+        if pos < len(history):
+            rec, res = history[pos]
+            if rec != what:
+                print(f"not yet  history had {rec!r}, code asked for {what!r}")
+                raise SystemExit(1)
+            pos += 1
+            return res
+        table = {"clock": clock_val, "shard": shard_val, "id": id_val}
+        res = table.get(what, f"done:{what}")
+        history.append((what, res))
+        pos += 1
+        return res
+
+    return process_ticket(do, lambda: clock_val, lambda: shard_val, lambda: id_val)
+
+
+history = []
+first = replay(history, 9, "s1", "id-1")
+second = replay(history[:3], 17, "s9", "id-99")
+check("morning result", first, "done:morning:s1:id-1")
+check("afternoon replay", second, "done:morning:s1:id-1")
+```
+hint: The replay harness feeds `"clock"`, `"shard"` and `"id"` when you ask `do(...)` for them.
+done: Clock, randomness and generated IDs are all external inputs to a workflow—record them once and replay them thereafter.
+@ build | Catch the mismatch
+Write `replay_step(history, index, asked, outside)`. Each item in `history` is `(recorded_what, recorded_result)`.
+
+If `index < len(history)`: check that `recorded_what == asked`. If they differ, raise `DeterminismError(f"history has {recorded_what!r} here, and the code asked for {asked!r}")`. Otherwise return `recorded_result`.
+
+If `index >= len(history)`: call `outside(asked)`, append `(asked, result)` to `history`, and return `result`.
+```
+class DeterminismError(Exception):
+    pass
+
+
+def replay_step(history: list[tuple[str, str]], index: int, asked: str, outside) -> str:
+-|    return ""  # <- write this part
++|    if index < len(history):
++|        recorded_what, recorded_result = history[index]
++|        if recorded_what != asked:
++|            raise DeterminismError(
++|                f"history has {recorded_what!r} here, and the code asked for {asked!r}"
++|            )
++|        return recorded_result
++|    result = outside(asked)
++|    history.append((asked, result))
++|    return result
+//////
+calls = []
+def outside(what):
+    calls.append(what)
+    return f"res:{what}"
+
+history = [("refund", "re_1")]
+check("matching replay", replay_step(history, 0, "refund", outside), "re_1")
+check("no external call on replay", len(calls), 0)
+
+check("new step after history", replay_step(history, 1, "email", outside), "res:email")
+check("appended to history", history, [("refund", "re_1"), ("email", "res:email")])
+
+try:
+    replay_step([("refund", "re_1")], 0, "email", outside)
+    check("mismatch raises DeterminismError", "did not raise", "DeterminismError")
+except DeterminismError as err:
+    msg = str(err)
+    check("error names both", "refund" in msg and "email" in msg, True)
+```
+hint: Look at `index < len(history)` first, unpack `(recorded_what, recorded_result)`, compare `recorded_what != asked`, and only call `outside(asked)` when past the end of `history`.
+done: Comparing what the history recorded against what the code asks for now turns silent data corruption into an immediate, loud failure.

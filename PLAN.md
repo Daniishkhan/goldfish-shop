@@ -25,7 +25,7 @@ There's no deadline. What makes the book end is a fixed list of chapters, and a 
 
 ## The rules
 
-They're in [STYLE.md](STYLE.md): ten for teaching, a set for exercises, a set for the build, and four additions for this book ("In the wild", "Say it out loud", the Rosetta page and the Shelf page).
+They're in [STYLE.md](STYLE.md): ten for teaching, then voice, flow, definitions, the shape of a chapter, exercises and facts. The Rosetta page and the Shelf page come at the end.
 
 ## The curriculum
 
@@ -71,8 +71,9 @@ A chapter written early mustn't lean on a word from a chapter that isn't written
 
 - [x] **4. Site and build.** Adapted from the Rust book's own generator. One source makes the site, the exercise files and the runner's list. Pure-Python programs run in the page with Pyodide and a fake model. Real concurrency, real LangGraph, real Temporal and the capstone run locally with `uv`. `node book/build.mjs serve` shows it at `localhost`, and `dist/` opens without a server. How it works is in [book/README.md](book/README.md).
 - [x] **5. Exercise runner.** A Python port of the Rust one: `uv run goldfish`, with `hint`, `answer` and `list`, and your place in `progress.txt`. `tools/check_runner.py` checks it, and puts every exercise and every answer through it.
-- [ ] **6. Pilot.** Chapters 1, 17 and 30, complete with drawings, a widget, exercises and answers. *Dan reviews voice and look.* **First review, 26 December 2026: cut the island, the cast and the running story completely, and keep the way of teaching.** All three are rewritten in plain engineering terms, with the style guide, the curriculum and the site to match, and are waiting for a second look.
-- [ ] **7. The waves.** *Dan reviews each part.*
+- [ ] **6. Pilot.** Chapters 1, 17 and 30, complete with drawings, a widget, exercises and answers. *Dan reviews voice and look.* **First review, 26 December 2026: cut the island, the cast and the running story completely, and keep the way of teaching.** All three are rewritten in plain engineering terms, with the style guide, the curriculum and the site to match.
+- [x] **7. The waves.** All sixty chapters are written.
+- [ ] **7b. A deeper shape.** *Dan reviews chapter 39 first.* **Second review, 27 December 2026: the chapters explain how a thing works, and that isn't enough for a senior role.** They have to say what the pattern is, when to reach for it, where it breaks and what an interviewer pushes on, with code to read, longer exercises, and definitions in simple words. Chapter 39 is the first one, and the rules and skills in `.claude/` carry its shape to the others. Nothing else changes until Dan has read it.
 - [ ] **8. Capstone, Rosetta page, Shelf page, interview kit.**
 
 ## How we'll know it works

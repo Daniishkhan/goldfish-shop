@@ -1,0 +1,710 @@
+@ number 5m | How long a silence?
+A worker renews its lease each time a piece of the answer arrives. Here are three healthy files, with the second at which each piece arrived. The lease is 10 seconds, so two of them are taken away from workers that are doing fine.
+
+Set `LEASE_SECONDS` so that every healthy worker keeps its file, and a crash is still noticed within 30 seconds.
+```
+-|LEASE_SECONDS = 10  # <- change this number
++|LEASE_SECONDS = 28  # <- change this number
+
+pieces = {
+    "3 pages": [4, 6, 8, 9],
+    "a bad scan": [14, 15, 19, 26],
+    "120 pages": [22, 25, 29, 31, 36, 45],
+}
+
+
+def longest_silence(times: list[int]) -> int:
+    starts = [0, *times]
+    return max(end - start for start, end in zip(starts, times))
+
+
+for name, times in pieces.items():
+    print(f"{name}: done after {times[-1]}s,",
+          f"longest silence {longest_silence(times)}s")
+//////
+lost = [name for name, times in pieces.items()
+        if longest_silence(times) >= LEASE_SECONDS]
+check("healthy files that are taken away", lost, [])
+check("a crash is noticed within 30 seconds", LEASE_SECONDS <= 30, True)
+```
+hint: The 120-page file takes 45 seconds. Does the lease have to be that long? Look at the other number that's printed.
+done: With renewals, a lease only has to outlast the longest silence, which here is the wait for the first piece. A 45-second file is safe on a lease of less than 30.
+@ bug 10m | The outage that killed healthy files
+`claim` has already added 1 to `attempts`, so this function only has to decide what happens next. It treats every failure alike. So an outage marks healthy files as `dead`, and a PDF that will never open gets tried three times.
+
+Give two kinds of failure their own way out:
+
+- `Overloaded`: the file goes back to `queued`, it gets its try back, and no worker may take it until `error.wait` seconds from `now`.
+- `ValueError`, which here means that the file will never open: it's `dead` at once.
+```
+class Overloaded(Exception):
+    def __init__(self, wait: int):
+        self.wait = wait  # in seconds, from the provider
+
+
+def after_failure(row, error, now):
++|    if isinstance(error, Overloaded):
++|        row["state"] = "queued"
++|        row["attempts"] -= 1
++|        row["run_after"] = now + error.wait
++|        return
++|    if isinstance(error, ValueError):
++|        row["state"] = "dead"
++|        return
+    row["state"] = "dead" if row["attempts"] >= 3 else "queued"
+//////
+def run(errors):
+    """One file. Each try fails with the next error in the list."""
+    row, now = {"state": "queued", "attempts": 0, "run_after": 0}, 0
+    for error in errors:
+        if row["state"] == "dead":
+            break
+        now = max(now, row["run_after"])
+        row["state"], row["attempts"] = "running", row["attempts"] + 1  # what claim does
+        after_failure(row, error, now)
+    return row["state"]
+
+
+busy, hopeless, strange = Overloaded(60), ValueError("the PDF won't open"), RuntimeError("never seen before")
+row = {"state": "running", "attempts": 1, "run_after": 0}
+after_failure(row, Overloaded(45), now=100)
+check("after one outage error", row, {"state": "queued", "attempts": 0, "run_after": 145})
+check("ten minutes of outage", run([busy] * 10), "queued")
+row = {"state": "running", "attempts": 1, "run_after": 0}
+after_failure(row, hopeless, now=100)
+check("after one PDF that won't open", row, {"state": "dead", "attempts": 1, "run_after": 0})
+check("a strange error, twice", run([strange] * 2), "queued")
+check("and a third time", run([strange] * 3), "dead")
+check("an outage on the third try", run([strange, strange, busy]), "queued")
+check("two strange errors, with an outage in between", run([strange, busy, busy, strange]), "queued")
+check("and then a third", run([strange, busy, busy, strange, strange]), "dead")
+```
+hint: Ask first which kind of error it is, with `isinstance`. An `Overloaded` changes three things in the row and a `ValueError` changes one. Both have to leave before the last line.
+done: Before you count a try, ask whether another one would help. An outage says nothing about the file. A PDF that won't open says it all the first time.
+@ fill 20m | Claim, renew and save
+Write the three functions that this chapter turns on, from memory if you can. The table is `jobs`, and its columns are `id`, `state`, `lease_until`, `token`, `attempts`, `run_after` and `answer`.
+
+- `claim` first marks a `running` file `dead` if its lease has run out and it has had 3 tries. Then it takes the lowest `id` that's either `queued`, with its `run_after` reached, or `running`, with its lease run out. It lends the file for 30 seconds, adds 1 to `token` and to `attempts`, and returns `(id, token)`, or `None` if there's nothing to take.
+- `renew` moves the deadline to 30 seconds from `now`.
+- `save` stores the answer and the new state.
+
+`renew` and `save` only touch a file that's `running` and has that `token`. They return `True` if it worked, and `False` if the worker has lost the file.
+
+Other workers are asking at the same moment, so look and change in one query, and never in two.
+```
+def claim(db, now):
+-|    return None  # <- write this part
++|    db.execute("""
++|        UPDATE jobs SET state = 'dead'
++|        WHERE state = 'running' AND lease_until <= ?
++|          AND attempts >= 3
++|    """, (now,))
++|    return db.execute("""
++|        UPDATE jobs
++|        SET state = 'running', lease_until = :now + 30,
++|            token = token + 1, attempts = attempts + 1
++|        WHERE id = (
++|          SELECT id FROM jobs
++|          WHERE (state = 'queued' AND run_after <= :now)
++|             OR (state = 'running' AND lease_until <= :now)
++|          ORDER BY id LIMIT 1)
++|        RETURNING id, token
++|    """, {"now": now}).fetchone()
+
+
+def renew(db, job, token, now):
+-|    return False  # <- write this part
++|    changed = db.execute("""
++|        UPDATE jobs SET lease_until = ?
++|        WHERE id = ? AND token = ? AND state = 'running'
++|    """, (now + 30, job, token)).rowcount
++|    return changed == 1
+
+
+def save(db, job, token, answer, state="done"):
+-|    return False  # <- write this part
++|    changed = db.execute("""
++|        UPDATE jobs SET state = ?, answer = ?
++|        WHERE id = ? AND token = ? AND state = 'running'
++|    """, (state, answer, job, token)).rowcount
++|    return changed == 1
+//////
+import sqlite3
+
+
+class TwoWorkers(sqlite3.Connection):
+    """If our worker looks before it takes, another one claims a file in between."""
+
+    at = other = None
+
+    def execute(self, sql, values=()):
+        cursor, first = super().execute(sql, values), sql.split()[0].upper()
+        if first == "BEGIN":
+            self.at = None  # it has locked the table, so the other one has to wait
+        if first != "SELECT" or self.at is None:
+            return cursor
+        rows, now, self.at = cursor.fetchall(), self.at, None
+        self.other = claim(self, now)
+        return type("Rows", (), {"fetchone": lambda _: rows[0] if rows else None, "fetchall": lambda _: rows, "__iter__": lambda _: iter(rows)})()
+
+
+def queue(*ids):
+    db = sqlite3.connect(":memory:", isolation_level=None, factory=TwoWorkers)
+    db.execute(
+        "CREATE TABLE jobs (id INT PRIMARY KEY, state TEXT DEFAULT 'queued', lease_until INTEGER DEFAULT 0, "
+        "token INTEGER DEFAULT 0, attempts INTEGER DEFAULT 0, run_after INTEGER DEFAULT 0, answer TEXT)"
+    )
+    db.executemany("INSERT INTO jobs (id) VALUES (?)", [(id,) for id in ids])
+    return db
+
+
+def row(db, id, columns):
+    return db.execute(f"SELECT {columns} FROM jobs WHERE id = ?", (id,)).fetchone()
+
+
+db = queue(2, 1)
+check("A gets the first file", claim(db, now=0), (1, 1))
+check("B gets the second", claim(db, now=0), (2, 1))
+check("there's nothing left for C", claim(db, now=1), None)
+check("A renews at 20s", renew(db, 1, 1, now=20), True)
+check("so A has it until", row(db, 1, "lease_until"), (50,))
+check("B's lease runs out at 30s, and C takes over", claim(db, now=30), (2, 2))
+check("A still has the first file at 49s", claim(db, now=49), None)
+
+check("B wakes up, and can't renew", renew(db, 2, 1, now=50), False)
+check("B can't save", save(db, 2, 1, "$4,100"), False)
+check("C can", save(db, 2, 2, "$41,000"), True)
+check("the row has C's answer", row(db, 2, "state, answer"), ("done", "$41,000"))
+check("a finished file can't be renewed", renew(db, 2, 2, now=51), False)
+check("or saved again", save(db, 2, 2, "$5"), False)
+check("A sends its file to a person", save(db, 1, 1, "$900", "review"), True)
+check("and the row says so", row(db, 1, "state, answer"), ("review", "$900"))
+check("files that are done or in review aren't claimed", claim(db, now=999), None)
+
+db = queue(1, 2)  # every worker that takes the first one dies
+tries = [claim(db, now) for now in (0, 30, 60, 90)]
+check("three crashes, and then the next file", tries, [(1, 1), (1, 2), (1, 3), (2, 1)])
+check("and it's set aside", row(db, 1, "state, attempts"), ("dead", 3))
+
+db = queue(1)  # the third try is the one that works
+for now in (0, 30, 60):
+    job, token = claim(db, now)
+check("it can't be taken during the third try", claim(db, now=70), None)
+check("and the third try can still save", save(db, job, token, "$41,000", "review"), True)
+claim(db, now=999)
+check("and it stays saved", row(db, 1, "state, answer"), ("review", "$41,000"))
+
+db = queue(1, 2)  # the first was handed back, and has to wait
+db.execute("UPDATE jobs SET run_after = 100, lease_until = 130, token = 5 WHERE id = 1")
+check("a file that's waiting is skipped", claim(db, now=50), (2, 1))
+check("the one behind it is lent until", row(db, 2, "lease_until"), (80,))
+check("the first one's time comes", claim(db, now=100), (1, 6))
+check("it's only had one try that counts, so a crash doesn't end it", claim(db, now=130), (1, 7))
+
+db = queue(1, 2)
+db.at = 0
+one = claim(db, now=0)
+db.at = None
+check("two workers at the same moment get different files", sorted([one, db.other or claim(db, now=0)]), [(1, 1), (2, 1)])
+
+for what in (renew, save):  # its lease runs out just as it calls this
+    db = queue(1)
+    job, token = claim(db, now=0)
+    db.at = 30
+    kept = renew(db, job, token, now=31) if what is renew else save(db, job, token, "$4,100")
+    check(f"{what.__name__}: two workers can't both have the file", bool(kept and db.other), False)
+```
+hint: `claim` is two statements, and the second is an `UPDATE` with a `SELECT` inside it. Start from that inner `SELECT`: which files may be taken? For the other two, put every condition in the `WHERE`, and `rowcount` tells you whether a row changed.
+done: Two queries hand the work out, one keeps it, and one saves the answer. You can write these on a whiteboard now.
+@ bug 30m | Fix the pull request
+This is the worker from "Read this code". It works on a quiet day, and the checks below are a bad one.
+
+The chapter's functions are ready to use, below the line: `claim`, `renew`, `save`, `hand_back`, `set_aside`, `fail`, `supported` and `send_saved`. So most of the fixing is deciding which one to call, and when. Read what each one says about itself first. `claim`, for example, gives you `(job, token, doc)`.
+
+`model.read(doc)` gives you the answer so far, again and again as it streams in, and the last one is complete. It raises `Overloaded` when the provider is busy, and `error.wait` is how many seconds to stay away. It raises `ValueError` when the file will never open. Anything else that it raises is new to you.
+
+The pieces are ten seconds apart here, so renew at every one. Now and then a model gets stuck and never stops writing. Give each read five minutes at most, and count that as a try.
+
+An answer that isn't supported goes to `review`, and only a `done` one is sent.
+```
+-|import uuid
+-|
+-|LEASE = 30  # seconds
+-|
+-|
+def work_once(db, model, claims, clock):
+-|    now = clock.now()
+-|    row = db.execute(
+-|        """SELECT id, doc FROM jobs
+-|           WHERE (state = 'queued' AND run_after <= :now)
+-|              OR (state = 'running' AND lease_until <= :now)
+-|           ORDER BY id LIMIT 1""", {"now": now}).fetchone()
+-|    if row is None:
+-|        clock.sleep(1)
+-|        return
+-|    job, doc = row
+-|    db.execute(
+-|        """UPDATE jobs SET state = 'running',
+-|                           lease_until = ?
+-|           WHERE id = ?""", (now + LEASE, job))
+-|    try:
+-|        # it streams, and a big file takes a minute
+-|        *_, answer = model.read(doc)
+-|        key = str(uuid.uuid4())
+-|        claims.post(job, answer["amount"], key)
+-|        db.execute(
+-|            """UPDATE jobs SET state = 'done', answer = ?
+-|               WHERE id = ?""", (answer["amount"], job))
+-|    except Exception as error:
+-|        print("failed:", job, error)
+-|        db.execute(
+-|            """UPDATE jobs SET state = 'queued',
+-|                               attempts = attempts + 1
+-|               WHERE id = ?""", (job,))
+-|        db.execute(
+-|            """UPDATE jobs SET state = 'dead'
+-|               WHERE id = ? AND attempts >= 3""", (job,))
++|    send_saved(db, claims)  # a dead worker may have left some
++|    got = claim(db, clock.now())
++|    if got is None:
++|        clock.sleep(1)
++|        return
++|    job, token, doc = got
++|    started = clock.now()
++|    try:
++|        for answer in model.read(doc):
++|            if not renew(db, job, token, clock.now()):
++|                return  # it isn't ours any more, so stop paying
++|            if clock.now() - started > 300:
++|                raise TimeoutError  # it counts as a try
++|    except Overloaded as error:
++|        hand_back(db, job, token, clock.now() + error.wait)
++|        return
++|    except ValueError:
++|        set_aside(db, job, token)
++|        return
++|    except Exception:
++|        fail(db, job, token)
++|        return
++|    ok = supported(answer["amount"], answer["quote"], doc)
++|    state = "done" if ok else "review"
++|    save(db, job, token, answer["amount"], state)
++|    send_saved(db, claims)
+//////
+import sqlite3
+
+# ---- The chapter's functions ----
+
+
+def claim(db, now):
+    """Takes a file for 30 seconds, and counts the try.
+
+    Gives (job, token, doc), or None if there's nothing to do.
+    """
+    db.execute(
+        """UPDATE jobs SET state = 'dead'
+           WHERE state = 'running' AND lease_until <= ?
+             AND attempts >= 3""", (now,))
+    return db.execute(
+        """UPDATE jobs SET state = 'running', lease_until = :now + 30,
+                           token = token + 1, attempts = attempts + 1
+           WHERE id = (SELECT id FROM jobs
+                       WHERE (state = 'queued' AND run_after <= :now)
+                          OR (state = 'running' AND lease_until <= :now)
+                       ORDER BY id LIMIT 1)
+           RETURNING id, token, doc""", {"now": now}).fetchone()
+
+
+def change(db, job, token, what, *values):
+    """Changes the row, but only for the worker that has the file."""
+    done = db.execute(
+        f"""UPDATE jobs SET {what}
+            WHERE id = ? AND token = ? AND state = 'running'""",
+        (*values, job, token))
+    return done.rowcount == 1
+
+
+def renew(db, job, token, now):
+    """Asks for 30 seconds more. False means that you've lost the file."""
+    return change(db, job, token, "lease_until = ?", now + 30)
+
+
+def save(db, job, token, answer, state="done"):
+    """Puts it in "done" or "review". False means that you were late."""
+    return change(db, job, token, "answer = ?, state = ?", answer, state)
+
+
+def hand_back(db, job, token, until):
+    """It isn't the file's fault, so the try doesn't count.
+
+    No worker can take the file before `until`.
+    """
+    return change(db, job, token, """state = 'queued',
+        attempts = attempts - 1, run_after = ?""", until)
+
+
+def set_aside(db, job, token):
+    """No try will ever help, so an engineer gets it now."""
+    return change(db, job, token, "state = 'dead'")
+
+
+def fail(db, job, token):
+    """It might help. Back in the queue, or dead after three tries."""
+    return change(db, job, token, """state = CASE
+        WHEN attempts >= 3 THEN 'dead' ELSE 'queued' END""")
+
+
+def supported(value, quote, text):
+    """Is the quote in the file, and the value in the quote?"""
+    def tidy(words):
+        return " ".join(words.lower().split())
+    found = tidy(quote) in tidy(text)
+    return found and tidy(value) in tidy(quote)
+
+
+def send_saved(db, claims):
+    """Posts every answer that's done and not sent, whoever saved it.
+
+    An answer that's refused is tried again next time, and it doesn't
+    hold up the others.
+    """
+    rows = db.execute("""SELECT id, answer FROM jobs
+                         WHERE state = 'done' AND sent = 0""")
+    for job, answer in rows.fetchall():
+        try:
+            claims.post(job, answer, key=f"claim-{job}")
+        except Exception:
+            continue
+        db.execute("UPDATE jobs SET sent = 1 WHERE id = ?", (job,))
+
+
+# ---- A bad day ----
+class Overloaded(Exception):
+    wait = 60
+
+
+class Died(BaseException):
+    """The worker's process is gone."""
+
+
+class Clock:
+    t = 0
+
+    def now(self):
+        return self.t
+
+    def sleep(self, seconds):
+        self.t += seconds
+
+
+class Claims:
+    """The claims system. It ignores a key that it has seen before."""
+
+    def __init__(self):
+        self.seen, self.got, self.worker_dies, self.down = set(), [], "", False
+
+    def post(self, job, amount, key):
+        if self.down:
+            raise ConnectionError("the claims system is down")
+        when, self.worker_dies = self.worker_dies, ""
+        if when == "before":
+            raise Died
+        if key not in self.seen:
+            self.seen.add(key)
+            self.got.append((job, amount))
+        if when == "after":
+            raise Died
+
+
+class Model:
+    def __init__(self, clock, amount="$4,100", quote="", pieces=2, down_until=0, meanwhile=lambda: None):
+        self.clock, self.amount, self.quote = clock, amount, quote or f"paid {amount}"
+        self.pieces, self.down_until, self.meanwhile = pieces, down_until, meanwhile
+        self.reads = self.given = 0
+        self.at_the_end = lambda: None
+
+    def read(self, doc):
+        self.reads += 1
+        if doc == "bomb":
+            raise Died
+        if doc == "broken":
+            raise ValueError("the PDF won't open")
+        if doc == "strange":
+            raise RuntimeError("an error that your worker has never seen")
+        if self.clock.now() < self.down_until:
+            self.clock.sleep(3)
+            raise Overloaded
+        for n in range(self.pieces):
+            self.clock.sleep(10)
+            self.meanwhile()
+            self.given += 1
+            yield {"amount": self.amount, "quote": self.quote if n == self.pieces - 1 else self.quote[:4]}
+        self.at_the_end()
+
+
+class TwoAtOnce:
+    """The database, with a second worker that claims a file straight after our first query."""
+
+    def __init__(self, db, clock):
+        self.db, self.clock, self.other = db, clock, None
+
+    def execute(self, sql, values=()):
+        cursor = self.db.execute(sql, values)
+        rows = cursor.fetchall()
+        asked = sql.upper()
+        if self.other is None and ("RETURNING" in asked or ("SELECT" in asked and "QUEUED" in asked)):
+            self.other = claim(self.db, self.clock.now())
+        return type("Rows", (), {"fetchone": lambda _: rows[0] if rows else None, "fetchall": lambda _: rows, "rowcount": cursor.rowcount})()
+
+    def commit(self):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+
+def day(*docs, **about):
+    db, clock = sqlite3.connect(":memory:", isolation_level=None), Clock()
+    db.execute(
+        "CREATE TABLE jobs (id INTEGER PRIMARY KEY, doc TEXT, state TEXT DEFAULT 'queued', lease_until INTEGER DEFAULT 0, "
+        "token INTEGER DEFAULT 0, attempts INTEGER DEFAULT 0, run_after INTEGER DEFAULT 0, answer TEXT, sent INTEGER DEFAULT 0)"
+    )
+    db.executemany("INSERT INTO jobs (doc) VALUES (?)", [(doc,) for doc in docs])
+    return db, clock, Claims(), Model(clock, **about)
+
+
+def state(db, job=1):
+    return db.execute("SELECT state FROM jobs WHERE id = ?", (job,)).fetchone()[0]
+
+
+def work_until(db, model, claims, clock, end):
+    for _ in range(1000):
+        if clock.now() >= end:
+            break
+        try:
+            work_once(db, model, claims, clock)
+        except Died:
+            clock.sleep(5)  # and a new worker starts
+
+
+ROOF = "The roof was repaired in May, and we paid $4,100 for it."
+
+db, clock, claims, model = day(ROOF)
+work_until(db, model, claims, clock, 60)
+check("a quiet day: the file is", state(db), "done")
+check("the claims system has", claims.got, [(1, "$4,100")])
+
+db, clock, claims, model = day()
+work_once(db, model, claims, clock)
+check("nothing to do: it waits before it asks again", clock.now() > 0, True)
+
+db, clock, claims, model = day(ROOF, ROOF)
+both = TwoAtOnce(db, clock)
+work_once(both, model, claims, clock)
+check("two workers at once: ours has file 1, and the other one has", both.other and both.other[0], 2)
+
+taken = []
+db, clock, claims, model = day(ROOF, pieces=6)
+model.meanwhile = lambda: taken.extend(filter(None, [claim(db, clock.now())]))
+work_once(db, model, claims, clock)
+check("a file that takes 60 seconds: other workers got", taken, [])
+check("and it's", state(db), "done")
+
+db, clock, claims, model = day(ROOF, pieces=24)
+work_once(db, model, claims, clock)
+check("a file that takes four minutes: it's", state(db), "done")
+
+db, clock, claims, model = day(ROOF, pieces=2000)
+work_until(db, model, claims, clock, 3000)
+check("a model that never stops writing: the file is, after this many tries", (state(db), model.reads), ("dead", 3))
+
+
+def freeze(error=None):
+    """After the first piece, our worker stops for 40 seconds. Another one takes the file and finishes it."""
+    if model.given == 1:
+        clock.sleep(40)
+        got = claim(db, clock.now())
+        check("a worker that froze for 40 seconds: another one can take its file", got is not None, True)
+        job, token, _ = got
+        save(db, job, token, "$3,900")
+        send_saved(db, claims)
+        if error:
+            raise error
+
+
+db, clock, claims, model = day(ROOF, pieces=6, meanwhile=lambda: freeze())
+work_once(db, model, claims, clock)
+check("a worker that froze: the answer is still the other one's", db.execute("SELECT answer FROM jobs").fetchone()[0], "$3,900")
+check("and so is the claims system's", claims.got, [(1, "$3,900")])
+check("it stopped reading once it had lost the file", model.given <= 2, True)
+
+for error, name in ((Overloaded(), "the provider is busy"), (ValueError(), "the file won't open"), (RuntimeError("an error that your worker has never seen"), "a strange error")):
+    db, clock, claims, model = day(ROOF, pieces=6, meanwhile=lambda: freeze(error))
+    work_once(db, model, claims, clock)
+    check(f"it froze, and then its call failed ({name}): the other one's file is still", state(db), "done")
+
+
+def late(saved):
+    """After the last piece, our worker stops for 40 seconds. Another one takes the file, and may have saved it."""
+    clock.sleep(40)
+    job, token, _ = claim(db, clock.now())
+    if saved:
+        save(db, job, token, "$3,900")
+
+
+db, clock, claims, model = day(ROOF)
+model.at_the_end = lambda: late(saved=True)
+work_once(db, model, claims, clock)
+send_saved(db, claims)  # the other one sends it now
+check("a worker that froze just before it saved: the claims system has", claims.got, [(1, "$3,900")])
+
+db, clock, claims, model = day(ROOF)
+model.at_the_end = lambda: late(saved=False)
+work_once(db, model, claims, clock)
+check("the same, while the other one is still reading: the file is", state(db), "running")
+
+db, clock, claims, model = day("bomb")
+try:
+    work_once(db, model, claims, clock)
+except Died:
+    pass
+check("a dead worker can't write anything, so after a crash the file is still", state(db), "running")
+
+db, clock, claims, model = day("bomb")
+work_until(db, model, claims, clock, 300)
+check("a file that kills every worker: it's", state(db), "dead")
+check("after this many tries", model.reads, 3)
+
+db, clock, claims, model = day("broken")
+work_until(db, model, claims, clock, 300)
+check("a file that will never open: it's, after this many tries", (state(db), model.reads), ("dead", 1))
+
+db, clock, claims, model = day("strange")
+work_until(db, model, claims, clock, 300)
+check("an error that's new to you: it's, after this many tries", (state(db), model.reads), ("dead", 3))
+
+db, clock, claims, model = day(ROOF, down_until=600)
+work_once(db, model, claims, clock)
+check("the provider is down: the file goes back, and gets its try back", db.execute("SELECT state, attempts FROM jobs").fetchone(), ("queued", 0))
+work_until(db, model, claims, clock, 900)
+check("ten minutes later, the file is", state(db), "done")
+check(f"without hammering the provider: {model.reads} calls, and 12 is plenty", model.reads <= 12, True)
+
+db, clock, claims, model = day(ROOF, amount="$9,999")
+work_once(db, model, claims, clock)
+check("a quote that isn't in the file: it goes to", state(db), "review")
+check("and the claims system has", claims.got, [])
+
+db, clock, claims, model = day(ROOF, amount="$41,000", quote="we paid $4,100")
+work_once(db, model, claims, clock)
+check("a real quote that doesn't have the value in it: it goes to", state(db), "review")
+
+db, clock, claims, model = day(ROOF)
+claims.down = True
+work_until(db, model, claims, clock, 100)
+claims.down = False
+work_until(db, model, claims, clock, 200)
+check("the claims system was down for a while: it has", claims.got, [(1, "$4,100")])
+check("and the file was read only", model.reads, 1)
+
+for when in ("before", "after"):
+    db, clock, claims, model = day(ROOF)
+    claims.worker_dies = when
+    work_until(db, model, claims, clock, 200)
+    check(f"a crash just {when} the answer is sent: the claims system has", claims.got, [(1, "$4,100")])
+```
+hint: Go in this order: `claim`, then a `for` loop over `model.read(doc)` that calls `renew` and watches the clock, then the three kinds of failure, then `supported` to choose between `done` and `review`, then `save`, then `send_saved`. Run it after each one and see how far the checks get. If a crash loses an answer, ask who sends it when the worker that saved it is gone.
+done: Save first, and then send what was saved. And look how short it got: each rule now lives in one place, so a worker only has to say what happened.
+@ build 20m | Monday's report
+Write the report that would have shown the hole. `rows` has every file that went into the run, finished or not. One of them looks like this: `{"id": 812, "state": "dead", "pages": 120, "money": 21000}`. `marks` is a person's verdict on a sample of the finished ones, by `id`: `True` if the answer was right, `False` if it was wrong.
+
+`report(rows, marks)` returns a dict with these keys. Round each share to 3 places.
+
+- `files`: how many went in
+- `done`, `review`, `dead` and `unfinished`: how many ended in each state. Anything that isn't in one of the first three is `unfinished`.
+- `right`: of the marked files, the share that's right. If nothing was marked, it's `None`. "We haven't looked" isn't 0%, and it isn't 100%.
+- `at_least`: the share of *all* the files that's right, if every file that isn't `done` turns out wrong
+- `at_most`: the same, if every file that isn't `done` turns out right. Both are `None` when `right` is. (These two only allow for the files that aren't done. They don't allow for the sample being small.)
+- `money_done`: the share of the money that's in `done` files
+- `done_by_size`: for each size in `SIZES`, the share of its files that are `done`. Leave out a size that has no files.
+```
+SIZES = {
+    "under 50 pages": (0, 50),
+    "50 to 99": (50, 100),
+    "100 and over": (100, 10**9),
+}
+
+
+def report(rows: list[dict], marks: dict[int, bool]) -> dict:
+-|    return {}  # <- write this part
++|    files = len(rows)
++|    states = [r["state"] for r in rows]
++|    ended = ("done", "review", "dead")
++|    count = {state: states.count(state) for state in ended}
++|    done = count["done"] / files
++|    right = sum(marks.values()) / len(marks) if marks else None
++|    at_least = None if right is None else right * done
++|    at_most = None if right is None else at_least + (1 - done)
++|
++|    def share(x):
++|        return None if x is None else round(x, 3)
++|
++|    by_size = {}
++|    for size, (low, high) in SIZES.items():
++|        these = [r for r in rows if low <= r["pages"] < high]
++|        if these:
++|            ok = [r for r in these if r["state"] == "done"]
++|            by_size[size] = share(len(ok) / len(these))
++|
++|    money = sum(r["money"] for r in rows)
++|    kept = sum(r["money"] for r in rows if r["state"] == "done")
++|    return {
++|        "files": files,
++|        **count,
++|        "unfinished": files - sum(count.values()),
++|        "right": share(right),
++|        "at_least": share(at_least),
++|        "at_most": share(at_most),
++|        "money_done": share(kept / money),
++|        "done_by_size": by_size,
++|    }
+//////
+def files(first, states, pages, money):
+    return [{"id": first + i, "state": s, "pages": pages, "money": money} for i, s in enumerate(states)]
+
+
+def look(result, *keys):
+    return {key: result.get(key, "missing") for key in keys}
+
+
+# The weekend, at a thousandth of the size
+rows = files(1, ["done"] * 1700, 12, 1_000) + files(1701, ["done"] * 260, 70, 1_000) + files(1961, ["dead"] * 39, 120, 21_000) + files(2000, ["dead"], 100, 21_000)
+marks = {id: id > 4 for id in range(1, 201)}  # 200 were marked, and 4 were wrong
+got = report(rows, marks)
+check("what ended where", look(got, "files", "done", "review", "dead", "unfinished"), {"files": 2000, "done": 1960, "review": 0, "dead": 40, "unfinished": 0})
+check("what the old report said", look(got, "right"), {"right": 0.98})
+check("what it should have said", look(got, "at_least", "at_most"), {"at_least": 0.96, "at_most": 0.98})
+check("the money", look(got, "money_done"), {"money_done": 0.7})
+check("and the hole", look(got, "done_by_size"), {"done_by_size": {"under 50 pages": 1.0, "50 to 99": 1.0, "100 and over": 0.0}})
+
+# A run that's still going, and nothing has been marked
+rows = files(1, ["done", "paused"], 49, 10) + files(3, ["running", "done", "review"], 50, 10) + files(6, ["done"], 99, 30)
+got = report(rows, {})
+check("a run that's still going", look(got, "files", "done", "review", "dead", "unfinished"), {"files": 6, "done": 3, "review": 1, "dead": 0, "unfinished": 2})
+check("money in review isn't done", look(got, "money_done"), {"money_done": 0.625})
+check("nothing marked yet", look(got, "right", "at_least", "at_most"), {"right": None, "at_least": None, "at_most": None})
+check("49 pages, 50 and 99", look(got, "done_by_size"), {"done_by_size": {"under 50 pages": 0.5, "50 to 99": 0.5}})
+
+# Two of the three that were marked are right
+got = report(rows, {1: True, 4: True, 6: False})
+check("two right out of three", look(got, "right", "at_least", "at_most"), {"right": 0.667, "at_least": 0.333, "at_most": 0.833})
+
+# Everything that was marked was wrong
+got = report(rows, {1: False, 4: False})
+check("all wrong isn't the same as not marked", look(got, "right", "at_least", "at_most"), {"right": 0.0, "at_least": 0.0, "at_most": 0.5})
+```
+hint: Work out `right` first, and don't round it until the end. `at_most` is `at_least` plus the share of the files that aren't done. Test for `None` with `is None`, because 0 is false too.
+done: The old report wasn't lying. It left out one line, "100 and over: 0% done", and that was the only line that mattered.

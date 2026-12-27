@@ -3,14 +3,15 @@
     uv run python tools/check.py
 
 60 chapters in 9 parts, every field filled in, every sum the one that tools/sums.py works
-out, at most one paper to a chapter and all of them on the shelf, and no dead links.
+out, at most one paper to a chapter and all of them on the shelf, and no dead links. In a deep
+chapter, the other numbers have to be the ones that tools/sums.py works out as well.
 """
 
 import re
 import sys
 from pathlib import Path
 
-from sums import SUMS
+from sums import ALSO, SUMS
 
 ROOT = Path(__file__).resolve().parent.parent
 PARTS = {1: 6, 2: 6, 3: 10, 4: 7, 5: 9, 6: 7, 7: 7, 8: 2, 9: 6}
@@ -46,7 +47,8 @@ def chapters(text: str) -> None:
             for name in FIELDS:
                 want(bool(fields.get(name)), f"chapter {n} has no '{name}'")
             want(fields.get("Sum") == SUMS.get(n), f"chapter {n}: the sum isn't the one in tools/sums.py")
-            want(len(re.findall(r"(?:^| )[123]\. ", fields.get("Exercises", ""))) == 3, f"chapter {n} doesn't have three exercises")
+            steps = [int(x) for x in re.findall(r"(?:^| )(\d)\. ", fields.get("Exercises", ""))]
+            want(3 <= len(steps) <= 6 and steps == list(range(1, len(steps) + 1)), f"chapter {n} needs three to six exercises, numbered in order")
             questions = fields.get("Out loud", "")
             want(len(re.findall(r"[.?](?= |$)", questions)) >= 2, f"chapter {n} needs two questions")
             want(chapter.count("- **Paper:**") <= 1, f"chapter {n} has more than one paper")
@@ -76,8 +78,16 @@ def links() -> None:
                 want(anchor in map(slug, re.findall(r"^#+ (.+)$", other.read_text(), re.M)), where)
 
 
+def numbers_in_the_text() -> None:
+    for n, lines in ALSO.items():
+        chapter = " ".join((ROOT / f"book/chapters/{n:02}.md").read_text().split())
+        for line in lines:
+            want(line in chapter, f"chapter {n} doesn't say '{line}', which is what tools/sums.py works out")
+
+
 chapters((ROOT / "CURRICULUM.md").read_text())
 links()
+numbers_in_the_text()
 for problem in problems:
     print("not yet ", problem)
 if problems:

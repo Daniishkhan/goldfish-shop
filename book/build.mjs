@@ -4,6 +4,7 @@
 //   node book/build.mjs            build dist/, exercises/, solutions/ and runner/list.json, running every program
 //   node book/build.mjs serve      the same, and then show it at http://localhost:4180
 //   node book/build.mjs browser    the same, and then run every program in the pages, in Chrome without a window
+//   node book/build.mjs browser 39 only that chapter's. "1-30" works too, so two halves can run side by side
 //
 //   --sample   the page with every part on it, from book/sample, into dist-sample/
 //   --fresh    write over exercises that somebody has been working in
@@ -15,9 +16,9 @@ import { maker, symbols, icon, urlOf, curl as q, esc, plain } from './build/page
 import { home } from './build/home.mjs';
 import { serve } from './build/serve.mjs';
 
-const args = process.argv.slice(2), command = args.find(a => !a.startsWith('--')) || 'build', sample = args.includes('--sample');
-const strange = args.filter(a => !['build', 'serve', 'browser', '--sample', '--fresh'].includes(a));
-if (strange.length) { console.error(`I don't know "${strange[0]}". Try: build, serve, browser, --sample, --fresh`); process.exit(2); }
+const args = process.argv.slice(2), command = args.find(a => !/^(--|\d)/.test(a)) || 'build', sample = args.includes('--sample');
+const strange = args.filter(a => !['build', 'serve', 'browser', '--sample', '--fresh'].includes(a) && !(command == 'browser' && /^\d+(-\d+)?$/.test(a)));
+if (strange.length) { console.error(`I don't know "${strange[0]}". Try: build, serve, browser, browser 39, --sample, --fresh`); process.exit(2); }
 
 const book = import.meta.dirname, root = path.dirname(book), from = sample ? path.join(book, 'sample') : book;
 const out = path.join(root, sample ? 'dist-sample/site' : 'dist'), repo = sample ? path.join(root, 'dist-sample/repo') : root;
@@ -30,7 +31,7 @@ const chapters = parts.flatMap(p => p.chapters), terms = glossary(path.join(from
 parts.forEach((p, i) => p.blurb = info.blurbs[i]);
 for (const c of chapters) {
   const f = chapterFile(path.join(from, 'chapters'), c.n); if (!fs.existsSync(f)) continue;
-  c.md = read(f); c.draft = /^!draft$/m.test(c.md);
+  c.md = read(f); c.draft = /^!draft$/m.test(c.md); c.deep = /^!deep$/m.test(c.md);
   const title = (c.md.match(/^# (.*)/m) || [])[1]; if (title != `${c.n}. ${c.title}`) problem(`chapter ${c.n}: it's called "${title}" here, and "${c.n}. ${c.title}" in CURRICULUM.md`);
 }
 const written = chapters.filter(c => c.md), exercises = written.flatMap(c => readExercises(path.join(from, 'exercises'), c.n));
@@ -58,7 +59,7 @@ for (const j of jobs) {
 fs.rmSync(out, { recursive: true, force: true }); for (const d of ['assets/fonts', 'chapters']) fs.mkdirSync(path.join(out, d), { recursive: true });
 const asset = (name, text) => fs.writeFileSync(path.join(out, 'assets', name), text);
 asset('book.css', web('style.css') + web('extra.css')); asset('home.css', web('home.css'));
-asset('site.js', web('site.js')); asset('programs.js', [web('highlight.js'), web('python.js'), web('run.js')].join('\n')); asset('play.js', web('play.js'));
+asset('site.js', web('site.js')); asset('programs.js', [web('highlight.js'), web('python.js'), web('run.js')].join('\n')); asset('play.js', web('play.js')); asset('deep.js', web('deep.js'));
 fs.cpSync(path.join(shared, 'fonts'), path.join(out, 'assets/fonts'), { recursive: true });
 asset('icon.svg', icon);
 
@@ -68,9 +69,11 @@ const contents = n => parts.map(p => `<h3>Part ${p.n}. ${q(p.name)}</h3><ol>${p.
   ? `<li><a href="@/${urlOf(c)}" data-n="${c.n}"${c.n == n ? ' aria-current="page"' : ''}><span class="num">${c.n}</span>${q(c.title)}</a></li>`
   : `<li class="soon"><span class="num">${c.n}</span><span>${q(c.title)}<span class="hid">, not written yet</span></span></li>`).join('')}</ol>`).join('');
 
+// Chapters that don't have three exercises, and how many they do have
+const many = Object.fromEntries(written.map(c => [c.n, exercises.filter(e => e.ch == c.n).length]).filter(([, k]) => k && k != 3));
 function page(file, { title, desc, body, cls = '', n = 0, crumb = info.title, css = [], data = {} }) {
-  const up = '../'.repeat(file.split('/').length - 1), scripts = ['site.js', data.programs && 'programs.js', /class="play"/.test(body) && 'play.js'].filter(Boolean);
-  const all = JSON.stringify({ store: info.store, root: up, of: [written.length, exercises.length], ...data }).replace(/</g, '\\u003c');
+  const up = '../'.repeat(file.split('/').length - 1), scripts = ['site.js', data.programs && 'programs.js', /class="play"/.test(body) && 'play.js', /class="(review|pick|route)"/.test(body) && 'deep.js'].filter(Boolean);
+  const all = JSON.stringify({ store: info.store, root: up, of: [written.length, exercises.length], ...(Object.keys(many).length ? { many } : {}), ...data }).replace(/</g, '\\u003c');
   const html = `<!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8"><title>${title}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${esc(desc).replace(/"/g, '&quot;')}"><meta name="robots" content="noindex">
 <meta name="theme-color" content="#f4faf9" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0d2731" media="(prefers-color-scheme:dark)"><link rel="icon" href="@/assets/icon.svg" type="image/svg+xml">
@@ -98,14 +101,14 @@ for (const c of written) {
   page(urlOf(c), {
     n: c.n, title: `${q(c.title)} | ${info.title}`, crumb: q(c.title), desc: `Chapter ${c.n}: ${q(c.sub)}.`,
     data: { terms: t, ...(Object.keys(c.programs).length ? { programs: c.programs, modules: used, line: LINE, pyodide: info.pyodide } : {}) },
-    body: `<section class="chapter" id="chapter"><article><header><p class="where">Chapter ${c.n}, from part ${c.part.n}: ${q(c.part.name)}${c.draft ? '. A draft' : ''}</p><h1 tabindex="-1">${q(c.title)}</h1><p class="sub">${q(c.sub)}. <span>About ${c.mins} minutes.</span></p>${c.heads.includes('hands-on') ? '<p class="skipto"><a href="#hands-on">Go straight to the exercises</a></p>' : ''}</header>${body}${turn}</article></section>`,
+    body: `<section class="chapter${c.deep ? ' deep' : ''}" id="chapter">${c.deep ? `<nav class="route" aria-label="In this chapter"><p>In this chapter</p><ol>${c.outline.filter(h => h.h == 2).map(h => `<li><a href="#${h.id}">${h.text}</a></li>`).join('')}</ol></nav>` : ''}<article><header><p class="where">Chapter ${c.n}, from part ${c.part.n}: ${q(c.part.name)}${c.draft ? '. A draft' : ''}</p><h1 tabindex="-1">${q(c.title)}</h1><p class="sub">${q(c.sub)}. <span>About ${c.mins} minutes.</span></p>${c.heads.includes('hands-on') ? '<p class="skipto"><a href="#hands-on">Go straight to the exercises</a></p>' : ''}</header>${body}${turn}</article></section>`,
   });
 }
 const none = what => `<p>${what}</p><p><a href="@/index.html">Back to the front page</a></p>`;
 page('exercises.html', {
-  title: `All the exercises | ${info.title}`, crumb: 'All the exercises', desc: 'Every exercise in the book, three for each chapter.',
-  body: `<section class="chapter" id="exercises"><article><header><h1>All the exercises</h1><p class="sub">Three for each chapter, and a few minutes for each. <span id="tally"></span></p></header>${exercises.length ? `<p>Every one is a small program that isn’t right yet. Change it, and go on until each check says <code>ok</code>. If you’re stuck, there’s a hint and an answer under each one.</p>${parts.map(p => {
-    const has = p.chapters.filter(c => exercises.some(e => e.ch == c.n)); return !has.length ? '' : `<h2 id="part-${p.n}">Part ${p.n}. ${q(p.name)}</h2>${has.map(c => `<h3>${c.n}. ${q(c.title)}</h3><ul class="exlist">${exercises.filter(e => e.ch == c.n).map(e => `<li data-e="${e.id}"><a href="@/${urlOf(c)}#e${e.n}">${make.inline(e.title)}</a> <span>${KINDS[e.kind]}</span></li>`).join('')}</ul>`).join('')}`;
+  title: `All the exercises | ${info.title}`, crumb: 'All the exercises', desc: 'Every exercise in the book, chapter by chapter.',
+  body: `<section class="chapter" id="exercises"><article><header><h1>All the exercises</h1><p class="sub">At least three for each chapter. Most take a few minutes, and the longer ones say so. <span id="tally"></span></p></header>${exercises.length ? `<p>Every one is a small program that isn’t right yet. Change it, and go on until each check says <code>ok</code>. If you’re stuck, there’s a hint and an answer under each one.</p>${parts.map(p => {
+    const has = p.chapters.filter(c => exercises.some(e => e.ch == c.n)); return !has.length ? '' : `<h2 id="part-${p.n}">Part ${p.n}. ${q(p.name)}</h2>${has.map(c => `<h3>${c.n}. ${q(c.title)}</h3><ul class="exlist">${exercises.filter(e => e.ch == c.n).map(e => `<li data-e="${e.id}"><a href="@/${urlOf(c)}#e${e.n}">${make.inline(e.title)}</a> <span>${KINDS[e.kind]}${e.mins ? `, ${e.mins} minutes` : ''}</span></li>`).join('')}</ul>`).join('')}`;
   }).join('')}` : none('There aren’t any yet. They come with the chapters.')}</article></section>`,
 });
 page('words.html', {
@@ -146,4 +149,6 @@ for (const f of kept) console.log(`left alone, because you've been working in it
 if (problems.length) { console.error(`\n${count(problems.length, 'problem')}. The exercise files weren't touched.\n`); for (const p of problems) console.error('  ' + p); process.exit(1); }
 console.log(`ok   ${path.relative(root, out)}/index.html opens by itself, without a server`);
 if (command == 'serve') serve(out);
-if (command == 'browser') { const { browser } = await import('./build/browser.mjs'); process.exitCode = await browser(out, written) ? 0 : 1; }
+// "browser 39" or "browser 1-30 39" only tries those chapters
+const ranges = args.filter(a => /^\d+(-\d+)?$/.test(a)).map(a => a.split('-').map(Number)), asked = n => !ranges.length || ranges.some(([a, b = a]) => n >= a && n <= b);
+if (command == 'browser') { const { browser } = await import('./build/browser.mjs'); process.exitCode = await browser(out, written.filter(c => asked(c.n))) ? 0 : 1; }

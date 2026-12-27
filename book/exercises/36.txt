@@ -1,0 +1,102 @@
+@ number | Undo in the right order
+The travel booking failed on the car rental. Right now `undo_order` runs forward (`flight`, `hotel`), cancelling the flight before releasing the hotel room. Change the marked line so compensations run in reverse order.
+```
+def unwind(steps):
+-|    undo_order = list(steps)  # <- change this line
++|    undo_order = list(reversed(steps))  # <- change this line
+    return [f"cancel_{s}" for s in undo_order]
+
+
+booked = ["flight", "hotel", "transfer"]
+print("unwind order:", unwind(booked))
+//////
+check("cancels transfer, then hotel, then flight", unwind(["flight", "hotel", "transfer"]), ["cancel_transfer", "cancel_hotel", "cancel_flight"])
+check("single step", unwind(["flight"]), ["cancel_flight"])
+```
+hint: Python's built-in `reversed(steps)` iterates from the end of the list back to the start.
+done: Unwinding in reverse releases downstream dependencies before tearing down earlier steps.
+@ bug | Recorded after the crash
+The hotel booking times out right after reserving the room on the hotel's server. Because `compensations.append("cancel_hotel")` comes *after* `book_hotel()`, the hotel is never cancelled during rollback. Move the marked line so the undo is recorded *before* calling `book_hotel()`.
+```
+def book_trip(book_flight, book_hotel):
+    compensations = []
+    try:
+        compensations.append("cancel_flight")
+        book_flight()
++|        compensations.append("cancel_hotel")
+        book_hotel()
+-|        compensations.append("cancel_hotel")  # <- move this before book_hotel()
+    except TimeoutError:
+        return list(reversed(compensations))
+    return []
+//////
+def ok():
+    return "booked"
+
+def timeout_after_commit():
+    raise TimeoutError("reply lost after hotel committed")
+
+ran_undos = book_trip(ok, timeout_after_commit)
+print("compensations run:", ran_undos)
+check("hotel is cancelled too", ran_undos, ["cancel_hotel", "cancel_flight"])
+```
+hint: Delete `compensations.append("cancel_hotel")` below `book_hotel()` and put it on the line right above `book_hotel()`.
+done: Recording the undo before calling outside ensures a timeout after commit still triggers cleanup.
+@ build | A Saga helper
+Write `Saga` with two methods:
+- `add(action, undo)`: records a `(action, undo)` pair.
+- `run()`: iterates through the pairs, registering each `undo` *before* calling `action()`. If all actions succeed, return `("ok", results)` where `results` is the list of action return values. If any `action()` raises, unwind all registered undos in reverse order (catching any `Exception` an `undo()` raises so earlier undos still run) and return `("rolled_back", undo_errors)` where `undo_errors` is the list of `str(err)` from failed undos.
+```
+class Saga:
+    def __init__(self):
+-|        pass  # <- write this part
++|        self.steps = []
+
+    def add(self, action, undo):
+-|        pass  # <- and this part
++|        self.steps.append((action, undo))
+
+    def run(self):
+-|        return ("", [])  # <- and this part
++|        undos = []
++|        results = []
++|        try:
++|            for action, undo in self.steps:
++|                undos.append(undo)
++|                results.append(action())
++|            return ("ok", results)
++|        except Exception:
++|            errors = []
++|            for undo in reversed(undos):
++|                try:
++|                    undo()
++|                except Exception as err:
++|                    errors.append(str(err))
++|            return ("rolled_back", errors)
+//////
+log = []
+s1 = Saga()
+s1.add(lambda: (log.append("f"), "fl_1")[1], lambda: log.append("undo_f"))
+s1.add(lambda: (log.append("h"), "ht_2")[1], lambda: log.append("undo_h"))
+check("happy path", s1.run(), ("ok", ["fl_1", "ht_2"]))
+check("no undos run on success", log, ["f", "h"])
+
+log.clear()
+def fail():
+    raise RuntimeError("sold out")
+
+def broken_undo():
+    log.append("undo_h_failed")
+    raise RuntimeError("hotel api down")
+
+s2 = Saga()
+s2.add(lambda: log.append("f"), lambda: log.append("undo_f"))
+s2.add(lambda: log.append("h"), broken_undo)
+s2.add(fail, lambda: log.append("undo_c"))
+status, errs = s2.run()
+check("rolled back status", status, "rolled_back")
+check("undo error captured", errs, ["hotel api down"])
+check("all earlier undos ran despite hotel undo error", log, ["f", "h", "undo_c", "undo_h_failed", "undo_f"])
+```
+hint: Push `undo` onto `undos` right before calling `action()`. In `except Exception:`, loop over `reversed(undos)` inside another `try`/`except` so one bad undo never blocks the earlier ones.
+done: Register first, unwind in reverse, and keep unwinding even when a compensation fails.

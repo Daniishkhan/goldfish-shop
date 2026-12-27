@@ -1,0 +1,86 @@
+@ number | Don't cut off the summary
+The summary needs 250 tokens, and the limit is set too low so the reply stops with `max_tokens`. Raise `MAX_TOKENS` so the reply finishes with `end_turn`, without setting an unnecessarily huge limit (keep it at 300 or below).
+```
+-|MAX_TOKENS = 120  # <- change this number
++|MAX_TOKENS = 250  # <- change this number
+NEEDED = 250
+
+
+def ask_summary(limit: int) -> dict:
+    if limit < NEEDED:
+        return {"stop_reason": "max_tokens", "tokens_out": limit, "ship": False}
+    return {"stop_reason": "end_turn", "tokens_out": NEEDED, "ship": True}
+//////
+reply = ask_summary(MAX_TOKENS)
+print("stop_reason:", reply["stop_reason"], "tokens_out:", reply["tokens_out"])
+check("limit is bounded at 300 or below", MAX_TOKENS <= 300, True)
+check("finished naturally", reply["stop_reason"], "end_turn")
+check("ready to ship", reply["ship"], True)
+```
+hint: The summary needs 250 tokens, so any integer from 250 to 300 lets it finish without cutting off.
+done: `max_tokens` is a safety cap, not a target length. Set it above the expected reply so the model finishes cleanly.
+@ fill | Act on every stop reason
+Fill in `next_action(stop_reason)` so the harness does the right thing for each case: `"return"` for `"end_turn"`, `"retry_higher_limit"` for `"max_tokens"`, `"run_tools"` for `"tool_use"`, `"fallback"` for `"refusal"`, and `"continue"` for `"pause_turn"`.
+```
+def next_action(stop_reason: str) -> str:
+    actions = {
+-|        "end_turn": "",
+-|        "max_tokens": "",
+-|        "tool_use": "",
+-|        "refusal": "",
+-|        "pause_turn": "",
++|        "end_turn": "return",
++|        "max_tokens": "retry_higher_limit",
++|        "tool_use": "run_tools",
++|        "refusal": "fallback",
++|        "pause_turn": "continue",
+    }
+    return actions.get(stop_reason, "error")
+//////
+for reason, wanted in [
+    ("end_turn", "return"),
+    ("max_tokens", "retry_higher_limit"),
+    ("tool_use", "run_tools"),
+    ("refusal", "fallback"),
+    ("pause_turn", "continue"),
+    ("mystery", "error"),
+]:
+    check(reason, next_action(reason), wanted)
+```
+hint: Match each stop reason to its exact action string from the description above.
+done: HTTP 200 tells you the request arrived; the stop reason tells you what the harness has to do next.
+@ build | Reassemble broken stream chunks
+Write `read_events(chunks)`, which takes a list of partial string chunks from an SSE stream and returns `(events, remainder)`.
+
+Events are separated by `"\n\n"`. Within each completed frame, take any line starting with `"data: "`, strip that 6-character prefix, and append it to `events` unless the payload is `"[DONE]"`. Return any trailing incomplete text as `remainder`.
+```
+def read_events(chunks: list[str]) -> tuple[list[str], str]:
+-|    return ([], "")  # <- write this part
++|    buffer = ""
++|    events = []
++|    for chunk in chunks:
++|        buffer += chunk
++|        while "\n\n" in buffer:
++|            frame, buffer = buffer.split("\n\n", 1)
++|            for line in frame.splitlines():
++|                if line.startswith("data: "):
++|                    payload = line[6:]
++|                    if payload != "[DONE]":
++|                        events.append(payload)
++|    return (events, buffer)
+//////
+chunks = [
+    "data: hel",
+    "lo\n\ndata: wor",
+    "ld\n\ndata: [DONE]\n\ndata: tail",
+]
+events, remainder = read_events(chunks)
+check("complete events", events, ["hello", "world"])
+check("unclosed trailing buffer", remainder, "data: tail")
+
+events2, rem2 = read_events(["event: ping\n: keepalive\n\ndata: ok\n\n"])
+check("ignores non-data lines", events2, ["ok"])
+check("nothing left over", rem2, "")
+```
+hint: Accumulate chunks into `buffer`, and loop `while "\n\n" in buffer:` using `buffer.split("\n\n", 1)` to peel off one full frame at a time.
+done: Network reads ignore event boundaries. Buffering until `\n\n` keeps split JSON lines from crashing your parser.

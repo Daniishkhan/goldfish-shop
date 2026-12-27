@@ -1,0 +1,134 @@
+@ number | Send rejected drafts back
+Right now `route_review` sends every draft straight to `END`, even when `approved` is false. Change one line in `route_review` so rejected drafts go back to `"draft"` instead of finishing early.
+```
+END = "__end__"
+
+
+def draft(state):
+    attempt = state.get("attempt", 0) + 1
+    reply = "v2: refund approved" if attempt >= 2 else "v1: sorry"
+    return {"attempt": attempt, "reply": reply}
+
+
+def review(state):
+    return {"approved": "refund approved" in state["reply"]}
+
+
+def route_review(state):
+-|    return END  # <- change this line so rejected drafts go back to "draft"
++|    return END if state["approved"] else "draft"  # <- change this line so rejected drafts go back to "draft"
+
+
+def run_graph(nodes, edges, state, start, limit=10):
+    current = start
+    for _ in range(limit):
+        if current == END:
+            return state
+        state = {**state, **nodes[current](state)}
+        nxt = edges[current]
+        current = nxt(state) if callable(nxt) else nxt
+    raise RuntimeError("hit step limit")
+//////
+out = run_graph({"draft": draft, "review": review}, {"draft": "review", "review": route_review}, {}, "draft")
+print("final:", out)
+check("draft ran twice", out["attempt"], 2)
+check("final reply is approved", out["approved"], True)
+```
+hint: Check `state["approved"]`: return `END` when it is true, and `"draft"` when it is false.
+done: A conditional edge turns an implicit `while` flag into one readable line of routing logic.
+@ bug | The unreachable node
+A graph has three nodes: `"draft"`, `"review"` and `"escalate"`. When a draft fails twice, `route_review` is supposed to send it to `"escalate"`, which marks the ticket for a person. A typo in `edges` or `route_review` leaves `"escalate"` unreachable. Fix the bug so every node is reachable and failed drafts escalate.
+```
+END = "__end__"
+
+
+def draft(state):
+    return {"attempt": state.get("attempt", 0) + 1, "ok": False}
+
+
+def review(state):
+    return {"needs_human": not state["ok"] and state["attempt"] >= 2}
+
+
+def escalate(state):
+    return {"status": "escalated"}
+
+
+def route_review(state):
+    if state["needs_human"]:
+-|        return END
++|        return "escalate"
+    return "draft"
+
+
+nodes = {"draft": draft, "review": review, "escalate": escalate}
+edges = {"draft": "review", "review": route_review, "escalate": END}
+//////
+def run(limit=10):
+    state, cur, visited = {}, "draft", []
+    for _ in range(limit):
+        if cur == END:
+            return state, visited
+        visited.append(cur)
+        state = {**state, **nodes[cur](state)}
+        nxt = edges[cur]
+        cur = nxt(state) if callable(nxt) else nxt
+    raise RuntimeError("limit")
+
+
+final, visited = run()
+print("visited:", visited)
+check("escalate node ran", "escalate" in visited, True)
+check("ticket escalated", final.get("status"), "escalated")
+```
+hint: Look at what `route_review` returns when `state["needs_human"]` is true.
+done: Dead nodes are easy to leave behind when you edit a loop; checking every route out of a conditional edge catches them early.
+@ build | The graph runner in 30 lines
+Write `run_graph(nodes, edges, reducers, state, start, limit=10)`. At each step, if `current == END`, return `(state, "finished", steps_run)`. If `steps_run == limit`, return `(state, "limit", steps_run)`. Otherwise run `nodes[current](state)`, join the update using `reducers` (defaulting to replace), and move to `edges[current]` (calling it with the new state if it is callable).
+```
+END = "__end__"
+
+
+def apply(state, update, reducers):
+    out = dict(state)
+    for k, v in update.items():
+        fn = reducers.get(k)
+        out[k] = fn(state.get(k), v) if fn else v
+    return out
+
+
+def run_graph(nodes: dict, edges: dict, reducers: dict, state: dict, start: str, limit: int = 10):
+-|    return state, "not_started", 0  # <- write this part
++|    current = start
++|    for step in range(limit):
++|        if current == END:
++|            return state, "finished", step
++|        update = nodes[current](state)
++|        state = apply(state, update, reducers)
++|        nxt = edges[current]
++|        current = nxt(state) if callable(nxt) else nxt
++|    return (state, "finished", limit) if current == END else (state, "limit", limit)
+//////
+add = lambda a, b: (a or 0) + b
+
+def step_a(s):
+    return {"count": 1, "log": [*(s.get("log") or []), "a"]}
+
+def step_b(s):
+    return {"count": 1, "log": [*s["log"], "b"]}
+
+nodes = {"a": step_a, "b": step_b}
+edges_ok = {"a": "b", "b": lambda s: END if s["count"] >= 4 else "a"}
+out, status, steps = run_graph(nodes, edges_ok, {"count": add}, {}, "a", limit=10)
+check("finishes cleanly", status, "finished")
+check("exact step count", steps, 4)
+check("count summed via reducer", out["count"], 4)
+
+edges_loop = {"a": "b", "b": "a"}
+out2, status2, steps2 = run_graph(nodes, edges_loop, {"count": add}, {}, "a", limit=3)
+check("stops at limit", status2, "limit")
+check("ran exact limit steps", steps2, 3)
+check("count matches steps", out2["count"], 3)
+```
+hint: Loop `for step in range(limit):` and check `if current == END:` at the top of each iteration—and once more after the loop finishes in case the `limit`-th step landed on `END`.
+done: Twenty-five lines of Python, and you have the core execution loop of a state graph with reducers, conditional routing and a cycle limit.

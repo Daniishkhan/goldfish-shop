@@ -2,13 +2,14 @@
 
 A guide to getting hired as a senior AI engineer, in Python. It teaches in the same way as *A Harness for a Goldfish* ([rusticgoldfish.quest](https://rusticgoldfish.quest)), without the story, and it's about the small set of primitives underneath agent runtimes and workflow engines such as LangGraph and Temporal. You build each one by hand, and then meet the real thing.
 
-**Where it stands:** the plan, the style guide and the curriculum are agreed, and the site and the exercise runner work. The three pilot chapters (1, 17 and 30) are written, with their nine exercises. Dan's first review cut the story, so they've been rewritten in plain engineering terms, and are waiting for a second look. The other 57 come after that. The title is a working one.
+**Where it stands, 27 December 2026:** all sixty chapters are written, and the site and the exercise runner work. Chapter 39 has been rebuilt in a deeper shape, as the model for the others: the pattern, how it breaks, when to reach for it, code to review, and what an interviewer pushes on. It's waiting for Dan's review, and the other 59 stay as they are until then. The title is a working one.
 
 ## Read in this order
 
 1. [PLAN.md](PLAN.md): what this is, the steps, and what's done
 2. [STYLE.md](STYLE.md): how it's written, and the shape of a chapter
 3. [CURRICULUM.md](CURRICULUM.md): all sixty chapters, one by one
+4. [AGENTS.md](AGENTS.md): the short version of the rules, for Claude Code and other tools. `/write-chapter 48` and `/review-chapter 48` are its two skills
 
 ## Things to type
 
@@ -25,7 +26,7 @@ You need [uv](https://docs.astral.sh/uv/), and [Node](https://nodejs.org/) for t
 
 ## Doing the exercises
 
-There are nine so far, for chapters 1, 17 and 30.
+There are at least three for each chapter, and five for chapter 39.
 
 | | |
 | --- | --- |
@@ -44,12 +45,13 @@ The web page keeps its own ticks, in the browser, so the two don't know about ea
 | | |
 | --- | --- |
 | [book/](book/README.md) | Chapter sources, and the build that makes the site. The [chapter template](book/chapter-template.md) is here |
-| [exercises/](exercises/README.md), [solutions/](solutions/README.md) | Three for each chapter, made by the build |
+| [exercises/](exercises/README.md), [solutions/](solutions/README.md) | At least three for each chapter, made by the build |
 | `runner/` | The helper behind `uv run goldfish` |
 | [capstone/tiny_shop/](capstone/tiny_shop/README.md) | A durable coding-agent runtime, built four ways |
 | [research/](research/) | What postings, interviews and current docs say |
 | [jobs/](jobs/README.md) | Teams to apply to. The tracker itself is private, and git ignores it |
 | [content/x/](content/x/README.md) | Posts taken from finished chapters |
-| `tools/` | The sums, and the check |
+| `tools/` | The sums, the checks, and a chapter as a reader sees it |
+| `.claude/` | Rules, skills and four kinds of reader, so that every chapter comes out in the same style |
 
 Nothing here is pushed anywhere.

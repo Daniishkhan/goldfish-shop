@@ -1,0 +1,90 @@
+@ number | When to pass a job up
+Every ticket has a confidence score from the small model. Any job below `CONFIDENCE_MIN` escalates to the big model ($0.02 instead of $0.001). Change `CONFIDENCE_MIN` to the highest threshold (in steps of `0.05`) that keeps total cost at or below $30 for this 10,000-job batch while reaching at least 94% accuracy.
+```
+-|CONFIDENCE_MIN = 0.95  # <- change this number
++|CONFIDENCE_MIN = 0.80  # <- change this number
+
+# Each bucket: (confidence, count, small_acc, big_acc)
+BUCKETS = [
+    (0.95, 6000, 0.98, 0.99),
+    (0.85, 3000, 0.92, 0.98),
+    (0.75, 700, 0.65, 0.95),
+    (0.60, 300, 0.40, 0.92),
+]
+
+cost, right, total = 0.0, 0.0, 0
+for conf, n, small_acc, big_acc in BUCKETS:
+    escalate = conf < CONFIDENCE_MIN
+    cost += n * (0.001 + (0.02 if escalate else 0.0))
+    right += n * (big_acc if escalate else small_acc)
+    total += n
+
+acc = right / total
+print(f"threshold {CONFIDENCE_MIN:.2f}: ${cost:.2f}, accuracy {acc:.2%}")
+//////
+check("within $30 budget", cost <= 30.0 + 1e-9, True)
+check("at least 94% accurate", acc >= 0.94, True)
+check("highest valid step of 0.05", round(CONFIDENCE_MIN * 20) == CONFIDENCE_MIN * 20, True)
+check("0.85 would blow the budget", CONFIDENCE_MIN < 0.85, True)
+```
+hint: With `0.95`, 4,000 jobs escalate (`$90`). With `0.80`, only the bottom two buckets (`1,000` jobs, 10%) escalate (`$10 + $20 = $30`).
+done: Lowering the cutoff from 0.85 to 0.80 saves $60 per 10,000 jobs while keeping accuracy at 95.8%.
+@ bug | Leaking the test set
+This trainer keeps every verified teacher example, including questions that are already in `eval_questions`. Fix `build_training_set` so any question whose normalised text appears in `eval_questions` is excluded.
+```
+def build_training_set(teacher_rows: list[dict], eval_questions: list[str]) -> list[dict]:
+-|    seen_eval = set()
++|    seen_eval = {q.strip().lower() for q in eval_questions}
+    kept = []
+    for row in teacher_rows:
+-|        if row["passed"] and row["question"] not in seen_eval:
++|        if row["passed"] and row["question"].strip().lower() not in seen_eval:
+            kept.append(row)
+    return kept
+//////
+rows = [
+    {"question": "Refund my order", "answer": "refunds", "passed": True},
+    {"question": "  refund my order ", "answer": "refunds", "passed": True},
+    {"question": "Invoice is wrong", "answer": "billing", "passed": True},
+    {"question": "Bad row", "answer": "invalid", "passed": False},
+]
+eval_qs = ["Refund my order"]
+
+train = build_training_set(rows, eval_qs)
+check("only non-eval passing rows kept", [r["question"] for r in train], ["Invoice is wrong"])
+```
+hint: `seen_eval` is empty right now, and matching raw strings would still miss `"  refund my order "`.
+done: Normalise and filter eval overlap before training—otherwise your offline score measures memorisation, not skill.
+@ build | Filter with a checker
+Write `distil_filter(examples, check_fn)` for synthetic teacher outputs.
+
+Each item in `examples` is `(prompt, answer)`. Keep an example only if `check_fn(prompt, answer)` is true and the normalised prompt (`prompt.strip().lower()`) hasn't been kept before. Return `(kept, dropped_count)` where `kept` preserves the original order.
+```
+def distil_filter(examples: list[tuple[str, str]], check_fn) -> tuple[list[tuple[str, str]], int]:
+-|    return [], 0  # <- write this part
++|    kept = []
++|    seen = set()
++|    dropped = 0
++|    for prompt, answer in examples:
++|        key = prompt.strip().lower()
++|        if key in seen or not check_fn(prompt, answer):
++|            dropped += 1
++|            continue
++|        seen.add(key)
++|        kept.append((prompt, answer))
++|    return kept, dropped
+//////
+VALID = {"billing", "refunds", "bugs"}
+batch = [
+    ("Double charge", "billing"),
+    ("  double charge ", "billing"),
+    ("App crashes on save", "bugs"),
+    ("Mystery query", "vip_desk"),
+    ("Empty reply", ""),
+]
+kept, dropped = distil_filter(batch, lambda p, a: a in VALID)
+check("kept verified unique examples", kept, [("Double charge", "billing"), ("App crashes on save", "bugs")])
+check("dropped count", dropped, 3)
+```
+hint: Track seen normalized prompts in a `set`. Check both `key in seen` and `not check_fn(prompt, answer)` before appending to `kept`.
+done: A deterministic checker and deduplication turn noisy teacher logs into clean training pairs.

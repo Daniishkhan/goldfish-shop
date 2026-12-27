@@ -34,16 +34,16 @@ export function glossary(file) {
   });
 }
 
-// "@ kind | Title", the story, a ``` program, "hint:" and "done:".
+// "@ kind | Title", the story, a ``` program, "hint:" and "done:". In a deep chapter it's "@ kind 30m | Title", with the minutes.
 // In a program, "-|" lines are only in the unsolved file, "+|" lines only in the answer, and "//////" is where the checks begin.
 export function exercises(dir, n) {
   const file = path.join(dir, two(n) + '.txt');
   if (!fs.existsSync(file)) return [];
   return read(file).split(/^(?=@ )/m).filter(b => b.startsWith('@ ')).map((block, i) => {
-    const id = `${n}.${i + 1}`, m = block.match(/^@ (\w+)( local)? \| (.*)\n([\s\S]*?)\n```\n([\s\S]*?)\n```\n([\s\S]*)$/);
+    const id = `${n}.${i + 1}`, m = block.match(/^@ (\w+)( local)?(?: (\d+)m)? \| (.*)\n([\s\S]*?)\n```\n([\s\S]*?)\n```\n([\s\S]*)$/);
     if (!m || !KINDS[m[1]]) throw Error(`${file}: exercise ${id} isn't in the right shape`);
-    const get = k => (m[6].match(new RegExp(`^${k}: (.*)$`, 'm')) || [])[1];
-    const e = { ch: n, n: i + 1, id, kind: m[1], local: !!m[2], title: m[3], story: m[4].trim(), src: m[5], hint: get('hint'), done: get('done') };
+    const get = k => (m[7].match(new RegExp(`^${k}: (.*)$`, 'm')) || [])[1];
+    const e = { ch: n, n: i + 1, id, kind: m[1], local: !!m[2], mins: +m[3] || 0, title: m[4], story: m[5].trim(), src: m[6], hint: get('hint'), done: get('done') };
     if (!e.hint || !e.done) throw Error(`${file}: exercise ${id} needs a hint and a done`);
     if (!e.src.includes('\n//////\n')) throw Error(`${file}: exercise ${id} needs a ////// line before its checks`);
     if (!/^-\|/m.test(e.src) && !/^\+\|/m.test(e.src)) throw Error(`${file}: exercise ${id} has no -| or +| lines, so the answer is the same as the question`);

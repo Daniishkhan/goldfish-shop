@@ -1,0 +1,86 @@
+@ number | Close the history in time
+Each step of a monitoring agent runs 2 activities (16 events total). Right now `ROLLOVER_STEPS = 4000` tries to run 64,000 events before calling continue-as-new—hitting Temporal's 51,200-event hard stop and 10,240-event warning. Change `ROLLOVER_STEPS` so it rolls over safely *before* the 640-step warning (set it to `500`).
+```
+-|ROLLOVER_STEPS = 4000  # <- change this number
++|ROLLOVER_STEPS = 500  # <- change this number
+
+events = ROLLOVER_STEPS * 16
+print("events before continue-as-new:", events)
+//////
+check("below hard stop (51,200 events)", events < 51_200, True)
+check("below warning (10,240 events)", events < 10_240, True)
+check("rolls over at 500 steps", ROLLOVER_STEPS, 500)
+```
+hint: Change `4000` to `500` so the history resets at 8,000 events, cleanly under the 10,240-event warning.
+done: Rolling over early keeps replay fast and avoids ever colliding with the history limit.
+@ bug | Signal lost during handover
+Before calling `continue_as_new`, this workflow packages its `count` into the handover state—forgetting that unread signals are still sitting in `inbox`. Fix the marked line so `inbox` is drained into `carry_over` and handed to run #2.
+```
+def handover(state: dict, inbox: list[str]) -> dict:
+    carry_over = {"count": state["count"], "pending": []}
+-|    # <- bug: inbox signals are ignored and lost when run #1 closes!
++|    while inbox:
++|        carry_over["pending"].append(inbox.pop(0))
+    return carry_over
+//////
+inbox = ["set_currency:EUR", "approve:yes"]
+next_args = handover({"count": 500}, inbox)
+print("next run starts with:", next_args)
+check("pending signals carried to run #2", next_args["pending"], ["set_currency:EUR", "approve:yes"])
+check("inbox drained before closing run #1", inbox, [])
+```
+hint: Pop every item out of `inbox` in order and append it to `carry_over["pending"]`.
+done: Always drain buffered signals into the next run's input before closing the current history.
+@ build | Build patched
+Write `ReplayCtx.patched(self, name)`.
+- If `self.pos < len(self.history)`:
+  - If `self.history[self.pos] == ("patch", name)`: advance `self.pos += 1` and return `True`.
+  - Otherwise (an older history without this patch): leave `self.pos` unchanged and return `False`.
+- If `self.pos >= len(self.history)` (fresh execution):
+  - Append `("patch", name)` to `self.history`, advance `self.pos += 1`, and return `True`.
+```
+class ReplayCtx:
+    def __init__(self, history: list[tuple[str, str]]):
+        self.history = history
+        self.pos = 0
+
+    def do(self, what: str) -> str:
+        if self.pos < len(self.history):
+            kind, val = self.history[self.pos]
+            if kind != what:
+                raise RuntimeError(f"mismatch: {kind!r} != {what!r}")
+            self.pos += 1
+            return val
+        val = f"ok:{what}"
+        self.history.append((what, val))
+        self.pos += 1
+        return val
+
+    def patched(self, name: str) -> bool:
+-|        return False  # <- write this part
++|        if self.pos < len(self.history):
++|            if self.history[self.pos] == ("patch", name):
++|                self.pos += 1
++|                return True
++|            return False
++|        self.history.append(("patch", name))
++|        self.pos += 1
++|        return True
+//////
+def wf(ctx):
+    if ctx.patched("v2-first"):
+        return (ctx.do("audit"), ctx.do("email"))
+    return (ctx.do("email"), ctx.do("audit"))
+
+# Old run recorded before v2-first existed:
+old_hist = [("email", "ok:email")]
+check("old run takes old branch on replay", wf(ReplayCtx(old_hist)), ("ok:email", "ok:audit"))
+
+# Fresh run records the patch marker and replays the new branch:
+new_hist = []
+check("new run takes new branch", wf(ReplayCtx(new_hist)), ("ok:audit", "ok:email"))
+check("patch recorded first", new_hist[0], ("patch", "v2-first"))
+check("new run replays cleanly", wf(ReplayCtx(new_hist)), ("ok:audit", "ok:email"))
+```
+hint: Check `self.pos < len(self.history)` first: consume `("patch", name)` if present (`True`), return `False` without advancing `self.pos` if another event is there, and append `("patch", name)` when at the end of `self.history`.
+done: Recording patch markers in the history lets old runs finish on old code while new runs take the fix.

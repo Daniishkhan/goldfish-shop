@@ -1,0 +1,155 @@
+@ number | Charge the card once
+This checkout node charges the card before asking for approval, so resuming after the manager clicks yes charges the card twice. Move the single `charges.append(order)` line so the card is charged only once, after approval.
+```
+class Pause(Exception):
+    pass
+
+
+def checkout_node(order: str, interrupt, charges: list):
+-|    charges.append(order)  # <- move this line after the interrupt check
+    approved = interrupt(f"Ship {order}?")
+    if not approved:
+        return "cancelled"
++|    charges.append(order)  # <- move this line after the interrupt check
+    return "shipped"
+
+
+def run_twice(order):
+    answers = []
+    charges = []
+    for resume in (None, True):
+        if resume is not None:
+            answers.append(resume)
+        idx = 0
+
+        def interrupt(_prompt):
+            nonlocal idx
+            if idx < len(answers):
+                val = answers[idx]
+                idx += 1
+                return val
+            raise Pause()
+
+        try:
+            status = checkout_node(order, interrupt, charges)
+            return status, charges
+        except Pause:
+            continue
+    return "waiting", charges
+//////
+status, charges = run_twice("order-812")
+print("status:", status, "charges:", charges)
+check("order shipped", status, "shipped")
+check("charged exactly once", charges, ["order-812"])
+```
+hint: Move `charges.append(order)` below `if not approved: return "cancelled"`.
+done: Anything placed after the interrupt only runs once the pause has been answered.
+@ bug | Swapped answers
+This runner tracks resume answers for a node that asks two questions in a row. Because `resume()` inserts the latest answer at index `0` (`answers.insert(0, value)`) instead of appending at the end, the second question gets the first question's answer and vice versa. Fix the bug so the first question receives `"Maya"` and the second receives `"$40"`.
+```
+class Pause(Exception):
+    pass
+
+
+class Runner:
+    def __init__(self):
+        self.answers = []
+
+    def step(self, node, resume_value=None):
+        if resume_value is not None:
+-|            self.answers.insert(0, resume_value)
++|            self.answers.append(resume_value)
+        idx = 0
+
+        def interrupt(_q):
+            nonlocal idx
+            if idx < len(self.answers):
+                val = self.answers[idx]
+                idx += 1
+                return val
+            raise Pause()
+
+        try:
+            return "done", node(interrupt)
+        except Pause:
+            return "waiting", None
+//////
+def two_questions(interrupt):
+    who = interrupt("Approver name?")
+    amount = interrupt("Amount?")
+    return {"who": who, "amount": amount}
+
+
+r = Runner()
+check("pauses on first question", r.step(two_questions), ("waiting", None))
+check("pauses on second question", r.step(two_questions, "Maya"), ("waiting", None))
+status, out = r.step(two_questions, "$40")
+print("result:", out)
+check("finished", status, "done")
+check("approver matched", out["who"], "Maya")
+check("amount matched", out["amount"], "$40")
+```
+hint: Answers arrive in the exact order the node raises interrupts, so each new resume value belongs at the end of `self.answers`.
+done: Positional replay matches interrupt `0, 1, 2, ...` to answers `0, 1, 2, ...` in order.
+@ build | Interrupt and resume
+Build `InterruptRunner` with `start(thread_id, node, state)` and `resume(thread_id, node, value)`. When `node(state, interrupt)` calls `interrupt(prompt)` without a stored answer for that call index, `interrupt` must raise `Pause(prompt)` so the runner saves the prompt and returns `("waiting", prompt)`. When resumed with `value`, append `value` to the thread's answers, re-run `node` from the top feeding stored answers in order, and when `node` returns an update dict, merge it into `state` and return `("done", new_state)`.
+```
+class Pause(Exception):
+    def __init__(self, prompt):
+        self.prompt = prompt
+
+
+class InterruptRunner:
+    def __init__(self):
+-|        pass  # <- write this part
++|        self.threads = {}
+
+    def _exec(self, thread_id: str, node):
+-|        return ("waiting", None)  # <- write this part
++|        slot = self.threads[thread_id]
++|        idx = 0
++|
++|        def interrupt(prompt):
++|            nonlocal idx
++|            if idx < len(slot["answers"]):
++|                val = slot["answers"][idx]
++|                idx += 1
++|                return val
++|            raise Pause(prompt)
++|
++|        try:
++|            upd = node(dict(slot["state"]), interrupt)
++|            slot["state"] = {**slot["state"], **upd}
++|            return ("done", dict(slot["state"]))
++|        except Pause as p:
++|            return ("waiting", p.prompt)
+
+    def start(self, thread_id: str, node, state: dict):
+-|        return ("waiting", None)  # <- write this part
++|        self.threads[thread_id] = {"state": dict(state), "answers": []}
++|        return self._exec(thread_id, node)
+
+    def resume(self, thread_id: str, node, value):
+-|        return ("waiting", None)  # <- write this part
++|        self.threads[thread_id]["answers"].append(value)
++|        return self._exec(thread_id, node)
+//////
+def refund_approval(state, interrupt):
+    ok = interrupt(f"Refund {state['order']}?")
+    if not ok:
+        return {"status": "denied"}
+    note = interrupt("Reason?")
+    return {"status": "approved", "reason": note}
+
+
+ir = InterruptRunner()
+check("pauses on first question", ir.start("t1", refund_approval, {"order": "812"}), ("waiting", "Refund 812?"))
+check("pauses on second question", ir.resume("t1", refund_approval, True), ("waiting", "Reason?"))
+check("finishes on second answer", ir.resume("t1", refund_approval, "9 days late"), ("done", {"order": "812", "status": "approved", "reason": "9 days late"}))
+
+ir2 = InterruptRunner()
+check("separate thread starts fresh", ir2.start("t2", refund_approval, {"order": "900"}), ("waiting", "Refund 900?"))
+check("denied skips second question", ir2.resume("t2", refund_approval, False), ("done", {"order": "900", "status": "denied"}))
+```
+hint: Keep `{"state": ..., "answers": []}` per `thread_id`, increment a local `idx` inside `interrupt()` on each call, and raise `Pause(prompt)` whenever `idx >= len(answers)`.
+done: You built the core interrupt-and-resume mechanism: pause anywhere inside a node, persist zero stack frames, and replay stored answers from line 1.

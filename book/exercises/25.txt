@@ -1,0 +1,92 @@
+@ number | Slow half the time
+Each parallel branch is slow 5% of the time (`0.05`). Right now `BRANCHES` is `5`, so the super-step is slow 23% of the time. Raise `BRANCHES` to the smallest whole number where the super-step is slow at least 50% of the time.
+```
+-|BRANCHES = 5  # <- change this number
++|BRANCHES = 14  # <- change this number
+
+SLOW = 0.05
+step_slow = 1 - (1 - SLOW) ** BRANCHES
+print(f"{BRANCHES} branches -> slow {step_slow:.1%} of the time")
+//////
+check("integer at least 1", isinstance(BRANCHES, int) and BRANCHES >= 1, True)
+check("slow at least half the time", step_slow >= 0.5, True)
+one_fewer = 1 - (1 - SLOW) ** (BRANCHES - 1)
+check("one fewer branch is under 50%", one_fewer < 0.5, True)
+```
+hint: Try `10`, then step up one branch at a time until `step_slow >= 0.5`.
+done: With 14 parallel branches that each stall 5% of the time, over half your super-steps wait for a slow tail.
+@ bug | Reading a neighbour's write
+Two branches (`"left"` and `"right"`) run in the same super-step. Because both receive the same mutable `state` dictionary instead of an isolated copy, `"right"` sees the note written by `"left"`. Fix `run_superstep` so every branch reads the frozen state from before the super-step.
+```
+import copy
+
+
+def run_superstep(state: dict, branches: list, reducers: dict) -> dict:
+-|    snapshot = state
++|    snapshot = copy.deepcopy(state)
+    updates = []
+    for fn in branches:
+-|        updates.append(fn(snapshot))
++|        updates.append(fn(copy.deepcopy(snapshot)))
+    next_state = dict(snapshot)
+    for upd in updates:
+        for k, v in upd.items():
+            r = reducers.get(k)
+            next_state[k] = r(next_state.get(k), v) if r else v
+    return next_state
+//////
+def left(s):
+    s["notes"].append("leaked")
+    return {"notes": ["from-left"], "saw_from_left": list(s["notes"])}
+
+def right(s):
+    return {"saw_from_right": list(s["notes"])}
+
+append = lambda cur, upd: [*(cur or []), *upd]
+start = {"notes": ["init"]}
+out = run_superstep(start, [left, right], {"notes": append})
+print("right saw:", out["saw_from_right"])
+check("start unchanged", start["notes"], ["init"])
+check("right saw only initial state", out["saw_from_right"], ["init"])
+check("merged notes keep left update", out["notes"], ["init", "from-left"])
+```
+hint: `copy.deepcopy` both `state` before the loop and each branch's input copy inside the loop.
+done: A super-step barrier only isolates parallel branches if no branch can mutate the snapshot another reads.
+@ build | Fan-out for a list of any length
+Write `fan_out_step(state, fan_fn, worker_fn, reducers)`. Call `fan_fn(state)` to get a list of `(item)` work payloads (like `Send` targets), run `worker_fn(copy.deepcopy(snapshot), item)` on each item against the frozen snapshot of `state`, and join all returned updates using `reducers` (defaulting to replace). Return the new state.
+```
+import copy
+
+
+def fan_out_step(state: dict, fan_fn, worker_fn, reducers: dict) -> dict:
+-|    return dict(state)  # <- write this part
++|    snapshot = copy.deepcopy(state)
++|    items = fan_fn(copy.deepcopy(snapshot))
++|    updates = [worker_fn(copy.deepcopy(snapshot), item) for item in items]
++|    next_state = dict(snapshot)
++|    for upd in updates:
++|        for k, v in upd.items():
++|            r = reducers.get(k)
++|            next_state[k] = r(next_state.get(k), v) if r else v
++|    return next_state
+//////
+append = lambda cur, upd: [*(cur or []), *upd]
+add = lambda cur, upd: (cur or 0) + upd
+
+def make_jobs(s):
+    return [{"doc": d} for d in s["docs"]]
+
+def summarize(s, item):
+    return {"summaries": [f"{item['doc']}:{len(s['summaries'])}"], "count": 1}
+
+initial = {"docs": ["a.pdf", "b.pdf", "c.pdf"], "summaries": [], "count": 0}
+out = fan_out_step(initial, make_jobs, summarize, {"summaries": append, "count": add})
+check("three summaries produced", out["summaries"], ["a.pdf:0", "b.pdf:0", "c.pdf:0"])
+check("count summed across branches", out["count"], 3)
+check("original state untouched", initial["summaries"], [])
+
+empty = fan_out_step({"docs": [], "summaries": [], "count": 0}, make_jobs, summarize, {"summaries": append, "count": add})
+check("empty fan-out works cleanly", empty["count"], 0)
+```
+hint: Snapshot `state` with `copy.deepcopy`, collect `updates = [worker_fn(copy.deepcopy(snapshot), item) for item in items]`, then fold `updates` into `next_state` using `reducers`.
+done: Dynamic fan-out lets one graph step process 0, 3 or 50 items without hardcoding branches into the graph.

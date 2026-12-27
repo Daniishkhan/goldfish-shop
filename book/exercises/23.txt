@@ -1,0 +1,85 @@
+@ number | Keep both notes
+Two parallel workers return findings for `"notes"`. Right now `"notes"` uses `replace`, so the second worker overwrites the first. Change the reducer on `"notes"` from `"replace"` to `"append"` so both findings survive.
+```
+def combine(current, update, mode):
+    if mode == "replace":
+        return update
+    if mode == "append":
+        return [*(current or []), *update]
+    raise ValueError(mode)
+
+
+REDUCERS = {
+-|    "notes": "replace",  # <- change this line
++|    "notes": "append",  # <- change this line
+}
+
+state = {"notes": ["9 days late"]}
+for update in ({"notes": ["policy: 30d"]}, {"notes": ["vip: yes"]}):
+    state = {**state, "notes": combine(state["notes"], update["notes"], REDUCERS["notes"])}
+//////
+print("notes:", state["notes"])
+check("all three notes are kept", state["notes"], ["9 days late", "policy: 30d", "vip: yes"])
+```
+hint: Look at the two modes supported in `combine`: `"replace"` drops the old list, `"append"` joins them.
+done: With `append`, each worker only needs to return its own findings, and nothing is overwritten.
+@ bug | Mutated yesterday's copy
+A step reads `state["notes"]`, calls `.append()` directly on it, and returns it. That quietly mutates the snapshot saved before the step ran. Fix the step so `before` stays untouched while `after` gets the new note.
+```
+def add_note(state: dict, note: str) -> dict:
+-|    notes = state["notes"]
+-|    notes.append(note)
+-|    return {"notes": notes}
++|    return {"notes": [note]}
+
+
+def apply_append(state: dict, update: dict) -> dict:
+    next_state = dict(state)
+    next_state["notes"] = [*state["notes"], *update["notes"]]
+    return next_state
+//////
+before = {"notes": ["9 days late"]}
+snapshot = list(before["notes"])
+update = add_note(before, "policy: 30d")
+after = apply_append(before, update)
+
+check("yesterday's snapshot was not mutated", before["notes"], snapshot)
+check("new state has both notes", after["notes"], ["9 days late", "policy: 30d"])
+```
+hint: Don't modify `state["notes"]` at all inside `add_note`. Return only a fresh list containing the new note so `apply_append` can join them.
+done: A shallow copy of `state` still shares nested lists; never mutate what you read from `state`.
+@ build | Apply updates with reducers
+Write `apply(state, update, reducers)`. Return a new dictionary based on `state`. For each `(field, value)` in `update`, look up `reducers.get(field)`. If a reducer is present, call `reducer(state.get(field), value)`; otherwise replace the field with `value`. Never mutate `state`.
+```
+def apply(state: dict, update: dict, reducers: dict) -> dict:
+-|    return {}  # <- write this part
++|    next_state = dict(state)
++|    for field, value in update.items():
++|        reducer = reducers.get(field)
++|        if reducer is None:
++|            next_state[field] = value
++|        else:
++|            next_state[field] = reducer(state.get(field), value)
++|    return next_state
+//////
+add = lambda cur, upd: (cur or 0) + upd
+append = lambda cur, upd: [*(cur or []), *upd]
+merge = lambda cur, upd: {**(cur or {}), **upd}
+
+reducers = {"cost": add, "notes": append, "facts": merge}
+initial = {"status": "open", "cost": 10, "notes": ["late"], "facts": {"id": 812}}
+snapshot = {"status": "open", "cost": 10, "notes": ["late"], "facts": {"id": 812}}
+
+s1 = apply(initial, {"notes": ["vip"], "cost": 5, "status": "review"}, reducers)
+check("original state unchanged", initial, snapshot)
+check("status replaced", s1.get("status"), "review")
+check("cost summed", s1.get("cost"), 15)
+check("notes appended", s1.get("notes"), ["late", "vip"])
+check("facts preserved", s1.get("facts"), {"id": 812})
+
+s2 = apply(s1, {"facts": {"eligible": True}, "notes": ["approved"]}, reducers)
+check("facts merged by key", s2.get("facts"), {"id": 812, "eligible": True})
+check("notes appended again", s2.get("notes"), ["late", "vip", "approved"])
+```
+hint: Start with `next_state = dict(state)`, loop over `update.items()`, and call `reducer(state.get(field), value)` whenever `field` is in `reducers`.
+done: Fifteen lines of code, and every state transition becomes a pure function of the previous state and an update.

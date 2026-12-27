@@ -1,0 +1,113 @@
+@ number | Keep enough history
+A slow connection drops for up to 35 events while a tool emits progress updates. Currently the stream ring-buffer only keeps `KEEP_LAST = 10` events, so reconnecting clients lose their place and have to reload from scratch. Set `KEEP_LAST` to the smallest multiple of 10 that keeps all 35 missed events available.
+```
+-|KEEP_LAST = 10  # <- change this number
++|KEEP_LAST = 40  # <- change this number
+
+stream = list(range(1, 101))  # events 1..100
+buffer = stream[-KEEP_LAST:]
+last_seen = 65  # missed 35 events: 66..100
+can_resume = buffer[0] <= last_seen + 1
+print(f"keeping {KEEP_LAST}: oldest={buffer[0]}, can_resume={can_resume}")
+//////
+check("multiple of 10", KEEP_LAST % 10, 0)
+check("covers 35 missed events", can_resume, True)
+smaller = stream[-(KEEP_LAST - 10):] if KEEP_LAST > 10 else stream
+check("smallest multiple of 10", KEEP_LAST == 10 or smaller[0] > last_seen + 1, True)
+```
+hint: If the latest event is 100 and `last_seen` is 65, the buffer needs event 66—that's 35 events from 66 to 100 inclusive.
+done: Size your stream buffer for the longest disconnect you want to resume without a full snapshot reload.
+@ bug | Sent twice after a retry
+A worker emits token events `"Hello "`, `"world"`, crashes, and a second worker retries the same step and emits `"Hello "`, `"world"` again. Because `StreamClient.apply` ignores `attempt` and blindly appends every `id`, the user sees `"Hello worldHello world"`. Fix `apply` so each new `attempt` discards uncommitted chunks from an older failed attempt, and ignores duplicate event IDs already seen.
+```
+class StreamClient:
+    def __init__(self):
+        self.cursor = 0
+        self.attempt = 0
+        self.chunks = []
+
+    def apply(self, event: dict) -> None:
+-|        self.chunks.append(event["text"])
+-|        self.cursor = event["id"]
++|        if event["id"] <= self.cursor:
++|            return
++|        if event["attempt"] > self.attempt:
++|            self.chunks.clear()
++|            self.attempt = event["attempt"]
++|        self.chunks.append(event["text"])
++|        self.cursor = event["id"]
+//////
+client = StreamClient()
+for ev in [
+    {"id": 1, "attempt": 1, "text": "Hello "},
+    {"id": 2, "attempt": 1, "text": "wor"},
+    # reconnect replays id 2 on the same attempt
+    {"id": 2, "attempt": 1, "text": "wor"},
+]:
+    client.apply(ev)
+
+check("no duplicate on same-attempt replay", "".join(client.chunks), "Hello wor")
+
+for ev in [
+    {"id": 3, "attempt": 2, "text": "Hello "},
+    {"id": 4, "attempt": 2, "text": "world!"},
+    {"id": 4, "attempt": 2, "text": "world!"},
+]:
+    client.apply(ev)
+
+text = "".join(client.chunks)
+print("rendered:", text)
+check("no duplicate text", text, "Hello world!")
+check("cursor tracks latest", client.cursor, 4)
+```
+hint: Skip any event with `event["id"] <= self.cursor`, and if `event["attempt"] > self.attempt`, clear `self.chunks` and update `self.attempt`.
+done: Tagging streamed chunks with an attempt number keeps retries from stuttering on screen.
+@ build | Pick up after event n
+Write `events_after(run, n)` and `Client`.
+
+`run` is a list of event dicts `{"id": int, "kind": str, "data": str}` stored in increasing `id` order.
+`events_after(run, n)` returns all events in `run` with `ev["id"] > n`, in order.
+
+`Client` starts with `cursor = 0` and `seen = []`.
+`Client.catch_up(run)` fetches `events_after(run, self.cursor)`, appends each event to `self.seen` (never adding an event whose `id <= self.cursor`), and updates `self.cursor` to the latest `id` seen. Return the number of newly applied events.
+```
+def events_after(run: list[dict], n: int) -> list[dict]:
+-|    return []  # <- write this part
++|    return [ev for ev in run if ev["id"] > n]
+
+
+class Client:
+    def __init__(self):
+        self.cursor = 0
+        self.seen = []
+
+    def catch_up(self, run: list[dict]) -> int:
+-|        return 0  # <- write this part
++|        fresh = events_after(run, self.cursor)
++|        for ev in fresh:
++|            if ev["id"] > self.cursor:
++|                self.seen.append(ev)
++|                self.cursor = ev["id"]
++|        return len(fresh)
+//////
+run = [
+    {"id": 1, "kind": "token", "data": "Hi"},
+    {"id": 2, "kind": "progress", "data": "50%"},
+]
+check("events_after 0", [e["id"] for e in events_after(run, 0)], [1, 2])
+check("events_after 1", [e["id"] for e in events_after(run, 1)], [2])
+check("events_after 2", events_after(run, 2), [])
+
+c = Client()
+check("first catch up", c.catch_up(run), 2)
+check("cursor is 2", c.cursor, 2)
+check("repeat catch up adds nothing", c.catch_up(run), 0)
+
+run.append({"id": 3, "kind": "approval", "data": "ok to pay?"})
+run.append({"id": 4, "kind": "token", "data": " waiting"})
+check("reconnect after drop", c.catch_up(run), 2)
+check("client saw all 4 in order", [e["id"] for e in c.seen], [1, 2, 3, 4])
+check("approval was not skipped", c.seen[2]["kind"], "approval")
+```
+hint: `events_after` is a list comprehension filtering `ev["id"] > n`. In `Client.catch_up`, iterate over `events_after(run, self.cursor)` and advance `self.cursor` on each appended event.
+done: With `events_after` and a client cursor, dropping a connection never drops an approval.

@@ -391,14 +391,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ## Part 6. Many jobs at once
 
-### 39. A queue in one SQL table
-*Workers, polling, leases and lost workers.*
-- **Opener:** Two workers poll the same table at the same moment. Both see job 812 as free, and both run it. The customer gets two identical reports, and two invoices.
-- **Primitive:** A queue in one SQL table: claim, hold for a while, renew, finish, give back. A number on each lease, so that a worker that was paused can be turned away.
-- **Sum:** The lease is 30 seconds. If 2% of 1,000 jobs run longer and nobody renews, 20 jobs are done twice, and both workers report success.
-- **Exercises:** 1. Change the length of the lease. 2. Find the bug: the worker says "done" before it's done. 3. Build `claim`, `renew` and `finish`, with a place for jobs that fail every time.
-- **Out loud:** Design a job queue on Postgres. A worker stops for a minute, and then wakes up: what goes wrong?
-- **In the wild:** Task queues in Temporal, which workers poll. `SELECT ... FOR UPDATE SKIP LOCKED` in Postgres. SQS's visibility timeout.
+### 39. Lend the job, don't give it away
+*Job queues, leases, and answers that never arrive.*
+- **Opener:** An insurer runs 2 million claim files through a model over a weekend. The report says 98% accurate, and the biggest claims aren't in it. The queue paid for each of them three times and threw all three answers away.
+- **Primitive:** The lease: lend work for a limited time, number each loan so that a late worker can be refused, and renew when the work is long. Built as one SQL table, one failure at a time. Then an outbox, a check that each value is in a real quote, and a report that counts every file.
+- **Sum:** A file takes 45 seconds to read, the lease is 30, and nobody renews it. After three tries the file is set aside: 3 answers paid for, and none kept. If 2% of 2 million files are that long, that's $18,000 for nothing, and 30% of the bill.
+- **Exercises:** 1. Choose a lease by its longest silence. 2. Find the bug: an outage and a hopeless PDF are counted alike. 3. Fill in `claim`, `renew` and `save`. 4. Fix the pull request from the review. 5. Build Monday's report, with the files that never finished in it.
+- **Out loud:** Two million scanned claim files, twelve fields from each, and we'll run it again when the prompt gets better. How would you build it? The claims system has the answer and the worker died before writing that down: what now?
+- **In the wild:** Visibility timeouts in SQS, acknowledgement deadlines in Pub/Sub, share groups in Kafka, heartbeat timeouts in Temporal, run leases in LangSmith's Agent Server, leader election in Kubernetes. `SELECT ... FOR UPDATE SKIP LOCKED` in Postgres.
 - **Paper:** *Leases* (Gray and Cheriton, 1989): permission that expires by itself. *(Proposed: not in either plan.)*
 
 ### 40. A fresh context for each helper

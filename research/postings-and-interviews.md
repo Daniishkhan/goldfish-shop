@@ -165,6 +165,11 @@ Out of the 38 postings read. Broad rows overlap: a posting that names LangGraph 
 - System design is named in 5 of the 13 (Sierra, Applied Intuition, Cerebras, Elicit, and interviewing.io on Anthropic). In the one first-hand account, the long discussions were about how things fail.
 - Working in code you didn't write appears at Sierra (pilot), at Cerebras, and in the reports on Sierra's agent role.
 
+**Added on 27 December 2026, for chapter 39.** Two guides, both second-hand, and not in the counts above:
+
+- [Aced, on a document pipeline](https://www.aced.io/courses/system-design-interviews/design-document-pipeline) says that Anthropic has asked candidates to design one.
+- [Hello Interview, on a code-review bot](https://www.hellointerview.com/learn/agentic-system-design/problem-breakdowns/code-review-bot) says what it expects at each level. A senior candidate finds the weak spots without being asked, and brings up evals first. A staff engineer can go deep on one of them, such as a crash after the message has gone out and before that's written down.
+
 ## What this means for the curriculum
 
 1. **Bring evals forward.** They're named in 30 of 38, second only to agents (35). Part 7 is in wave 3, after both schools of primitives. Chapters 46 to 48 could be written sooner.
