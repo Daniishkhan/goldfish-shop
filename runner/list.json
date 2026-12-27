@@ -3094,5 +3094,65 @@
     "hint": "Go through the piles once and add up three things: the wrong ones, the wrong ones that were flagged, and the spread. Deal with the empty piles and the unread ones before that.",
     "done": "860 wrong answers in a week, and the signals pointed at about half of them. A dashboard made of signals can't show you the rest, so some of the reading always goes to conversations that look fine.",
     "made": "b7c86f5046ec6157"
+  },
+  {
+    "id": "52.1",
+    "chapter": "52. A gate that people trust",
+    "title": "Quiet, and not blind",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/52_a_gate_that_people_trust/1_quiet_and_not_blind.py",
+    "solution": "solutions/52_a_gate_that_people_trust/1_quiet_and_not_blind.py",
+    "hint": "Go up in half points, and watch both numbers. One of them gets better as you go, and the other gets worse. There's only a narrow piece in between.",
+    "done": "You can't have both for free. If no line had worked, the way out would have been more tries or more tasks, which make the wobble smaller.",
+    "made": "ab6d2c835f2e33e9"
+  },
+  {
+    "id": "52.2",
+    "chapter": "52. A gate that people trust",
+    "title": "The shadow that sends real emails",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/52_a_gate_that_people_trust/2_the_shadow_that_sends_real_emails.py",
+    "solution": "solutions/52_a_gate_that_people_trust/2_the_shadow_that_sends_real_emails.py",
+    "hint": "Which of the two lists would you rather forget to update? If a read is missing from its list, a shadow run learns less. If a write is missing, a customer gets a second letter.",
+    "done": "List what's allowed, and never what's forbidden. A tool that you forgot then costs you a little knowledge, and not a customer's patience.",
+    "made": "c1391dcb05aaf531"
+  },
+  {
+    "id": "52.3",
+    "chapter": "52. A gate that people trust",
+    "title": "Read an A/B test without fooling yourself",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/52_a_gate_that_people_trust/3_read_an_a_b_test_without_fooling_yourself.py",
+    "solution": "solutions/52_a_gate_that_people_trust/3_read_an_a_b_test_without_fooling_yourself.py",
+    "hint": "It's five lines of `if`, in the order of the list. The order does the work: a good result comes after \"are we done?\", and a bad one comes before it.",
+    "done": "Harm may end a test on any day, and good news has to wait for the last one. And before either of them, count the two sides.",
+    "made": "08a3c546a2a90955"
+  },
+  {
+    "id": "52.4",
+    "chapter": "52. A gate that people trust",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/52_a_gate_that_people_trust/4_fix_the_pull_request.py",
+    "solution": "solutions/52_a_gate_that_people_trust/4_fix_the_pull_request.py",
+    "hint": "Do the same thing for three versions, so it's a loop around the two loops that you have. Give each version three counts: `passed`, `tried` and `missing`. The `never` tasks can end it at once, and everything else is decided after the last version has run.",
+    "done": "Every one of those lines was there to make the gate quieter. A retry, a kind word for the provider, a saved score, an update after each release: each took away a false alarm, and some real ones with it.",
+    "made": "7b5af07d5612ea74"
+  },
+  {
+    "id": "52.5",
+    "chapter": "52. A gate that people trust",
+    "title": "A shadow run that can't hurt a customer",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/52_a_gate_that_people_trust/5_a_shadow_run_that_cant_hurt_a_customer.py",
+    "solution": "solutions/52_a_gate_that_people_trust/5_a_shadow_run_that_cant_hurt_a_customer.py",
+    "hint": "In `shadow`, each version gets a tool object of its own, and only the new one needs a `try`. For `to_read`, write three small functions: how much money a list wanted, whether two lists differ, and what to sort by. Python sorts pairs by their first part and then by the second, and `False` comes before `True`.",
+    "done": "The customer only ever met the old version. You learned what the new one would have done to them, and a person reads 60 chats and not 500.",
+    "made": "e855c0d5c821b79f"
   }
 ]

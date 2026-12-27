@@ -548,12 +548,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 52. A gate that people trust
 *Evals in CI, shadow runs and A/B tests.*
-- **Opener:** The eval suite blocks a release about twice a week, usually over nothing. By month two, everybody knows how to skip it.
-- **Primitive:** A small quick set on every change, and the big one at night. A gate on "worse than before", and not on "perfect". A shadow run, which sees real traffic and can't act on it. Then a fair test on real users.
-- **Sum:** 200 checks that each pass 99.5% of the time when nothing's wrong: the whole suite is green 37% of the time.
-- **Exercises:** 1. Change the gate until it's quiet when nothing's wrong. 2. Find the shadow run that really sends the email. 3. Build a gate that compares with the last release.
-- **Out loud:** What blocks a release, and what only warns? Offline says better and the A/B test says worse: which do you believe?
-- **In the wild:** Evals as an ordinary CI job. Recorded model answers keep the quick set cheap.
+- **Opener:** An energy supplier's test was red two times out of three, usually over nothing, and everybody skipped it. The team mends it, so that it only blocks a version that's clearly worse than the last one. Twelve weekly releases go out, all green, and the share of right answers has gone from 92% to 80%.
+- **Primitive:** The eval gate. Run a version against itself to see how far the score moves, and block what's worse than that. A short list of what must never happen. A smoke suite on every change, and the big one at night. The hole: each step is inside the noise, so keep an older version that people have read, and run it every time. Then a shadow run with its tools swapped, and an A/B test with its end fixed beforehand.
+- **Sum:** Every release is 1 point worse than the last, and the gate blocks at 3. Twelve of those in a row all pass 70% of the time, and 92% right has become 80%. Compare with January's version as well, and it's caught by the fourth week 94% of the time.
+- **Exercises:** 1. Choose the line that's quiet when nothing's wrong and still catches a bad version. 2. Find the shadow run that really sends the email. 3. Fill in what to do next with an A/B test, on any day. 4. Fix the gate from the pull request. 5. Build a shadow run, and choose the chats that people read.
+- **Out loud:** Our support assistant changes 25 times a day, and it can give customers money: design what happens between a change and all of our customers. Offline says better and the A/B test says worse: which do you believe?
+- **In the wild:** promptfoo, Braintrust, Langfuse, MLflow and LangSmith can all turn a build red, and each means something else by "worse". Istio and SageMaker copy real requests to a second version, and know nothing about its tools. GitHub's Scientist does it in code.
 
 ## Part 8. Changing the model
 
@@ -749,7 +749,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 49 | trajectory, outcome grading, component eval |
 | 50 | error analysis, failure mode |
 | 51 | implicit signal, stratified sample, eval flywheel |
-| 52 | eval gate, smoke suite, shadow run |
+| 52 | eval gate, CI, smoke suite, shadow run, A/B test |
 | 53 | fine-tuning, loss, LoRA, adapter, rank |
 | 54 | teacher, student, distillation, synthetic data, cascade, data leakage |
 | 55 | interview loop |

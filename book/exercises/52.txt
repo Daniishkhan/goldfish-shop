@@ -1,0 +1,443 @@
+@ number 5m | Quiet, and not blind
+A smaller team has a smaller suite, so its scores wobble more. It ran the same version against itself many times, and the difference between two such scores is usually within 1.2 points of zero. At the moment its gate blocks every version that scores even a little lower than the last one.
+
+Set `LINE` so that the gate blocks at most 1 release in 100 when nothing's wrong, and still catches 95 in 100 of the versions that really are 5 points worse.
+```
+from statistics import NormalDist
+
+-|LINE = 0.0  # points  <- change this number
++|LINE = 2.9  # points  <- change this number
+
+same = NormalDist(0, 1.2)   # the drop, if nothing has changed
+worse = NormalDist(5, 1.2)  # the drop, if it's 5 points worse
+
+for_nothing = 1 - same.cdf(LINE)
+caught = 1 - worse.cdf(LINE)
+print(f"red for nothing: {for_nothing:.1%}")
+print(f"catches a 5-point drop: {caught:.1%}")
+//////
+check("it's red for nothing 1 time in 100 at most", for_nothing <= 0.01, True)
+check("it catches 95 in 100 of the bad ones", caught >= 0.95, True)
+```
+hint: Go up in half points, and watch both numbers. One of them gets better as you go, and the other gets worse. There's only a narrow piece in between.
+done: You can't have both for free. If no line had worked, the way out would have been more tries or more tasks, which make the wobble smaller.
+@ bug 10m | The shadow that sends real emails
+`ShadowTools` stands between a new version and the real tools, so that a shadow run can look things up and change nothing. Its author made a list of the tools that write. Since then, three more have been added to the assistant, and some customers have been getting the same email twice.
+
+Mend it so that the next new tool can't do any harm either. `READS` is the list of tools that only look. Everything else has to be kept from the real tools. Write it down in `wanted`, in order, as `(name, inputs)`, and answer `"done"`.
+```
+READS = {"find_customer", "read_meter", "find_tariff"}
+-|WRITES = {"add_credit", "send_letter"}
+
+
+class ShadowTools:
+    def __init__(self, tools):
+        self.tools = tools
+        self.wanted = []  # what it would have done
+
+    def call(self, name, **inputs):
+-|        if name in WRITES:
+-|            return "done"
+-|        return self.tools.call(name, **inputs)
++|        if name in READS:
++|            return self.tools.call(name, **inputs)
++|        self.wanted.append((name, inputs))
++|        return "done"
+//////
+class Tools:
+    """The real ones. They remember what was asked of them."""
+
+    def __init__(self):
+        self.called = []
+
+    def call(self, name, **inputs):
+        self.called.append(name)
+        return f"the real answer from {name}"
+
+
+real = Tools()
+shadow = ShadowTools(real)
+check("a read gets the real answer", shadow.call("read_meter", customer=7), "the real answer from read_meter")
+check("so does another", shadow.call("find_tariff", tariff="Fixed 24"), "the real answer from find_tariff")
+check("reads aren't written down", shadow.wanted, [])
+check("a credit is answered", shadow.call("add_credit", customer=7, amount=60), "done")
+check("a tool that was added last week is answered", shadow.call("send_email", to="customer 7"), "done")
+check("and one that nobody has thought of yet", shadow.call("book_engineer", customer=7, day="Monday"), "done")
+check("the real tools only saw the reads", real.called, ["read_meter", "find_tariff"])
+wanted = [("add_credit", {"customer": 7, "amount": 60}), ("send_email", {"to": "customer 7"}), ("book_engineer", {"customer": 7, "day": "Monday"})]
+check("and the rest is written down, in order", shadow.wanted, wanted)
+second = ShadowTools(real)
+second.call("send_letter", customer=8)
+check("each run has a list of its own", (len(second.wanted), len(shadow.wanted)), (1, 3))
+```
+hint: Which of the two lists would you rather forget to update? If a read is missing from its list, a shadow run learns less. If a write is missing, a customer gets a second letter.
+done: List what's allowed, and never what's forbidden. A tool that you forgot then costs you a little knowledge, and not a customer's patience.
+@ fill 20m | Read an A/B test without fooling yourself
+The new version has been tried on half of the customers. The measure is the share who come back within a week about the same thing, so lower is better. Write `read_test`, which says what to do next.
+
+`test` has the `day`, the `planned_days`, and for each side, `"old"` and `"new"`, a pair: how many customers came back, and how many there were. Give back the first of these that's true, in this order:
+
+- `"fix the split"` if the two sides differ in size by more than 4 times the square root of all the customers together. It was meant to be half and half, so that isn't luck.
+- `"stop: it's worse"` if more customers come back with the new version, by more than the margin. That can happen on any day.
+- `"keep going"` if the planned days aren't over.
+- `"ship"` if fewer come back with the new version, by more than the margin.
+- `"can't tell"` for everything else.
+
+`shares(test)` is ready, below the line. It gives you the old share, the new share and the margin of the difference between them.
+```
+from math import sqrt
+
+
+def read_test(test: dict) -> str:
+-|    return "ship"  # <- write this part
++|    old_size, new_size = test["old"][1], test["new"][1]
++|    if abs(old_size - new_size) > 4 * sqrt(old_size + new_size):
++|        return "fix the split"
++|    old, new, margin = shares(test)
++|    if new - old > margin:
++|        return "stop: it's worse"
++|    if test["day"] < test["planned_days"]:
++|        return "keep going"
++|    if old - new > margin:
++|        return "ship"
++|    return "can't tell"
+//////
+def shares(test):
+    """The share that came back on each side, and the margin of the difference (95%)."""
+    (a, m), (b, n) = test["old"], test["new"]
+    p, q = a / m, b / n
+    return p, q, 1.96 * sqrt(p * (1 - p) / m + q * (1 - q) / n)
+
+
+def test(day, old, new, planned_days=14):
+    return read_test({"day": day, "planned_days": planned_days, "old": old, "new": new})
+
+
+check("two weeks, 20% against 18%", test(14, (7000, 35000), (6290, 34950)), "ship")
+check("the same numbers on day 5", test(5, (2500, 12500), (2250, 12520)), "keep going")
+check("two weeks, 20% against 19.8%", test(14, (7000, 35000), (6920, 34950)), "can't tell")
+check("two weeks, and a little worse", test(14, (7000, 35000), (7060, 34950)), "can't tell")
+check("clearly worse on day 3", test(3, (1500, 7500), (1800, 7480)), "stop: it's worse")
+check("clearly worse at the end", test(14, (7000, 35000), (7900, 35010)), "stop: it's worse")
+check("a little worse on day 3", test(3, (1500, 7500), (1520, 7480)), "keep going")
+check("a lovely result, and 1,500 customers are missing", test(14, (7000, 35000), (6000, 33500)), "fix the split")
+check("the new side is the bigger one", test(14, (6700, 33500), (6300, 35000)), "fix the split")
+check("a broken split on day 2, and it looks worse", test(2, (900, 4500), (1200, 5000)), "fix the split")
+check("a gap of 300 between two small sides", test(1, (400, 2000), (340, 1700)), "fix the split")
+check("and between two big ones", test(14, (7000, 35000), (6210, 34500)), "ship")
+check("a test that was planned for 21 days", test(14, (7000, 35000), (6290, 34950), planned_days=21), "keep going")
+check("and is over", test(21, (10500, 52500), (9440, 52460), planned_days=21), "ship")
+```
+hint: It's five lines of `if`, in the order of the list. The order does the work: a good result comes after "are we done?", and a bad one comes before it.
+done: Harm may end a test on any day, and good news has to wait for the last one. And before either of them, count the two sides.
+@ bug 30m | Fix the pull request
+This is the gate from "Read this code". The checks below are its bad weeks.
+
+`run(version, task)` tries one task once, and gives `True` or `False`. `task["never"]` is `True` for the things that must never go wrong. `saved` holds the names of two versions: `saved["last"]`, the one that customers have now, and `saved["january"]`, the one that people marked. Leave the emergency door at the top as it is.
+
+- Run all three versions on today's tasks, `TRIES` times for each task, and count every try.
+- `run` raises `Unavailable` when the provider doesn't answer. That try has no result, so leave it out of the score. Any other error is the version's own fault, and counts as a wrong answer.
+- One wrong answer from the new version on a `never` task means `"block"`, whatever else happens.
+- Give back `"can't tell"` if any version has no result for more than 5% of its tries, or if the new version has none for even one try at a `never` task. (5% is a choice. It's as much as this team is ready not to know.)
+- `"block"` if the new version is more than `LINE` below the last one, or more than `LINE` below January's.
+- Otherwise it's `"ship"`, and the new version becomes `saved["last"]`. January's stays.
+```
+TRIES = 5
+LINE = 0.03  # a version against itself stays inside this
+
+
+def gate(new, tasks, run, saved, skip=None):
+    if skip:  # an emergency: {"who": ..., "why": ...}
+        saved["skipped"].append({"version": new, **skip})
+        saved["last"] = new
+        return "ship"
+-|    passed = 0
+-|    for task in tasks:
+-|        for attempt in range(TRIES):
+-|            try:
+-|                ok = run(new, task)
+-|            except Exception:
+-|                ok = True  # the provider's fault, not ours
+-|            if ok:  # it's flaky, so one good try will do
+-|                passed += 1
+-|                break
+-|    score = passed / len(tasks)
+-|    # running the old version again would cost $60
+-|    if saved["score"] - score > LINE:
+-|        return "block"
+-|    saved["score"] = score
++|    score, blind = {}, False
++|    for version in (new, saved["last"], saved["january"]):
++|        passed = tried = missing = 0
++|        for task in tasks:
++|            for attempt in range(TRIES):
++|                try:
++|                    ok = run(version, task)
++|                except Unavailable:
++|                    missing += 1
++|                    if version == new and task["never"]:
++|                        blind = True
++|                    continue
++|                except Exception:
++|                    ok = False
++|                if version == new and task["never"] and not ok:
++|                    return "block"
++|                tried += 1
++|                passed += ok
++|        score[version] = passed / max(tried, 1)
++|        blind = blind or missing > 0.05 * (tried + missing)
++|    if blind:
++|        return "can't tell"
++|    before = max(score[saved["last"]], score[saved["january"]])
++|    if before - score[new] > LINE:
++|        return "block"
+    saved["last"] = new
+    return "ship"
+//////
+class Unavailable(Exception):
+    """The provider didn't answer, so there's no result."""
+
+
+def suite(ordinary=90, never=10):
+    return [{"id": n, "never": n >= ordinary} for n in range(ordinary + never)]
+
+
+class World:
+    """A stand-in for the assistant. For each version it's told which tasks go wrong, and in which tries.
+
+    `wrong["v2"] = {7: "+-+--"}` means that v2 gets task 7 right at the first and third try. `!` is a crash of its own, and `?` is an
+    outage at the provider. Whatever isn't listed is right every time.
+    """
+
+    def __init__(self, **wrong):
+        self.wrong, self.tries = wrong, {}
+
+    def __call__(self, version, task):
+        key = version, task["id"]
+        n = self.tries[key] = self.tries.get(key, 0) + 1
+        what = self.wrong[version].get(task["id"], "+++++")[(n - 1) % 5]
+        if what == "?":
+            raise Unavailable("529: overloaded")
+        if what == "!":
+            raise KeyError("meter")
+        return what == "+"
+
+
+def bad(many, pattern="-----", start=0):
+    return {n: pattern for n in range(start, start + many)}
+
+
+def week(tasks=None, **versions):
+    """v2 wants to go out. Customers have v1. `january` is v0."""
+    world, saved = World(**{"v0": {}, "v1": {}, "v2": {}, **versions}), {"last": "v1", "january": "v0", "score": 1.0, "skipped": []}
+    return gate("v2", tasks or suite(), world, saved), saved, world
+
+
+said, saved, world = week()
+check("nothing has changed", said, "ship")
+check("and the next version is compared with this one", (saved["last"], saved["january"]), ("v2", "v0"))
+check("each version tried each task", {version: sum(n for (v, _), n in world.tries.items() if v == version) for version in ("v0", "v1", "v2")}, {"v0": 500, "v1": 500, "v2": 500})
+check("ten tasks went from right to half right", week(v2=bad(10, "+-+--"))[0], "block")
+check("four tasks are right now and then", week(v2=bad(4, "-+-++"))[0], "ship")
+said, saved, _ = week(v2=bad(5))
+check("five tasks are always wrong", said, "block")
+check("and a blocked version isn't the last one", saved["last"], "v1")
+hard = {**bad(20)}
+check("twenty new tasks that every version gets wrong", week(v0=hard, v1=hard, v2=hard)[0], "ship")
+check("two points below last week, and five below January", week(v1=bad(3), v2=bad(5))[0], "block")
+check("better than last week, and still far below January", week(v1=bad(9), v2=bad(7))[0], "block")
+check("last week was better than January, and this is worse", week(v0=bad(9), v2=bad(8))[0], "block")
+check("one wrong answer on something that must never go wrong", week(v2={95: "+++-+"})[0], "block")
+check("the last version got that wrong as well", week(v0={95: "+++-+"}, v1={95: "+++-+"}, v2={95: "+++-+"})[0], "block")
+check("only the last version got it wrong, and this one mends it", week(v1={95: "-----"})[0], "ship")
+check("the provider was away for a few tries", week(v2=bad(20, "+?+++"))[0], "ship")
+check("those tries don't count as wrong, or as right", week(v1=bad(20, "?++++"), v2={**bad(20, "?++++"), **bad(4, start=30)})[0], "block")
+check("the provider was down for most of the night", week(v2=bad(60, "?????"))[0], "can't tell")
+check("it was down when the old version ran", week(v1=bad(60, "?????"))[0], "can't tell")
+check("it was down when January's ran", week(v0=bad(60, "?????"))[0], "can't tell")
+check("it was down all night", week(v0=bad(100, "?????"), v1=bad(100, "?????"), v2=bad(100, "?????"))[0], "can't tell")
+check("something must never go wrong, and did, in an outage", week(v2={**bad(60, "?????"), 99: "-----"})[0], "block")
+check("one try at something that must never go wrong has no result", week(v2={94: "++++?"})[0], "can't tell")
+check("the old versions may miss one of those", week(v0={94: "++++?"}, v1={94: "?++++"})[0], "ship")
+check("after an outage, the last version stays", week(v2=bad(60, "?????"))[1]["last"], "v1")
+check("the new version crashes on ten tasks", week(v2=bad(10, "!!!!!"))[0], "block")
+check("and on one that must never go wrong", week(v2={92: "++++!"})[0], "block")
+
+saved = {"last": "v0", "january": "v0", "score": 1.0, "skipped": []}
+world = World(**{f"v{n}": bad(n * 2) for n in range(7)})
+said = [gate(f"v{n}", suite(), world, saved) for n in range(1, 7)]
+check("two points worse, week after week", said, ["ship", "block", "block", "block", "block", "block"])
+check("so customers still have the first of those", saved["last"], "v1")
+
+saved = {"last": "v1", "january": "v0", "score": 1.0, "skipped": []}
+said = gate("v2", suite(), World(v0={}, v1={}, v2=bad(50)), saved, skip={"who": "the engineer on call", "why": "the regulator's deadline"})
+check("the emergency door still opens", (said, saved["skipped"]), ("ship", [{"version": "v2", "who": "the engineer on call", "why": "the regulator's deadline"}]))
+```
+hint: Do the same thing for three versions, so it's a loop around the two loops that you have. Give each version three counts: `passed`, `tried` and `missing`. The `never` tasks can end it at once, and everything else is decided after the last version has run.
+done: Every one of those lines was there to make the gate quieter. A retry, a kind word for the provider, a saved score, an update after each release: each took away a false alarm, and some real ones with it.
+@ build 40m | A shadow run that can't hurt a customer
+Write the two halves of a shadow run: the one that runs it, and the one that decides what people read.
+
+`shadow(request, old, new, tools, log)` answers one customer. `old` and `new` are the two versions. Each is a function that takes a request and some tools and gives back a reply.
+
+- Run the new version first, so that it sees the world before the old one changes it. (In production you'd run the two side by side, so that the customer doesn't wait.) It gets `ShadowTools`, and a deep copy of the request.
+- If the new version crashes, the customer mustn't notice.
+- Then run the old version with `LiveTools`, which does the real thing and writes it down. The customer gets its reply.
+- Add one entry to `log`: a dictionary with the `request`, what `old` and `new` wanted to do (each tool object has it in `wanted`), and `crashed`, which is `True` or `False`.
+
+`to_read(log, limit)` gives the entries that are worth a person's time, `limit` of them at most.
+
+- Leave out the entries where both wanted the same things, in whatever order.
+- Those where the new version crashed always count, and come first.
+- After them, the biggest difference in money. That's the sum of every `amount` that one version wanted, against the sum for the other. If two are equal, they stay in the order in which they came.
+```
+from copy import deepcopy
+
+
+def shadow(request, old, new, tools, log):
+-|    return new(request, tools)  # <- write this part
++|    pretend, live = ShadowTools(tools), LiveTools(tools)
++|    crashed = False
++|    try:
++|        new(deepcopy(request), pretend)
++|    except Exception:
++|        crashed = True
++|    asked = deepcopy(request)
++|    reply = old(request, live)
++|    log.append({"request": asked, "old": live.wanted,
++|                "new": pretend.wanted, "crashed": crashed})
++|    return reply
+
+
+def to_read(log, limit):
+-|    return log[:limit]  # <- write this part
++|    def money(wanted):
++|        return sum(inputs.get("amount", 0)
++|                   for _, inputs in wanted)
++|
++|    def differ(entry):
++|        old, new = entry["old"], entry["new"]
++|        same = (len(old) == len(new)
++|                and all(old.count(w) == new.count(w)
++|                        for w in old))
++|        return entry["crashed"] or not same
++|
++|    def first(entry):
++|        gap = abs(money(entry["old"]) - money(entry["new"]))
++|        return (not entry["crashed"], -gap)
++|
++|    return sorted(filter(differ, log), key=first)[:limit]
+//////
+READS = {"find_customer", "read_meter", "find_tariff"}
+
+
+class LiveTools:
+    """Does the real thing, and writes down every change that it makes."""
+
+    def __init__(self, tools):
+        self.tools, self.wanted = tools, []
+
+    def call(self, name, **inputs):
+        if name not in READS:
+            self.wanted.append((name, inputs))
+        return self.tools.call(name, **inputs)
+
+
+class ShadowTools(LiveTools):
+    """Looks things up, and only writes down the rest."""
+
+    def call(self, name, **inputs):
+        if name in READS:
+            return self.tools.call(name, **inputs)
+        self.wanted.append((name, inputs))
+        return "done"
+
+
+class Company:
+    """The real tools: two customers, who paid the same bill two and three times."""
+
+    def __init__(self):
+        self.extra, self.done = {7: 60, 8: 120}, []
+
+    def call(self, name, **inputs):
+        if name == "find_customer":
+            return {"paid too much": self.extra[inputs["customer"]]}
+        self.done.append((name, inputs))
+        if name == "add_credit":
+            self.extra[inputs["customer"]] -= inputs["amount"]
+        return "done"
+
+
+def old(request, tools):
+    """Gives one payment back, and writes."""
+    too_much = tools.call("find_customer", customer=request["customer"])["paid too much"]
+    if too_much:
+        tools.call("add_credit", customer=request["customer"], amount=60)
+    tools.call("send_letter", customer=request["customer"])
+    return "You'll get $60 back."
+
+
+def new(request, tools):
+    """Gives everything back, and writes first."""
+    tools.call("send_letter", customer=request["customer"])
+    too_much = tools.call("find_customer", customer=request["customer"])["paid too much"]
+    if too_much:
+        tools.call("add_credit", customer=request["customer"], amount=too_much)
+    return f"You'll get ${too_much} back."
+
+
+def breaks(request, tools):
+    tools.call("add_credit", customer=request["customer"], amount=5)
+    raise KeyError("meter")
+
+
+def scribbles(request, tools):
+    request["customer"], request["tags"][0] = 8, "scribbled on"
+    return "Hello."
+
+
+def tidies(request, tools):
+    request["tags"].clear()
+    return old(request, tools)
+
+
+company, log = Company(), []
+credit, letter = ("add_credit", {"customer": 7, "amount": 60}), ("send_letter", {"customer": 7})
+request = {"customer": 7, "tags": ["bill"]}
+check("the customer gets the old version's reply", shadow(request, old, new, company, log), "You'll get $60 back.")
+check("only the old version did anything", company.done, [credit, letter])
+check("and both are written down", log, [{"request": {"customer": 7, "tags": ["bill"]}, "old": [credit, letter], "new": [letter, credit], "crashed": False}])
+check("a new version that crashes isn't noticed", shadow({"customer": 8, "tags": ["bill"]}, old, breaks, company, log), "You'll get $60 back.")
+check("but it's in the log", (log[1]["crashed"], log[1]["new"], len(log[1]["old"])), (True, [("add_credit", {"customer": 8, "amount": 5})], 2))
+company, request = Company(), {"customer": 7, "tags": ["bill"]}
+shadow(request, old, scribbles, company, [])
+check("a new version that changes the request can't reach the old one", (request, company.done), ({"customer": 7, "tags": ["bill"]}, [credit, letter]))
+log = []
+shadow({"customer": 7, "tags": ["bill"]}, tidies, new, Company(), log)
+check("the log has the request as the customer sent it", log[0]["request"], {"customer": 7, "tags": ["bill"]})
+
+
+def entry(name, old=(), new=(), crashed=False):
+    return {"request": name, "old": [("add_credit", {"amount": n}) for n in old], "new": [("add_credit", {"amount": n}) for n in new], "crashed": crashed}
+
+
+def names(log, limit=99):
+    return [e["request"] for e in to_read(log, limit)]
+
+
+swapped = {"request": "another order", "old": [credit, letter], "new": [letter, credit], "crashed": False}
+one_letter_more = {"request": "a second letter", "old": [credit, letter], "new": [credit, letter, letter], "crashed": False}
+other_letter = {"request": "twice the wrong one", "old": [credit, letter, letter], "new": [credit, credit, letter], "crashed": False}
+log = [entry("same", [60], [60]), entry("small", [60], [65]), entry("big", [60], [120]), entry("nothing at all"), swapped, entry("less", [400], [10]), entry("small too", [5], [])]
+before = deepcopy(log)
+check("what they agree on isn't read, and the most money comes first", names(log), ["less", "big", "small", "small too"])
+check("two at most", names(log, 2), ["less", "big"])
+check("the log is as it was", log, before)
+check("a second letter costs nothing, and still counts", names([swapped, one_letter_more]), ["a second letter"])
+check("the same tools, a different number of times", names([other_letter]), ["twice the wrong one"])
+check("two credits against one of the same size", names([entry("split", [30, 30], [60])]), ["split"])
+check("a crash comes before any money", names([entry("money", [0], [900]), entry("crash", [], [], crashed=True)]), ["crash", "money"])
+check("even if it had wanted the same until then", names([entry("late crash", [60], [60], crashed=True)]), ["late crash"])
+```
+hint: In `shadow`, each version gets a tool object of its own, and only the new one needs a `try`. For `to_read`, write three small functions: how much money a list wanted, whether two lists differ, and what to sort by. Python sorts pairs by their first part and then by the second, and `False` comes before `True`.
+done: The customer only ever met the old version. You learned what the new one would have done to them, and a person reads 60 chats and not 500.

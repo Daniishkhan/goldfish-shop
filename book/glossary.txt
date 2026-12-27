@@ -205,9 +205,11 @@
 51|implicit signal|Something that users do that shows how they felt without being asked, like asking the same thing again in other words. There's far more of it than there are thumbs.|implicit signal,implicit signals
 51|stratified sample|A sample that takes some from each group on purpose, so that a rare kind of job is in it as well. A plain random one would mostly miss it.|stratified sample,stratified samples,stratified sampling
 51|eval flywheel|Turning failures from real use into tests, fixing them, and doing it again every week. The same mistake then can't come back without you seeing it.|eval flywheel
-52|eval gate|A check that stops a change from being released if its test scores got worse.|eval gate,eval gates
-52|smoke suite|A small, fast set of tests that runs on every change. It catches what's plainly broken in minutes, and leaves the slow tests for later.|smoke suite,smoke suites
-52|shadow run|Giving a new version real requests without letting users see its answers. You find out how it does on real work, and no customer gets hurt.|shadow run,shadow runs
+52|eval gate|A test that runs before a release and stops the new version if it's clearly worse than the ones before it. Without it, you find out from your customers.|eval gate,eval gates
+52|CI|Short for continuous integration: the tests that run by themselves on every change, before it may join everyone else's work. A plain mistake is then found in minutes, by the person who made it.|CI
+52|smoke suite|A small, fast set of tests that runs on every change. It catches what's plainly broken in about a minute, so that nobody has to wait for the big set.|smoke suite,smoke suites
+52|shadow run|Giving a new version real requests while customers only see the old version's answers. Its tools have to be swapped too, or it still sends real emails.|shadow run,shadow runs
+52|A/B test|Giving one half of your customers the new version and the other half the old one, and comparing what they do. It tells you whether the change helped them, which no test of your own can.|A/B test,A/B tests
 53|fine-tuning|Training a finished model a bit further on your own examples. It changes how the model behaves, and it's a poor way to teach it facts that change.|fine-tuning,fine-tune,fine-tuned
 53|loss|One number for how wrong a model was on its training examples. Training makes it go down, and if it goes down only on the examples it has seen, the model is learning them by heart.|training loss,validation loss
 53|LoRA|A cheap way to fine-tune: leave the big model as it is, and train a small add-on beside it. One big model can then serve many customers, each with their own add-on.|LoRA
