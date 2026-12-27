@@ -222,15 +222,15 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** BM25 is what Lucene, Elasticsearch and OpenSearch use unless you tell them otherwise, and SQLite has it built in. Postgres's own ranking doesn't know which words are rare. Published tests disagree about the best size of a chunk.
 - **Paper:** *The Probabilistic Relevance Framework: BM25 and Beyond* (Robertson and Zaragoza, 2009): why the formula looks like that. *(Proposed: not in either plan.)*
 
-### 21. Two rankings beat one
+### 21. Two rankings beat one, on average
 *Retrieval II: vectors, hybrid, reranking, and how to measure it.*
-- **Opener:** After the move to vector search, "how do I cancel" works beautifully. A search for error code `E-4012` returns three pages about other error codes.
-- **Primitive:** Two searches, joined by rank; a slower and better look at the top few; recall, precision, MRR and NDCG.
-- **Sum:** Third in both rankings scores 0.0317. First in one and missing from the other scores 0.0164. Two moderate votes beat one strong one (1 / (60 + rank)).
-- **Exercises:** 1. Change how many pages go to the reranker, weighing time against recall. 2. Fill in MRR. 3. Build reciprocal rank fusion, and then NDCG.
+- **Opener:** A lift maker adds a search by meaning to its search by words, and joins the two lists. On 500 test questions it goes from 57% to 78%. The next day a technician asks about error `E-4012`, and gets ten passages about other errors. The right one was first in the old search, which is still running.
+- **Primitive:** Two searches, and the top of each goes to a reranker. Joining by rank comes first, and it has a hole: whatever both searches found goes ahead of what only one of them found. A reranker can bury an exact match too, so the word search's first result keeps a seat. Recall, precision, MRR and NDCG, counted for each kind of question.
+- **Sum:** Two searches return 50 passages each, and they're joined by adding up 1 / (60 + rank). Last in both lists scores 0.0182, and first in only one scores 0.0164. So every passage that both searches found, however low, goes ahead of the best one that only one of them found.
+- **Exercises:** 1. Choose how many passages the reranker reads, weighing time against recall. 2. Find the bug: two searches that never find the same passage. 3. Write the joining, the cut, recall and MRR. 4. Fix the pull request from the review. 5. Build NDCG, and a report that names the questions that a new search fixes and breaks.
 - **Out loud:** Your answers are wrong: how do you tell whether it's the search or the model? Which retrieval number would you put on the dashboard, and why?
-- **In the wild:** Hybrid search is built into most search engines and vector stores. A cross-encoder is the usual reranker.
-- **Paper:** *Reciprocal Rank Fusion* (Cormack et al., 2009): adding up 1 / (60 + rank) beats cleverer ways of joining lists.
+- **In the wild:** Elasticsearch, OpenSearch and Azure AI Search join by rank with 60, and Qdrant with 2. Weaviate adds up scaled scores. In pgvector you write the SQL. A cross-encoder is the usual reranker.
+- **Paper:** *Reciprocal Rank Fusion* (Cormack et al., 2009): adding up 1 / (60 + rank) did better than the best single ranking and than most other ways of joining. It tuned the 60 on 30 rankings at a time, and not on 2.
 
 ### 22. Assume the input is hostile
 *Permissions, injection, sandboxes and long-running tools.*
@@ -627,7 +627,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 15 | *SWE-agent* (Yang et al., 2024) | The same model with commands made for it: 18% of a set of real bugs fixed, against 11% with an ordinary shell |
 | 18 | *Lost in the Middle* (Liu et al., 2023) | Recall is U-shaped: the middle of a long context gets missed |
 | 20 | *The Probabilistic Relevance Framework: BM25 and Beyond* (Robertson and Zaragoza, 2009) | Rare words count for more, and long pages for less. **Proposed** |
-| 21 | *Reciprocal Rank Fusion* (Cormack et al., 2009) | 1 / (k + rank) beats tuning scores against each other |
+| 21 | *Reciprocal Rank Fusion* (Cormack et al., 2009) | Join lists by adding up 1 / (k + rank). No scores to compare, and nothing to train |
 | 22 | *Defeating Prompt Injections by Design* (Debenedetti et al., 2025) | Plan before any hostile text is read, and track where each value came from. 77% of tasks solved, against 84% without protection. **Proposed** |
 | 23 | *Conflict-free Replicated Data Types* (Preguiça, Baquero and Shapiro, 2018) | Copies that have had the same updates end up the same, without asking each other. **Proposed** |
 | 25 | *Pregel* (Malewicz et al., 2010) | Super-steps and message passing: the model underneath LangGraph |
@@ -688,7 +688,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 18 | offloading, compaction, pinned fact |
 | 19 | working memory, thread state, long-term memory |
 | 20 | chunking, overlap, inverted index, BM25 |
-| 21 | hybrid search, reciprocal rank fusion, reranker, MRR, NDCG |
+| 21 | hybrid search, reciprocal rank fusion, recall, precision, reranker, MRR, NDCG |
 | 22 | prompt injection, permission gate, workspace, sandbox, audit log |
 | 23 | state, lost update, update, reducer |
 | 24 | node, edge, conditional edge, cycle, recursion limit |

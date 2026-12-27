@@ -1200,6 +1200,66 @@
     "made": "38dabdaa9025e156"
   },
   {
+    "id": "21.1",
+    "chapter": "21. Two rankings beat one, on average",
+    "title": "How many should the reranker read?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/21_two_rankings_beat_one_on_average/1_how_many_should_the_reranker_read.py",
+    "solution": "solutions/21_two_rankings_beat_one_on_average/1_how_many_should_the_reranker_read.py",
+    "hint": "Run it, and read the last column from top to bottom. Does it keep going up?",
+    "done": "Past some point a reranker costs more and finds less, because every extra passage is one more chance to put a wrong one first. You only see where that point is by measuring.",
+    "made": "102f97ab476f01b7"
+  },
+  {
+    "id": "21.2",
+    "chapter": "21. Two rankings beat one, on average",
+    "title": "Two searches, and nothing in common",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/21_two_rankings_beat_one_on_average/2_two_searches_and_nothing_in_common.py",
+    "solution": "solutions/21_two_rankings_beat_one_on_average/2_two_searches_and_nothing_in_common.py",
+    "hint": "Print what `ranked` gives you for each of the two lists. Which passage does it call the nearest? Then compare how the same passage is written in the two lists.",
+    "done": "Joining by rank never looks at the scores, so it can't notice that one list is upside down, or that the two have no names in common. Count how many passages both searches found. If that's nearly always 0, something's wrong.",
+    "made": "004ee42d2dd2c7fe"
+  },
+  {
+    "id": "21.3",
+    "chapter": "21. Two rankings beat one, on average",
+    "title": "Join, cut and count",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/21_two_rankings_beat_one_on_average/3_join_cut_and_count.py",
+    "solution": "solutions/21_two_rankings_beat_one_on_average/3_join_cut_and_count.py",
+    "hint": "For `join`, keep a dict of scores and a set of the passages that this list has already given you. For `mrr`, divide by all the questions, and not only by those that found something.",
+    "done": "That's all there is to joining two searches, and to knowing whether it helped. Look at `tops` again: it's the shortest of the four, and it's the one that makes sure the technician's page gets read.",
+    "made": "a648af781e2d1806"
+  },
+  {
+    "id": "21.4",
+    "chapter": "21. Two rankings beat one, on average",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/21_two_rankings_beat_one_on_average/4_fix_the_pull_request.py",
+    "solution": "solutions/21_two_rankings_beat_one_on_average/4_fix_the_pull_request.py",
+    "hint": "`search` gets shorter, and not longer. If the reranker reads the top 20 of each list, do you still need `scores`? Then ask of each line that's left: what does it see that this user mustn't? For `recall`, keep one list for each kind.",
+    "done": "You took the joining out altogether. When a reranker reads the top of both lists, their order no longer matters, so the joining can't push a page out any more. The reranker still can, as in the chapter, so in a real system the word search's first result keeps its seat.",
+    "made": "e2e1d6fc3c7f48b9"
+  },
+  {
+    "id": "21.5",
+    "chapter": "21. Two rankings beat one, on average",
+    "title": "Better for whom?",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/21_two_rankings_beat_one_on_average/5_better_for_whom.py",
+    "solution": "solutions/21_two_rankings_beat_one_on_average/5_better_for_whom.py",
+    "hint": "In `ndcg`, the best order is made from the grades alone, so sort them and cut them at `n`. In `compare`, work out `was` and `now` for each test first. The rest is four ways of counting those two.",
+    "done": "The totals say that the two searches are equally good: three found, and three found. The list of names says that one of them lost error E-4012. Bring the list.",
+    "made": "1ec58451665835e9"
+  },
+  {
     "id": "22.1",
     "chapter": "22. Assume the input is hostile",
     "title": "How much may it pay without asking?",

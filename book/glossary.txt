@@ -83,9 +83,11 @@
 20|overlap|Starting each piece of a document a little before the last one ended. A sentence that's cut in two at the end of one piece is whole in the next. You store some words twice for it.|overlap
 20|inverted index|A list of words, each with the documents that it's in, like the index at the back of a book. A search looks up the word, and doesn't read every document.|inverted index,inverted indexes
 20|BM25|A way to score how well a document matches the words in a search. Rare words count for more, and a page doesn't win only by being long or by repeating a word.|BM25
-21|hybrid search|Searching by words and by meaning at the same time, and joining the two lists. One finds the exact part number, and the other finds the page that uses different words.|hybrid search
-21|reciprocal rank fusion|A way to join two ranked lists by looking only at positions: near the top in both beats first in one. You don't have to compare scores that were never on the same scale.|reciprocal rank fusion,RRF
-21|reranker|A slower and more careful model that reads the search's best few dozen results next to the question, and puts them in a better order.|reranker,rerankers,reranking
+21|hybrid search|Searching by words and by meaning at the same time, and bringing the two results together. One finds the exact part number, and the other finds the page that uses different words.|hybrid search
+21|reciprocal rank fusion|A way to join ranked lists by looking only at places. You don't have to compare scores that were never on the same scale. A page that's in both lists beats one that's first in a single list, so check what it pushes out.|reciprocal rank fusion,RRF
+21|reranker|A slower and more careful model that reads the best few dozen results next to the question, and puts them in a better order. It can't bring back a page that the search has already dropped.|reranker,rerankers,reranking
+21|recall|The share of questions for which the right page is among the results, usually among the first ten. What the search misses, the model never gets to read, so look at this number first.|recall,Recall
+21|precision|The share of the results that are any use. When it's low, the model or a person has to read a lot of pages for nothing.|precision
 21|MRR|Mean reciprocal rank: a score for how high up the first right result is, averaged over many searches. First place counts 1, second a half, third a third.|MRR
 21|NDCG|A score for a whole ranked list, when some results are better than others. It's 1 if the best are at the top, and it drops as they slide down.|NDCG
 22|prompt injection|Text in a web page, an email or a file that gives the model orders, which it may then follow as if they came from you. No wording in your prompt reliably stops it.|prompt injection,prompt injections
