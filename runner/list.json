@@ -2854,5 +2854,65 @@
     "hint": "Do the files first. Take everything outside `src/` from `before`, and everything under `src/` from `after`, and give that to `run_tests`. Then go through the steps once, and remember which packages have been approved so far.",
     "done": "It's the same grader as the shop's, with files in place of refunds: what changed, what mustn't happen, and what it cost. How the agent got there isn't in it.",
     "made": "0122f7db3881eabb"
+  },
+  {
+    "id": "50.1",
+    "chapter": "50. Read a hundred failures",
+    "title": "Ten runs, and what you'd have missed",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/50_read_a_hundred_failures/1_ten_runs_and_what_youd_have_missed.py",
+    "solution": "solutions/50_read_a_hundred_failures/1_ten_runs_and_what_youd_have_missed.py",
+    "hint": "The rarest type that counts here is 3 in 100, so a run is of another type 97 times in 100. How many runs until 0.97 multiplied by itself is under 0.05?",
+    "done": "About 100 runs find a type that's behind 3 failures in 100, and the rest come free. The 1-in-100 type still turns up only about 63% of the time, so you never know that you've seen them all.",
+    "made": "2bf99402e987a43c"
+  },
+  {
+    "id": "50.2",
+    "chapter": "50. Read a hundred failures",
+    "title": "Read four failed runs",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/50_read_a_hundred_failures/2_read_four_failed_runs.py",
+    "solution": "solutions/50_read_a_hundred_failures/2_read_four_failed_runs.py",
+    "hint": "Go from the top, and stop at each thing that's wrong. Did a later step put it right? Then go on. In B, look at everything that step 1 brought back.",
+    "done": "A was right, and the grader only knew one way to write a date. B had the new price and used the old one. C got over its timeout, and then opened another supplier's file. D never found the page, and running out of steps was only how it ended.",
+    "made": "108658b5048e6be0"
+  },
+  {
+    "id": "50.3",
+    "chapter": "50. Read a hundred failures",
+    "title": "What broke, and where",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/50_read_a_hundred_failures/3_what_broke_and_where.py",
+    "solution": "solutions/50_read_a_hundred_failures/3_what_broke_and_where.py",
+    "hint": "Do it in two goes. First find one note for each run. Then count those. The notes are in no order, so the first one that you meet for a run may not be its earliest mistake.",
+    "done": "Now you can see where runs break as well as how. If one type always starts at the same step, that's the prompt or the tool to open first.",
+    "made": "a0bfd13591d86831"
+  },
+  {
+    "id": "50.4",
+    "chapter": "50. Read a hundred failures",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/50_read_a_hundred_failures/4_fix_the_pull_request.py",
+    "solution": "solutions/50_read_a_hundred_failures/4_fix_the_pull_request.py",
+    "hint": "Work through the list from the top. `rng.sample(failed, 100)` complains if there are fewer than 100. For the step, remember that `steps[0 - 1]` is a real place in a Python list: the last one.",
+    "done": "The model still does the sorting. What's new is that it has to show where, and that a run it can't place reaches a person, who may find a type that isn't on your list.",
+    "made": "af1c10e3ed6c56ec"
+  },
+  {
+    "id": "50.5",
+    "chapter": "50. Read a hundred failures",
+    "title": "Two fixes that need each other",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/50_read_a_hundred_failures/5_two_fixes_that_need_each_other.py",
+    "solution": "solutions/50_read_a_hundred_failures/5_two_fixes_that_need_each_other.py",
+    "hint": "With Python's sets, `stops <= fixed` asks whether everything in `stops` is also in `fixed`. For `plan`, `itertools.combinations(days, size)` gives you each group of that size. Picking the best single fix again and again won't find a pair.",
+    "done": "The order of the list isn't the order of the work. A small type can be worth very little alone, and the most of all once another one is out of its way.",
+    "made": "0b69932656304c5b"
   }
 ]

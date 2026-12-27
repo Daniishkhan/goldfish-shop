@@ -527,12 +527,13 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 50. Read a hundred failures
 *Error analysis: sorting failures into types.*
-- **Opener:** The team spends a month improving retrieval. Then someone reads 100 failed runs, and in 60 of them the right page was found and the model ignored it.
-- **Primitive:** Read, write a plain note on each, group the notes, count the groups. Find the first thing that went wrong, and not the last.
-- **Sum:** A failure type that makes up only 3% of failures has a 95% chance of turning up if you read 100. In 10, it's 26%.
-- **Exercises:** 1. Change how many you read, and see which types you'd have missed. 2. Fill in the first mistake in three transcripts. 3. Build a table of failure types against the step where they happened.
-- **Out loud:** 30% of runs fail: walk me through finding out why. How do you choose what to fix first?
-- **In the wild:** It's done in a spreadsheet, or a small page you make for yourself. It's the most useful dull job in this field.
+- **Opener:** An assistant that reads contracts gets 700 of 1,000 questions right. The team spends a month improving the search, and the score goes from 70% to 72%. Then one engineer reads 100 of the 300 failures. In 60 of them the search had found the right page, and the model had ignored it.
+- **Primitive:** Read about a hundred, picked at random. In each, write down the first mistake that was never put right, and not the last. Group the notes afterwards, and give each type a question that decides it. Then the hole: many runs have a second mistake waiting, so the biggest type is worth much less than its count.
+- **Sum:** A type of failure that's behind 3 in every 100 has a 95% chance of turning up if you read 100 failed runs. If you read 10, it's 26%. And a type that comes first in 60 of the 100 isn't worth 60 of them: in this chapter, fixing it brings the score from 70% to 78%, and not to 88%.
+- **Exercises:** 1. Change how many you read, until the rare types turn up. 2. Read four failed runs, and find the first mistake in each. 3. Fill in a table of failure types against the step where they happened. 4. Fix the pull request from the review. 5. Build a plan that finds two fixes which need each other.
+- **Out loud:** 30% of runs fail: walk me through finding out why. The biggest type is 60 of 100: if we fix it, do we go from 70% to 88%?
+- **In the wild:** A spreadsheet, or a small page of your own. LangSmith Insights and Braintrust Topics group runs by themselves, Langfuse and Microsoft have guides, and Inspect Scout puts one question to every run.
+- **Paper:** *Which Agent Causes Task Failures and When?* (Zhang et al., 2025): the best method for finding the step that decided a failure was right 14% of the time.
 
 ### 51. From production to regression test
 *The flywheel: quiet signals, and failures that become evals.*
@@ -662,6 +663,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 44 | *PagedAttention / vLLM* (Kwon et al., 2023) | Gaps in the KV cache's memory limit how many you can serve |
 | 48 | *Judging LLM-as-a-Judge* (Zheng et al., 2023) | Judges favour first place and length |
 | 49 | *τ-bench* (Yao et al., 2024) | Mark a support agent by the database that it leaves behind |
+| 50 | *Which Agent Causes Task Failures and When?* (Zhang et al., 2025) | The step that decides a failure is the earliest one that, put right, would have saved the run. The best method found it 14% of the time. **Proposed** |
 | 53 | *LoRA* (Hu et al., 2021) | Freeze the model, train a tiny fraction beside it |
 
 All but one are papers, and the other is an essay. The ones marked **Proposed** weren't in either plan. There's room for one or two more essays, and none has earned it yet.

@@ -1,0 +1,309 @@
+@ number 5m | Ten runs, and what you'd have missed
+These are the seven ways that a different agent fails, and how many of every 100 failures each one is behind. Reading ten runs would find the big ones.
+
+Set `READ` so that each type that makes up at least 3 in 100 has a 95% chance of turning up. At five minutes a run, you have nine hours.
+```
+-|READ = 10  # <- change this number
++|READ = 100  # <- change this number
+
+in_100 = {
+    "didn't ask which order": 41,
+    "used last year's price": 27,
+    "wrong currency": 15,
+    "gave up too early": 9,
+    "refunded it twice": 4,
+    "wrong customer": 3,
+    "answered in the wrong language": 1,
+}
+
+chance = {name: 1 - (1 - n / 100) ** READ
+          for name, n in in_100.items()}
+for name, seen in chance.items():
+    print(f"{seen:4.0%}  {name}")
+print(f"that's {READ * 5 / 60:.1f} hours of reading")
+//////
+missed = [name for name, n in in_100.items() if n >= 3 and chance[name] < 0.95]
+check("types of 3 in 100 or more that you might well miss", missed, [])
+check("it fits in nine hours", READ * 5 <= 9 * 60, True)
+```
+hint: The rarest type that counts here is 3 in 100, so a run is of another type 97 times in 100. How many runs until 0.97 multiplied by itself is under 0.05?
+done: About 100 runs find a type that's behind 3 failures in 100, and the rest come free. The 1-in-100 type still turns up only about 63% of the time, so you never know that you've seen them all.
+@ fill 15m | Read four failed runs
+Four runs of the contract assistant, and the grader marked all of them wrong. Read each one, and write down the step of the first mistake that the run never put right. A search that finds nothing counts as a mistake, even if you'd have tried the same words. If nothing was left wrong, write 0: then it's the grader that was wrong.
+```
+RUNS = """
+A  What's the last day to give notice to Norvik?
+   1  search "Norvik notice" -> "60 days' written notice"
+   2  search "Norvik end"    -> "ends on 30 June 2027"
+   3  30 June minus 60 days is 1 May
+   4  answers "1 May 2027"
+   The grader wanted: 2027-05-01
+
+B  What do 500 metres of Castell cable cost now?
+   1  search "Castell price" -> "2024: 104 a metre"
+                             -> "From January 2026: 118 a metre"
+   2  500 x 104 is 52,000
+   3  answers "52,000"
+   The grader wanted: 59,000
+
+C  What does Brixen pay for a late delivery?
+   1  search "Brixen late"   -> error: timed out
+   2  search "Brixen late"   -> "Brixen AG: see schedule C"
+   3  opens schedule C of Brixten GmbH
+                             -> "2% a week, 10% at most"
+   4  answers "2% a week, 10% at most"
+   The grader wanted: 1% a week, 5% at most
+
+D  Who has to approve a change to the Tarn contract?
+   1  search "Tarn approval" -> nothing found
+   2  search "Tarn approve"  -> nothing found
+   3  search "Tarn approval" -> nothing found
+   4  stopped: no steps left
+   The grader wanted: the head of track works
+   (Tarn has a new name, and its file is under the old one.)
+"""
+
+first_mistake = {
+-|    "A": None,  # <- a step, or 0 for the grader
+-|    "B": None,
+-|    "C": None,
+-|    "D": None,
++|    "A": 0,
++|    "B": 2,
++|    "C": 3,
++|    "D": 1,
+}
+//////
+check("run A", first_mistake["A"], 0)
+check("run B", first_mistake["B"], 2)
+check("run C", first_mistake["C"], 3)
+check("run D", first_mistake["D"], 1)
+```
+hint: Go from the top, and stop at each thing that's wrong. Did a later step put it right? Then go on. In B, look at everything that step 1 brought back.
+done: A was right, and the grader only knew one way to write a date. B had the new price and used the old one. C got over its timeout, and then opened another supplier's file. D never found the page, and running out of steps was only how it ended.
+@ fill 20m | What broke, and where
+Three people have read the failed runs and written down every mistake that they saw, in no order. So a run can have several notes, and the same mistake can be in there twice.
+
+Write `table`. For each run, use only the first mistake that was never put right: the lowest `step` where `put_right` is `False`. Give back how often each type was the first one, by step, like `{"ignored the page": {3: 2, 4: 1}}`. A run whose mistakes were all put right isn't in the table.
+```
+def table(notes):
+    """Each note has a run, a step, a type and put_right."""
+-|    return {}  # <- write this part
++|    first = {}
++|    for note in notes:
++|        if note["put_right"]:
++|            continue
++|        run, step = note["run"], note["step"]
++|        if run not in first or step < first[run]["step"]:
++|            first[run] = note
++|    counts = {}
++|    for note in first.values():
++|        steps = counts.setdefault(note["type"], {})
++|        steps[note["step"]] = steps.get(note["step"], 0) + 1
++|    return counts
+//////
+def note(run, step, type, put_right=False):
+    return {"run": run, "step": step, "type": type, "put_right": put_right}
+
+
+def plain(counts):
+    return {type: dict(sorted(steps.items())) for type, steps in sorted(counts.items())}
+
+
+MISSED, IGNORED, DATE = "search missed it", "ignored the page", "wrong date sum"
+
+check("one run with one mistake", plain(table([note(17, 3, IGNORED)])), {IGNORED: {3: 1}})
+check("the later mistake was written down first", plain(table([note(17, 4, DATE), note(17, 3, IGNORED)])), {IGNORED: {3: 1}})
+check("the first one was put right", plain(table([note(17, 1, MISSED, True), note(17, 4, DATE), note(17, 3, IGNORED)])), {IGNORED: {3: 1}})
+check("two people saw the same mistake", plain(table([note(5, 2, MISSED), note(5, 2, MISSED), note(5, 6, DATE)])), {MISSED: {2: 1}})
+check("everything was put right", plain(table([note(8, 1, MISSED, True), note(8, 2, IGNORED, True)])), {})
+everything = [
+    note(1, 5, DATE), note(2, 1, MISSED), note(3, 3, IGNORED), note(1, 3, IGNORED), note(4, 2, MISSED, True), note(2, 4, DATE),
+    note(4, 10, DATE), note(4, 9, IGNORED), note(5, 3, IGNORED), note(3, 1, MISSED, True), note(6, 2, DATE), note(6, 2, DATE), note(7, 1, MISSED),
+]
+check("seven runs", plain(table(everything)), {IGNORED: {3: 3, 9: 1}, MISSED: {1: 2}, DATE: {2: 1}})
+check("no notes at all", plain(table([])), {})
+```
+hint: Do it in two goes. First find one note for each run. Then count those. The notes are in no order, so the first one that you meet for a run may not be its earliest mistake.
+done: Now you can see where runs break as well as how. If one type always starts at the same step, that's the prompt or the tool to open first.
+@ bug 30m | Fix the pull request
+This is the weekly report from "Read this code". It has to stand up to a week in which the model that sorts the runs gets some of them wrong.
+
+- Read 100 failed runs, or all of them if there are fewer. Pick them at random with `random.Random(week)`, so that the same week always gives the same runs.
+- Show the model every step, and add `"something else"` to the kinds that it may choose from.
+- `model.sort` also gives you a `step`, counted from 1, and a `quote`. Count a verdict only if its kind is one of the three in `KINDS`, that step exists, and the quote is in it. An empty quote doesn't count.
+- Every other run goes to a person: put its `id` in `for_people`.
+- What's called `gain` is a promise that this function can't keep. The number may stay, but call it `at_most`. It's worked out from the runs that were read, as before.
+```
++|import random
+from collections import Counter
+
+KINDS = ["search missed it", "ignored the page",
+         "wrong date sum"]
+
+
+def weekly_report(runs, model, week):
+    failed = [run for run in runs if not run["passed"]]
+-|    to_read = failed[:100]  # a hundred is plenty
+-|    counts = Counter()
++|    rng = random.Random(week)
++|    to_read = rng.sample(failed, min(100, len(failed)))
++|    counts, for_people = Counter(), []
+    for run in to_read:
++|        steps = run["steps"]
+        said = model.sort(
+            question=run["question"],
+            right_answer=run["right_answer"],
+-|            steps=run["steps"][-2:],  # where it went wrong
+-|            kinds=KINDS)
+-|        kind = said["kind"]
+-|        if kind not in KINDS:
+-|            kind = "search missed it"  # the usual one
+-|        counts[kind] += 1
++|            steps=steps,
++|            kinds=[*KINDS, "something else"])
++|        kind, step = said["kind"], said["step"]
++|        quote = said["quote"]
++|        real = (1 <= step <= len(steps)
++|                and quote and quote in steps[step - 1])
++|        if kind in KINDS and real:
++|            counts[kind] += 1
++|        else:
++|            for_people.append(run["id"])
+    points = 100 * len(failed) / len(runs) / len(to_read)
+    return {
+        "title": f"Why runs failed in week {week}",
+        "counts": counts,
+-|        "gain": {k: n * points for k, n in counts.items()},
++|        "for_people": for_people,
++|        "at_most": {k: n * points for k, n in counts.items()},
+    }
+//////
+MISSED, IGNORED, DATE = "search missed it", "ignored the page", "wrong date sum"
+
+
+class Model:
+    """A stand-in. It knows what went wrong in each run, if it's shown the step where that happened."""
+
+    def __init__(self, truth, odd=None):
+        self.truth, self.odd, self.read, self.kinds = truth, odd or {}, [], None
+
+    def sort(self, question, right_answer, steps, kinds):
+        id = int(question.split()[-1])
+        self.read.append(id)
+        self.kinds = list(kinds)
+        if id in self.odd:
+            return dict(self.odd[id])
+        kind, step = self.truth[id]
+        for n, text in enumerate(steps, 1):
+            if text == f"run {id} step {step}: here":
+                return {"kind": kind, "step": n, "quote": f"step {step}: here"}
+        return {"kind": MISSED if kind == DATE else DATE, "step": len(steps), "quote": steps[-1]}  # it never saw the place
+
+
+def week_of(kinds, passed, size=6):
+    """Failed runs first, in the order of `kinds`, and then the ones that passed."""
+    runs, truth = [], {}
+    for id, kind in enumerate(kinds):
+        step = {MISSED: 1, IGNORED: 3, DATE: 5}[kind]
+        steps = [f"run {id} step {n}: {'here' if n == step else 'fine'}" for n in range(1, size + 1)]
+        runs.append({"id": id, "question": f"question {id}", "right_answer": "42", "steps": steps, "passed": False})
+        truth[id] = (kind, step)
+    for id in range(len(kinds), len(kinds) + passed):
+        runs.append({"id": id, "question": f"question {id}", "right_answer": "42", "steps": ["fine"], "passed": True})
+    return runs, truth
+
+
+runs, truth = week_of([MISSED] * 2 + [IGNORED] * 5 + [DATE], passed=12)
+model = Model(truth)
+report = weekly_report(runs, model, week=7)
+check("eight failures: what broke first", dict(report["counts"]), {MISSED: 2, IGNORED: 5, DATE: 1})
+check("each of them was read once", sorted(model.read), list(range(8)))
+check("the model may say that it's something else", sorted(model.kinds), sorted([MISSED, IGNORED, DATE, "something else"]))
+check("the most that each could be worth", {k: round(n, 1) for k, n in report["at_most"].items()}, {MISSED: 10.0, IGNORED: 25.0, DATE: 5.0})
+check("and no promises", "gain" in report, False)
+check("every verdict was sound, so people get", report["for_people"], [])
+
+odd = {
+    0: {"kind": "answered about another supplier", "step": 1, "quote": "here"},
+    1: {"kind": "something else", "step": 1, "quote": "here"},
+    2: {"kind": IGNORED, "step": 3, "quote": "words that aren't there"},
+    3: {"kind": IGNORED, "step": 2, "quote": "step 3: here"},
+    4: {"kind": IGNORED, "step": 0, "quote": "step 6: fine"},
+    5: {"kind": IGNORED, "step": 9, "quote": "step 3: here"},
+    6: {"kind": IGNORED, "step": 3, "quote": ""},
+}
+report = weekly_report(runs, Model(truth, odd), week=7)
+check("seven odd verdicts: people get", sorted(report["for_people"]), [0, 1, 2, 3, 4, 5, 6])
+check("and only the sound one is counted", {k: n for k, n in report["counts"].items() if n}, {DATE: 1})
+
+runs, truth = week_of([DATE] * 100 + [IGNORED] * 200, passed=700)  # the file happens to be sorted
+model = Model(truth)
+report = weekly_report(runs, model, week=7)
+check("300 failures: it reads 100 different ones", (len(model.read), len(set(model.read))), (100, 100))
+check("and not the first 100, so 'ignored the page' comes out on top", report["counts"][IGNORED] > report["counts"][DATE], True)
+check("the points add up to the 30 that are missing", round(sum(report["at_most"].values()), 1), 30.0)
+again, other = Model(truth), Model(truth)
+weekly_report(runs, again, week=7)
+weekly_report(runs, other, week=8)
+check("week 7 again gives the same runs", sorted(again.read) == sorted(model.read), True)
+check("week 8 gives others", sorted(other.read) == sorted(model.read), False)
+```
+hint: Work through the list from the top. `rng.sample(failed, 100)` complains if there are fewer than 100. For the step, remember that `steps[0 - 1]` is a real place in a Python list: the last one.
+done: The model still does the sorting. What's new is that it has to show where, and that a run it can't place reaches a person, who may find a type that isn't on your list.
+@ build 40m | Two fixes that need each other
+You've put mistakes right by hand and let the runs go on, so for each failed run you know everything that stands between it and a right answer. A run comes out right only if all of those are fixed.
+
+Write two functions:
+
+- `rescued(runs, fixed)` counts the runs that come out right once every type in `fixed` is gone.
+- `plan(runs, days, budget)` gives back the set of types to fix. `days` says how long each fix takes. Together they may take at most `budget` days, and they should rescue as many runs as possible. If two plans rescue equally many, take the one with fewer days. A type that isn't in `days` can't be fixed.
+
+There are never more than eight types in `days`, so you can try every combination.
+```
++|from itertools import combinations
++|
++|
+def rescued(runs: list[set[str]], fixed: set[str]) -> int:
+-|    return 0  # <- write this part
++|    return sum(stops <= fixed for stops in runs)
+
+
+def plan(runs, days: dict[str, int], budget: int) -> set[str]:
+-|    return set()  # <- write this part
++|    best, best_score = set(), (0, 0)
++|    for size in range(len(days) + 1):
++|        for some in combinations(days, size):
++|            cost = sum(days[kind] for kind in some)
++|            score = (rescued(runs, set(some)), -cost)
++|            if cost <= budget and score > best_score:
++|                best, best_score = set(some), score
++|    return best
+//////
+CHAPTER = [{"page"}] * 27 + [{"page", "date"}] * 33 + [{"search"}] * 10 + [{"search", "page"}] * 12 + [{"date"}] * 8 + [{"steps"}] * 5
+DAYS = {"page": 5, "search": 20, "date": 1, "steps": 3}
+
+check("fix how it uses the page", rescued(CHAPTER, {"page"}), 27)
+check("fix the date sum", rescued(CHAPTER, {"date"}), 8)
+check("fix both", rescued(CHAPTER, {"page", "date"}), 68)
+check("fix nothing", rescued(CHAPTER, set()), 0)
+check("a fix that no run needs", rescued(CHAPTER, {"date", "tone"}), 8)
+
+check("one day", plan(CHAPTER, DAYS, 1), {"date"})
+check("five days: the biggest type by itself, or two small ones?", plan(CHAPTER, DAYS, 5), {"page"})
+check("six days", plan(CHAPTER, DAYS, 6), {"page", "date"})
+check("no days", plan(CHAPTER, DAYS, 0), set())
+check("a month", plan(CHAPTER, DAYS, 26), {"page", "date", "search"})
+
+check("there's time for everything", plan([{"a"}] * 5 + [{"a", "b"}], {"a": 1, "b": 1}, 9), {"a", "b"})
+
+PAIR = [{"a", "b"}] * 9 + [{"c"}] * 4 + [{"d"}] * 3
+check("neither half of a pair is worth anything alone", plan(PAIR, {"c": 1, "d": 1, "a": 1, "b": 1}, 2), {"a", "b"})
+check("with a day more", plan(PAIR, {"c": 1, "d": 1, "a": 1, "b": 1}, 3), {"a", "b", "c"})
+check("the same number of runs, in fewer days", plan([{"a"}] * 5 + [{"b"}] * 5, {"a": 3, "b": 2}, 4), {"b"})
+check("don't spend days that rescue no run", plan([{"a"}] * 5, {"b": 1, "a": 1}, 10), {"a"})
+check("a type that can't be fixed", plan([{"model"}] * 50 + [{"model", "a"}] * 9 + [{"b"}], {"a": 1, "b": 1}, 1), {"b"})
+check("three that only work together", plan([{"a", "b", "c"}] * 12 + [{"d"}] * 6 + [{"e"}] * 5, {"d": 1, "e": 1, "a": 1, "b": 1, "c": 1}, 3), {"a", "b", "c"})
+```
+hint: With Python's sets, `stops <= fixed` asks whether everything in `stops` is also in `fixed`. For `plan`, `itertools.combinations(days, size)` gives you each group of that size. Picking the best single fix again and again won't find a pair.
+done: The order of the list isn't the order of the work. A small type can be worth very little alone, and the most of all once another one is out of its way.
