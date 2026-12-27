@@ -1080,6 +1080,66 @@
     "made": "d5efc078e5be6049"
   },
   {
+    "id": "19.1",
+    "chapter": "19. Memory that goes stale",
+    "title": "How old may a note be?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/19_memory_that_goes_stale/1_how_old_may_a_note_be.py",
+    "solution": "solutions/19_memory_that_goes_stale/1_how_old_may_a_note_be.py",
+    "hint": "Each group is all or nothing here, so there are only four settings worth trying. Which groups can you leave in?",
+    "done": "An age limit is a choice between being wrong and being a nuisance, and you can only choose it if you've checked some notes with the people they're about.",
+    "made": "75a6f19d05ce38de"
+  },
+  {
+    "id": "19.2",
+    "chapter": "19. Memory that goes stale",
+    "title": "The old answer wins",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/19_memory_that_goes_stale/2_the_old_answer_wins.py",
+    "solution": "solutions/19_memory_that_goes_stale/2_the_old_answer_wins.py",
+    "hint": "Python compares tuples from left to right. Sort by a pair, with the date that matters first.",
+    "done": "A note has two dates, and they answer different questions. \"When did the customer say it?\" decides what's true. \"When did we write it?\" only breaks a tie.",
+    "made": "4f2034f9f7966f90"
+  },
+  {
+    "id": "19.3",
+    "chapter": "19. Memory that goes stale",
+    "title": "Only what the customer said",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/19_memory_that_goes_stale/3_only_what_the_customer_said.py",
+    "solution": "solutions/19_memory_that_goes_stale/3_only_what_the_customer_said.py",
+    "hint": "First make a list of the customer's own turns, tidied. Then a note has to get past three `if`s. Don't join the turns together, or a quote can start in one and end in another.",
+    "done": "The assistant can't renew its own notes any more. A note is only as young as the last time that the customer said it.",
+    "made": "d9c2f5dd5ca558ff"
+  },
+  {
+    "id": "19.4",
+    "chapter": "19. Memory that goes stale",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/19_memory_that_goes_stale/4_fix_the_pull_request.py",
+    "solution": "solutions/19_memory_that_goes_stale/4_fix_the_pull_request.py",
+    "hint": "`before_call` needs three changes, and one of them is to delete a line. In `every_night`, take the customer from the call, and let two `if`s decide what's saved. For `forget`, write down the day. Then let `every_night` start by throwing out the calls that are too old to keep.",
+    "done": "Reading a note doesn't make it any truer, and neither does repeating it. And what you delete stays deleted only if you've also stopped whatever made it.",
+    "made": "339eec13172e56c3"
+  },
+  {
+    "id": "19.5",
+    "chapter": "19. Memory that goes stale",
+    "title": "A store that can forget",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/19_memory_that_goes_stale/5_a_store_that_can_forget.py",
+    "solution": "solutions/19_memory_that_goes_stale/5_a_store_that_can_forget.py",
+    "hint": "Keep one flat list of notes, and never change one. Write `history` first, because `find` is `history` for each subject with the last one taken. `sorted` keeps things that are equal in the order they came. `forget` needs a second place to put the day.",
+    "done": "Four short methods, and between them most of the rules in this chapter: whose it is, what they said last, how long ago, and how to be sure that it's gone. Put `keep` from the third exercise in front of `write`, and it's all of them.",
+    "made": "153ca74eee8938a5"
+  },
+  {
     "id": "22.1",
     "chapter": "22. Assume the input is hostile",
     "title": "How much may it pay without asking?",

@@ -204,13 +204,13 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Paper:** *Lost in the Middle* (Liu et al., 2023): facts in the middle of a long context are the ones that get missed.
 
 ### 19. Memory that goes stale
-*Notes, files and search.*
-- **Opener:** The assistant remembers that a customer is on the Basic plan. They upgraded in March. It has told them "that isn't in your plan" on every call since.
-- **Primitive:** Three kinds of memory: this step, this job, next month. Notes as plain files, with who wrote them and when. Rules for writing, for finding, and for deleting.
-- **Sum:** One stored memory in twenty is out of date. The agent reads ten for each job, so 40% of jobs start with something that isn't true any more.
-- **Exercises:** 1. Change how old a note may be before it's checked. 2. Find the bug: a newer note loses to an older one. 3. Build a store with `write`, `find` and `forget`, kept apart for each customer.
-- **Out loud:** When does memory make an agent worse? A customer asks to be forgotten: what do you have to delete?
-- **In the wild:** LangGraph keeps a thread's checkpoints apart from its long-term store. Memory tools that work on plain files are common.
+*Dated notes, who may renew them, and how to delete them.*
+- **Opener:** A phone company's assistant takes notes about each customer, and throws a note away after 30 days. One customer moves from Basic to Pro on 3 March. On 8 June it tells them "that isn't in your plan" for the fourteenth time, and the note that it goes by is seven days old.
+- **Primitive:** Three kinds of memory: this call, this conversation, next month. Notes with a subject, the customer's own words and the day they said them. The newest wins, each subject has a limit, and only the customer can renew one. What another system knows isn't noted. Forgetting deletes the source too, and leaves a mark.
+- **Sum:** A note is thrown away after 30 days, but every call writes it down again. If a customer rings once a month on average, a wrong note lasts 52 days. If they ring once a week, it lasts 502.
+- **Exercises:** 1. Change how old a note may be before it's checked. 2. Find the bug: a newer answer loses to an older one. 3. Build the check that only saves what the customer said. 4. Fix the pull request: a memory that renews, mixes up and brings back its notes. 5. Build a store with `write`, `find`, `history` and `forget`.
+- **Out loud:** Give a support assistant with 2 million customers a memory: how would you build it? A customer asks to be forgotten: what do you have to delete?
+- **In the wild:** LangGraph keeps a conversation's checkpoints apart from its long-term store, and by its docs reading a note renews it. Claude's memory tool works on plain files that your own code keeps.
 
 ### 20. Chunks and keywords
 *Retrieval I: chunking and BM25.*

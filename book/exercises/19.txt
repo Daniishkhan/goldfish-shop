@@ -1,0 +1,439 @@
+@ number 5m | How old may a note be?
+A phone company checked 1,000 of its notes with the customers. Each line says how old the notes were, how many of them there were, and how many weren't true any more.
+
+The assistant uses a note up to `MAX_AGE` days old. Older than that, it asks the customer again, and that annoys people. With 365 days it hardly ever asks, and 9% of the notes that it uses are wrong.
+
+Set `MAX_AGE` so that at most 5% of the notes it uses are wrong, and it asks again for at most 40% of them.
+```
+-|MAX_AGE = 365  # <- change this number
++|MAX_AGE = 90  # <- change this number
+
+checked = [  # (up to this many days old, notes, wrong)
+    (30, 400, 4),
+    (90, 300, 12),
+    (180, 200, 30),
+    (365, 100, 45),
+]
+
+used = [row for row in checked if row[0] <= MAX_AGE]
+notes = sum(row[1] for row in used)
+wrong = sum(row[2] for row in used)
+for days, count, bad in checked:
+    print(f"up to {days} days: {bad / count:.0%} are wrong")
+print(f"used {notes} of 1000, and {wrong} of those are wrong")
+//////
+check("at least one age group is used", notes > 0, True)
+check("at most 5% of what it uses is wrong", wrong <= 0.05 * notes, True)
+check("it asks again for at most 40%", 1000 - notes <= 400, True)
+```
+hint: Each group is all or nothing here, so there are only four settings worth trying. Which groups can you leave in?
+done: An age limit is a choice between being wrong and being a nuisance, and you can only choose it if you've checked some notes with the people they're about.
+@ bug 10m | The old answer wins
+A job reads the calls at night. Last night it caught up on a call from March that it had missed, and now the technician is sent to the basement again, though the customer said in May that the modem is in the hall.
+
+Each note has two dates: `said`, the day of the call, and `written`, when the job saved it. `current` should return the newest value for each subject, and it goes by the wrong date.
+
+- What the customer said last wins, whenever it was written.
+- If they said two things on the same day, the one that was written later wins.
+- `notes` can come in any order, and you leave the list as it is.
+```
+def current(notes: list[dict]) -> dict[str, str]:
+    newest = {}
+-|    for note in sorted(notes, key=lambda n: n["written"]):
++|    for note in sorted(
++|            notes, key=lambda n: (n["said"], n["written"])):
+        newest[note["about"]] = note["value"]
+    return newest
+//////
+def note(about, value, said, written):
+    return {"about": about, "value": value, "said": said, "written": written}
+
+
+march = note("modem", "basement", "2026-03-02", "2026-06-09 02:00")
+may = note("modem", "hall", "2026-05-11", "2026-05-12 02:00")
+check("the call from March, read in June", current([may, march]), {"modem": "hall"})
+check("in the other order", current([march, may]), {"modem": "hall"})
+
+first = note("language", "English", "2026-05-11", "2026-05-12 02:00")
+second = note("language", "Arabic", "2026-05-11", "2026-05-12 02:05")
+check("they changed their mind in one day", current([second, first]), {"language": "Arabic"})
+check("in the other order", current([first, second]), {"language": "Arabic"})
+
+older = note("language", "French", "2026-01-05", "2026-06-10 02:00")
+everything = [second, may, older, march, first]
+check("two subjects, all mixed up", current(everything), {"language": "Arabic", "modem": "hall"})
+check("the list is still in its order", everything, [second, may, older, march, first])
+check("no notes at all", current([]), {})
+```
+hint: Python compares tuples from left to right. Sort by a pair, with the date that matters first.
+done: A note has two dates, and they answer different questions. "When did the customer say it?" decides what's true. "When did we write it?" only breaks a tie.
+@ fill 20m | Only what the customer said
+Write the check that stands between the model and the notes. After a call, the model proposes some notes, and each looks like this: `{"about": "modem", "value": "hall", "quote": "it's in the hall"}`.
+
+`keep(proposed, call)` returns the ones that may be saved. A note may be saved if
+
+- its subject is in `SUBJECTS`,
+- its quote is in something that the *customer* said, and all of it in one turn,
+- its value is in its quote, and neither of them is empty.
+
+Upper and lower case don't matter, and neither do commas, spaces or line breaks. Only whole words count: there's no "hall" in "shall". `tidy` does all of that for you, if you use it on both sides.
+
+For each one that you keep, return `{"customer": …, "about": …, "value": …, "quote": …, "day": …}`. The customer and the day come from `call`, whatever the model says. Keep them in the order that they came in.
+```
+import re
+
+SUBJECTS = {"language", "modem", "visits"}
+
+
+def tidy(words: str) -> str:
+    """"In  the Hall." becomes " in the hall "."""
+    found = re.findall(r"\w+", words.lower())
+    return f" {' '.join(found)} "
+
+
+def keep(proposed: list[dict], call: dict) -> list[dict]:
+    """call has "customer", "day" and "turns", and each turn
+    is a pair: who spoke, and what they said."""
+-|    return []  # <- write this part
++|    said = [tidy(words) for who, words in call["turns"]
++|            if who == "customer"]
++|    kept = []
++|    for note in proposed:
++|        value, quote = tidy(note["value"]), tidy(note["quote"])
++|        if note["about"] not in SUBJECTS:
++|            continue
++|        if not value.strip() or value not in quote:
++|            continue
++|        if not any(quote in words for words in said):
++|            continue
++|        kept.append({
++|            "customer": call["customer"],
++|            "about": note["about"],
++|            "value": note["value"],
++|            "quote": note["quote"],
++|            "day": call["day"],
++|        })
++|    return kept
+//////
+def propose(about, value, quote, **more):
+    return {"about": about, "value": value, "quote": quote, **more}
+
+
+def values(proposed):
+    return [note["value"] for note in keep(proposed, call)]
+
+
+call = {"customer": 4417, "day": "2026-05-11", "turns": [
+    ("assistant", "Your modem is in the basement, and you're on Basic. Is that right?"),
+    ("customer", "No, it's in   the Hall.\nWe moved in May."),
+    ("assistant", "Thank you. Shall we visit in the morning?"),
+    ("customer", "I'm on Pro. Only after five, please."),
+    ("customer", "..."),
+]}
+good = propose("modem", "hall", "it's in the hall")
+check("what the customer said", keep([good], call), [{"customer": 4417, "about": "modem", "value": "hall", "quote": "it's in the hall", "day": "2026-05-11"}])
+check("what the assistant said", values([propose("modem", "basement", "your modem is in the basement")]), [])
+check("a quote that's made up", values([propose("modem", "garage", "it's in the garage")]), [])
+check("a real quote, with another value", values([propose("modem", "garage", "it's in the hall")]), [])
+check("the value was said, and the quote wasn't", values([propose("modem", "hall", "the hall is fine")]), [])
+check("a quote put together from two turns", values([propose("visits", "after five", "we moved in may. i'm on pro. only after five")]), [])
+check("a subject that billing owns", values([propose("plan", "Pro", "I'm on Pro")]), [])
+check("no value", values([propose("modem", "", "it's in the hall")]), [])
+check("only a space", values([propose("modem", " ", "it's in the hall")]), [])
+check("no quote", values([propose("modem", "hall", "")]), [])
+check("neither of them, and a customer who said nothing for a moment", values([propose("modem", " ", " ")]), [])
+shall = {"customer": 9020, "day": "2026-05-12", "turns": [("customer", "Shall I ring back?")]}
+check("there's a hall in shall", keep([propose("modem", "hall", "shall I ring back")], shall), [])
+check("and half a word isn't a quote", keep([propose("modem", "hall", "hall I ring back")], shall), [])
+check("the model adds another customer, another day, and how sure it is", keep([propose("modem", "hall", "in the hall", customer=9020, day="2027-01-01", sure=0.99)], call), [{"customer": 4417, "about": "modem", "value": "hall", "quote": "in the hall", "day": "2026-05-11"}])
+check("some good and some bad, in order", values([propose("visits", "after five", "only after FIVE"), propose("modem", "basement", "in the basement"), good]), ["after five", "hall"])
+check("nothing proposed", values([]), [])
+quiet = {"customer": 9020, "day": "2026-05-12", "turns": [("assistant", "Your modem is in the hall.")]}
+check("a customer who said nothing", keep([propose("modem", "hall", "in the hall")], quiet), [])
+```
+hint: First make a list of the customer's own turns, tidied. Then a note has to get past three `if`s. Don't join the turns together, or a quote can start in one and end in another.
+done: The assistant can't renew its own notes any more. A note is only as young as the last time that the customer said it.
+@ bug 30m | Fix the pull request
+This is the memory from "Read this code". It has passed its tests. The checks below are what happens in the months after.
+
+`supported(found, turns)` is ready to use, below the line. It's `True` if the quote is in something the customer said and the value is in the quote. `SUBJECTS` is there too: the subjects that may be noted. The plan isn't one of them. (You'd save the quote with each note as well. It's left out here to keep the code short.)
+
+`db` has four things: `db.notes` and `db.calls` are lists, `db.billing` gives you a customer's plan today, as in `db.billing[4417]`, and `db.forgotten` is an empty dict for you to use.
+
+What it should do:
+
+- `before_call` returns the newest value for each subject, by the day of the call that it came from, if that's at most 30 days ago. It adds `"plan"`, from billing. It changes nothing.
+- `every_night` reads each call once. It only saves notes that are supported, on a subject in `SUBJECTS`, under the customer whose call it was.
+- `forget` gets one more thing to do. After it, nothing that this customer said up to and including `today` may be in `db.notes` or `db.calls`, or come back. If a call from before arrives late, the next `every_night` throws it out unread. What they say on a later day is noted as usual.
+```
+from datetime import date, timedelta
+
+MAX_AGE = timedelta(days=30)
+
+
+def before_call(db, customer, today):
+    """What the assistant is told about this customer."""
+    facts = {}
+-|    for note in db.notes:
++|    for note in sorted(db.notes, key=lambda n: n["day"]):
+        if note["customer"] != customer:
+            continue
+        if today - note["day"] > MAX_AGE:
+            continue
+-|        note["day"] = today  # it's in use, so keep it
+-|        facts.setdefault(note["about"], note["value"])
++|        facts[note["about"]] = note["value"]
++|    facts["plan"] = db.billing[customer]
+    return facts
+
+
+def every_night(db, model):
+    """Reads the new calls, and takes notes."""
++|    db.calls = [
++|        call for call in db.calls if call["day"]
++|        > db.forgotten.get(call["customer"], date.min)]
+    for call in db.calls:
+        if call["read"]:
+            continue
+-|        for found in model.take_notes(call["turns"]):
++|        customer, turns = call["customer"], call["turns"]
++|        for found in model.take_notes(turns):
++|            if found["about"] not in SUBJECTS:
++|                continue
++|            if not supported(found, turns):
++|                continue
+            db.notes.append({
+-|                "customer": found["customer"],
++|                "customer": customer,
+                "about": found["about"],
+                "value": found["value"],
+                "day": call["day"],
+            })
+        call["read"] = True
+
+
+def forget(db, customer, today):
+    db.notes = [note for note in db.notes
+                if note["customer"] != customer]
++|    db.calls = [call for call in db.calls
++|                if call["customer"] != customer]
++|    db.forgotten[customer] = today
+//////
+import copy
+import re
+
+# ---- Ready to use ----
+SUBJECTS = {"language", "modem", "visits"}
+
+
+def supported(found, turns):
+    """Did the customer say it, and is the value in the quote?"""
+    def tidy(words):
+        return f" {' '.join(re.findall(r'\w+', words.lower()))} "
+    value, quote = tidy(found["value"]), tidy(found["quote"])
+    said = any(who == "customer" and quote in tidy(words)
+               for who, words in turns)
+    return bool(value.strip()) and value in quote and said
+
+
+# ---- The months after ----
+class Database:
+    def __init__(self, **billing):
+        self.notes, self.calls, self.forgotten = [], [], {}
+        self.billing = {4417: "Pro", 9020: "Basic"}
+
+    def call(self, customer, day, *turns):
+        self.calls.append({"customer": customer, "day": day, "turns": list(turns), "read": False})
+
+
+class Model:
+    """A stand-in. It proposes a note for every value that it hears, whoever says it, and it can get the customer wrong."""
+
+    heard = {"Basic": "plan", "Pro": "plan", "basement": "modem", "hall": "modem", "Arabic": "language", "English": "language", "after five": "visits"}
+
+    def __init__(self):
+        self.reads, self.customer = 0, 4417
+
+    def take_notes(self, turns):
+        self.reads += 1
+        return [{"customer": self.customer, "about": about, "value": value, "quote": words} for _, words in turns for value, about in self.heard.items() if value in words]
+
+
+def rest(facts):
+    """Everything but the plan."""
+    return {about: value for about, value in facts.items() if about != "plan"}
+
+
+march, week = date(2026, 3, 2), timedelta(days=7)
+
+db, model = Database(), Model()
+db.call(4417, march, ("customer", "The modem is in the basement."))
+every_night(db, model)
+check("a quiet day", rest(before_call(db, 4417, march + week)), {"modem": "basement"})
+check("30 days later it's still used", rest(before_call(db, 4417, march + timedelta(days=30))), {"modem": "basement"})
+check("and it isn't after 31, though it was used in between", rest(before_call(db, 4417, march + timedelta(days=31))), {})
+
+before = copy.deepcopy(db.notes)
+before_call(db, 4417, march + week)
+check("reading a note doesn't change it", db.notes, before)
+
+db, model = Database(), Model()
+db.call(4417, march, ("customer", "The modem is in the basement."))
+db.call(4417, march + week, ("customer", "The modem is in the hall now."))
+every_night(db, model)
+check("they moved: the modem is in the", rest(before_call(db, 4417, march + week * 2)), {"modem": "hall"})
+db.call(4417, march + timedelta(days=3), ("customer", "It's in the basement."))  # it arrived late
+every_night(db, model)
+check("a call from before that arrives late: it's still in the", rest(before_call(db, 4417, march + week * 2)), {"modem": "hall"})
+
+db, model = Database(), Model()
+db.call(4417, march, ("customer", "The modem is in the basement."))
+every_night(db, model)
+for n in range(1, 9):
+    day = march + week * n
+    where = before_call(db, 4417, day).get("modem")
+    if where:
+        db.call(4417, day, ("customer", "It's slow again."), ("assistant", f"I see that the modem is in the {where}."))
+        every_night(db, model)
+check("eight weekly calls, and only the assistant says basement: is it still noted?", where, None)
+
+db, model = Database(), Model()
+db.call(4417, march, ("customer", "I'm on Basic."), ("assistant", "You're on Basic."))
+every_night(db, model)
+check("the plan is billing's, whatever was said", before_call(db, 4417, march + week).get("plan"), "Pro")
+db.billing[4417] = "Business"
+check("and it's today's", before_call(db, 4417, march + week).get("plan"), "Business")
+check("so there's no note about it", [n for n in db.notes if n["about"] == "plan"], [])
+
+db, model = Database(), Model()
+db.call(9020, march, ("customer", "Please write in Arabic."))
+every_night(db, model)
+check("the model names the wrong customer: 4417 is told", rest(before_call(db, 4417, march + week)), {})
+check("and 9020 is told", rest(before_call(db, 9020, march + week)), {"language": "Arabic"})
+every_night(db, model)
+check("each call is read once", model.reads, 1)
+
+db, model = Database(), Model()
+db.call(4417, march, ("customer", "The modem is in the basement."))
+db.call(9020, march, ("customer", "Only after five."))
+model.customer = 9020
+every_night(db, model)
+db.call(4417, march + week, ("customer", "Please write in Arabic."))  # not read yet
+forget(db, 4417, march + week)
+check("forget 4417: what's left in the notes", [n["customer"] for n in db.notes], [9020])
+check("and in the calls", [c["customer"] for c in db.calls], [9020])
+every_night(db, model)
+check("the next night", rest(before_call(db, 4417, march + week * 2)), {})
+db.call(4417, march + week, ("customer", "Please write in Arabic."))  # it arrives late
+every_night(db, model)
+check("a call from that same day arrives late", rest(before_call(db, 4417, march + week * 2)), {})
+check("and their words aren't kept in it", [c["turns"] for c in db.calls if c["customer"] == 4417 and c["turns"]], [])
+db.call(4417, march + week * 2, ("customer", "English, please."))
+every_night(db, model)
+check("they ring again a week later, and that's noted", rest(before_call(db, 4417, march + week * 3)), {"language": "English"})
+check("the other customer never noticed", rest(before_call(db, 9020, march + week)), {"visits": "after five"})
+```
+hint: `before_call` needs three changes, and one of them is to delete a line. In `every_night`, take the customer from the call, and let two `if`s decide what's saved. For `forget`, write down the day. Then let `every_night` start by throwing out the calls that are too old to keep.
+done: Reading a note doesn't make it any truer, and neither does repeating it. And what you delete stays deleted only if you've also stopped whatever made it.
+@ build 45m | A store that can forget
+Build the whole thing in one class. `LIMITS` says how many days each subject may be used without asking.
+
+- `write(customer, about, value, said)` keeps a note and returns `True`. `said` is the day the customer said it. It returns `False` and keeps nothing if the subject isn't in `LIMITS`, or if the customer has asked to be forgotten on that day or later.
+- `find(customer, today)` returns a dict with each subject that has a note: `{"modem": ("hall", "use")}`. The value is the one that was said last, and among notes from the same day, the one that was written last. The second word is `"use"` if it was said at most `LIMITS[about]` days ago, and `"ask"` if it's older. Notes that were said after `today` don't count yet.
+- `history(customer, about)` returns every value, as a list of `(said, value)`, oldest first. It's what you need when a customer asks "why did you send it there?"
+- `forget(customer, today)` removes everything this customer has said, and returns how many notes that was. Nothing said up to and including `today` may ever be written again. It only keeps the customer's number and the day.
+```
+from datetime import date
+
+LIMITS = {"language": 730, "modem": 365, "visits": 90}
+
+
+class Notes:
+    def __init__(self):
+-|        pass  # <- write this class
++|        self.notes = []
++|        self.forgotten = {}
+
+    def write(self, customer: int, about: str,
+              value: str, said: date) -> bool:
+-|        return False
++|        until = self.forgotten.get(customer, date.min)
++|        if about not in LIMITS or said <= until:
++|            return False
++|        self.notes.append((customer, about, said, value))
++|        return True
+
+    def find(self, customer: int, today: date) -> dict:
+-|        return {}
++|        found = {}
++|        for about, limit in LIMITS.items():
++|            told = [(said, value) for said, value
++|                    in self.history(customer, about)
++|                    if said <= today]
++|            if told:
++|                said, value = told[-1]
++|                old = (today - said).days > limit
++|                found[about] = (value, "ask" if old else "use")
++|        return found
+
+    def history(self, customer: int, about: str) -> list:
+-|        return []
++|        told = [(said, value) for who, what, said, value
++|                in self.notes
++|                if who == customer and what == about]
++|        return sorted(told, key=lambda pair: pair[0])
+
+    def forget(self, customer: int, today: date) -> int:
+-|        return 0
++|        kept = [n for n in self.notes if n[0] != customer]
++|        gone = len(self.notes) - len(kept)
++|        self.notes = kept
++|        self.forgotten[customer] = max(
++|            today, self.forgotten.get(customer, date.min))
++|        return gone
+//////
+from datetime import timedelta
+
+march, may, june = date(2026, 3, 2), date(2026, 5, 11), date(2026, 6, 8)
+
+store = Notes()
+check("a note is kept", store.write(4417, "modem", "basement", march), True)
+check("and found", store.find(4417, june), {"modem": ("basement", "use")})
+check("by its own customer only", store.find(9020, june), {})
+check("a subject that isn't ours to note", store.write(4417, "plan", "Basic", march), False)
+check("so it isn't there", store.find(4417, june), {"modem": ("basement", "use")})
+
+store.write(4417, "modem", "hall", may)
+store.write(4417, "modem", "garage", date(2026, 4, 1))  # an older call, read late
+check("what was said last wins", store.find(4417, june), {"modem": ("hall", "use")})
+check("the history, oldest first", store.history(4417, "modem"), [(march, "basement"), (date(2026, 4, 1), "garage"), (may, "hall")])
+check("on 1 May, the last thing they'd said was", store.find(4417, date(2026, 5, 1)), {"modem": ("garage", "use")})
+check("the history of something they never mentioned", store.history(4417, "language"), [])
+
+store.write(9020, "visits", "mornings", march)
+store.write(9020, "visits", "after five", march)
+store.write(9020, "language", "Arabic", march)
+check("two answers on one day: the later one wins", store.find(9020, march), {"visits": ("after five", "use"), "language": ("Arabic", "use")})
+check("90 days on", store.find(9020, march + timedelta(days=90))["visits"], ("after five", "use"))
+check("91 days on, and each subject has its own limit", store.find(9020, march + timedelta(days=91)), {"visits": ("after five", "ask"), "language": ("Arabic", "use")})
+
+another = Notes()
+check("two stores don't share their notes", another.find(4417, june), {})
+
+check("forget 4417: this many notes go", store.forget(4417, june), 3)
+check("nothing's found", store.find(4417, june), {})
+check("and there's no history", store.history(4417, "modem"), [])
+left = repr(vars(store))
+check("what they said isn't kept anywhere", [word for word in ("basement", "garage", "hall") if word in left], [])
+check("a job reads the call from May again", store.write(4417, "modem", "hall", may), False)
+check("and one from today", store.write(4417, "modem", "hall", june), False)
+check("so there's still nothing", store.find(4417, june), {})
+check("tomorrow they ring again", store.write(4417, "modem", "attic", june + timedelta(days=1)), True)
+check("and that's found", store.find(4417, june + timedelta(days=2)), {"modem": ("attic", "use")})
+check("the other customer still has theirs", store.find(9020, march), {"visits": ("after five", "use"), "language": ("Arabic", "use")})
+check("forget them again: only the new one goes", store.forget(4417, june + timedelta(days=3)), 1)
+check("a customer that we know nothing about", store.forget(5555, june), 0)
+check("and what they said before is refused too", store.write(5555, "language", "French", may), False)
+```
+hint: Keep one flat list of notes, and never change one. Write `history` first, because `find` is `history` for each subject with the last one taken. `sorted` keeps things that are equal in the order they came. `forget` needs a second place to put the day.
+done: Four short methods, and between them most of the rules in this chapter: whose it is, what they said last, how long ago, and how to be sure that it's gone. Put `keep` from the third exercise in front of `write`, and it's all of them.
