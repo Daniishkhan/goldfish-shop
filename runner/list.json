@@ -1380,6 +1380,66 @@
     "made": "27278d1dce4b2711"
   },
   {
+    "id": "25.1",
+    "chapter": "25. Wait for all, retry one",
+    "title": "How many suppliers before it's slow?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/25_wait_for_all_retry_one/1_how_many_suppliers_before_its_slow.py",
+    "solution": "solutions/25_wait_for_all_retry_one/1_how_many_suppliers_before_its_slow.py",
+    "hint": "It's fewer than you'd guess, because the chance of being on time shrinks with each check. Try a number and read the last line that's printed.",
+    "done": "A check that's slow one time in twenty makes the report slow half of the time once there are about 14. Before you split work up, ask how often one piece is slow.",
+    "made": "c7d1c3033697f51a"
+  },
+  {
+    "id": "25.2",
+    "chapter": "25. Wait for all, retry one",
+    "title": "One check reads another's notes",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/25_wait_for_all_retry_one/2_one_check_reads_anothers_notes.py",
+    "solution": "solutions/25_wait_for_all_retry_one/2_one_check_reads_anothers_notes.py",
+    "hint": "Every node gets the very same dictionary. `dict(state)` makes a new one on the outside, but the list of notes inside is still shared.",
+    "done": "Each node works on the state as it was when the step began. What it finds goes into its update, and the others see it in the next step.",
+    "made": "b113277a6956ae16"
+  },
+  {
+    "id": "25.3",
+    "chapter": "25. Wait for all, retry one",
+    "title": "Join the updates",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/25_wait_for_all_retry_one/3_join_the_updates.py",
+    "solution": "solutions/25_wait_for_all_retry_one/3_join_the_updates.py",
+    "hint": "Start from a copy of the state, and keep a set of the fields that this step has written. A field with a reducer never needs to look in that set.",
+    "done": "The order comes from the list and not from who was fastest, and a collision is an error on the first day, not a value that goes missing now and then.",
+    "made": "5e7da5dcf8f9a3c5"
+  },
+  {
+    "id": "25.4",
+    "chapter": "25. Wait for all, retry one",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/25_wait_for_all_retry_one/4_fix_the_pull_request.py",
+    "solution": "solutions/25_wait_for_all_retry_one/4_fix_the_pull_request.py",
+    "hint": "Move the loop with the three tries inside `one`, so that each supplier has its own. Then `one` never raises, and `gather` hands you the answers in the order of the names.",
+    "done": "Retry the piece that failed, and not the step around it. And whatever still has no answer is in the report by name.",
+    "made": "ac8c7c1bc787dc69"
+  },
+  {
+    "id": "25.5",
+    "chapter": "25. Wait for all, retry one",
+    "title": "A super-step that keeps what it paid for",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/25_wait_for_all_retry_one/5_a_super_step_that_keeps_what_it_paid_for.py",
+    "solution": "solutions/25_wait_for_all_retry_one/5_a_super_step_that_keeps_what_it_paid_for.py",
+    "hint": "`gather(..., return_exceptions=True)` waits for all of them, and gives you the errors in a list instead of raising the first. Save the update inside the function that ran the node, and not after the `gather`.",
+    "done": "This is the heart of a graph runtime: a copy for each branch, each result kept as it lands, one merge at the end. Put `done` in a database and it survives a crash.",
+    "made": "5df8b554919ac7b3"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

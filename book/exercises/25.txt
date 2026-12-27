@@ -1,0 +1,343 @@
+@ number 5m | How many suppliers before it's slow?
+One check in twenty takes four minutes, and the others take half a minute. A report waits for all of its checks, so it's slow if any of them is. The buyers will put up with a slow report half of the time, and no more than that.
+
+Set `BRANCHES` to the largest number of checks that one report can have.
+```
+SLOW = 1 / 20  # how often one check is slow
+
+-|BRANCHES = 20  # <- change this number
++|BRANCHES = 13  # <- change this number
+
+
+def slow_reports(branches: int) -> float:
+    """The share of reports with at least one slow check."""
+    return 1 - (1 - SLOW) ** branches
+
+
+for n in (1, 5, BRANCHES):
+    print(f"{n} checks: {slow_reports(n):.1%} are slow")
+//////
+check("no more than half of the reports are slow", slow_reports(BRANCHES) <= 0.5, True)
+check("and one more check would be too many", slow_reports(BRANCHES + 1) > 0.5, True)
+```
+hint: It's fewer than you'd guess, because the chance of being on time shrinks with each check. Try a number and read the last line that's printed.
+done: A check that's slow one time in twenty makes the report slow half of the time once there are about 14. Before you split work up, ask how often one piece is slow.
+@ bug 10m | One check reads another's notes
+Two checks run side by side on one supplier. When the accounts come back first, the court check finds a note about them and searches ten years instead of one. So the same supplier gets a different report on a fast day and on a slow one.
+
+Change `super_step` so that no node can see or change what another one is doing, however deep in the state it looks. The state that was handed in has to stay as it was, too.
+```
+import asyncio
++|from copy import deepcopy
+
+
+async def super_step(nodes, state):
+    """Runs them side by side. Gives their updates, in order."""
+    return await asyncio.gather(
+-|        *(node(state) for node in nodes))
++|        *(node(deepcopy(state)) for node in nodes))
+//////
+def accounts(wait):
+    async def node(state):
+        await asyncio.sleep(wait)
+        state["supplier"]["notes"].append("late accounts")
+        state["risk"] = "high"
+        return {"risk": "high"}
+    return node
+
+
+def courts(wait):
+    async def node(state):
+        await asyncio.sleep(wait)
+        worried = state["supplier"]["notes"] or state["risk"] == "high"
+        return {"years": 10 if worried else 1}
+    return node
+
+
+def fresh():
+    return {"supplier": {"name": "Cobalt", "notes": []}, "risk": "unknown"}
+
+
+state = fresh()
+fast = asyncio.run(super_step([accounts(0), courts(0.03)], state))
+check("the accounts come back first", fast, [{"risk": "high"}, {"years": 1}])
+check("the state that was handed in", state, fresh())
+slow = asyncio.run(super_step([courts(0), accounts(0.03)], fresh()))
+check("the courts come back first", slow, [{"years": 1}, {"risk": "high"}])
+state = fresh()
+state["supplier"]["notes"].append("a lawsuit in 2024")
+old = asyncio.run(super_step([courts(0.03), accounts(0)], state))
+check("a note from an earlier step is still seen", old, [{"years": 10}, {"risk": "high"}])
+```
+hint: Every node gets the very same dictionary. `dict(state)` makes a new one on the outside, but the list of notes inside is still shared.
+done: Each node works on the state as it was when the step began. What it finds goes into its update, and the others see it in the next step.
+@ fill 20m | Join the updates
+Write `merge`. It takes the state, the updates of one super-step in the order of their nodes, and a reducer for some of the fields. It returns a new state, and changes neither the old state nor the updates.
+
+- If the field has a reducer, join with `reducers[field](old, new)`, one update after another. If the state doesn't have that field yet, the first value goes in as it is.
+- If it has no reducer, the new value replaces the old one. But if two updates in this step write that field, raise a `ValueError` with the field's name in it, even if they wrote the same value.
+```
+def merge(state, updates, reducers):
+-|    return state  # <- write this part
++|    new, written = dict(state), set()
++|    for update in updates:
++|        for field, value in update.items():
++|            if field in reducers:
++|                if field in new:
++|                    value = reducers[field](new[field], value)
++|            elif field in written:
++|                raise ValueError(f"two nodes wrote {field!r}")
++|            new[field] = value
++|            written.add(field)
++|    return new
+//////
+from copy import deepcopy
+from operator import add
+
+
+def error_of(state, updates, reducers):
+    try:
+        return merge(state, updates, reducers)
+    except ValueError as error:
+        return f"ValueError about {'risk' if 'risk' in str(error) else str(error)}"
+
+
+state = {"found": ["old"], "risk": "unknown", "top": 5}
+updates = [{"found": ["Acme"]}, {"found": ["Cobalt"], "risk": "high"}, {"top": 3}]
+before = deepcopy((state, updates))
+new = merge(state, updates, {"found": add, "top": max})
+check("the new state", new, {"found": ["old", "Acme", "Cobalt"], "risk": "high", "top": 5})
+check("the old state and the updates", (state, updates), before)
+check("a field that isn't there yet", merge({}, [{"n": 2}, {"n": 3}, {"name": "x"}], {"n": add}), {"n": 5, "name": "x"})
+check("no updates at all", merge({"risk": "low"}, [], {}), {"risk": "low"})
+check("a value that's empty still counts", merge({"risk": "low"}, [{"risk": ""}], {}), {"risk": ""})
+check("two write one field", error_of({"risk": "?"}, [{"risk": "high"}, {"risk": "low"}], {}), "ValueError about risk")
+check("two write the same value", error_of({"risk": "?"}, [{"risk": "low"}, {}, {"risk": "low"}], {}), "ValueError about risk")
+check("two write what was there before", error_of({"risk": "low"}, [{"risk": "low"}, {"risk": "low"}], {}), "ValueError about risk")
+check("two write a field that's new", error_of({}, [{"risk": 1}, {"risk": 2}], {"found": add}), "ValueError about risk")
+check("the next step may write it again", merge(merge({}, [{"risk": 1}], {}), [{"risk": 2}], {}), {"risk": 2})
+```
+hint: Start from a copy of the state, and keep a set of the fields that this step has written. A field with a reducer never needs to look in that set.
+done: The order comes from the list and not from who was fastest, and a collision is an error on the first day, not a value that goes missing now and then.
+@ bug 30m | Fix the pull request
+This is the function from "Read this code". It passes its tests, where every check works the first time.
+
+`check(name, state)` asks about one supplier. It gives a list of findings, and an empty list means that nothing was found, which is an answer like any other. It may write in the state that it gets. When it raises a `LookupError`, the supplier isn't in the register and never will be. Any other error may pass.
+
+Return an update, and leave `state` as it was:
+
+- `"found"`: a list of `{"name": ..., "answer": ...}`, in the order of `state["names"]`.
+- `"missing"`: the names that have no answer, in that order too.
+
+Give each supplier three tries at most, each within `limit` seconds, with `await pause(1)` before the second and `await pause(2)` before the third. One supplier's trouble must never cost another one a call.
+```
+import asyncio
++|from copy import deepcopy
+
+
+async def check_suppliers(state, check, limit, pause):
+-|    found = []
+-|
+-|    async def one(name):
+-|        answer = await asyncio.wait_for(
+-|            check(name, state), limit)
+-|        found.append({"name": name, "answer": answer})
+-|
+-|    for attempt in range(3):
+-|        try:
+-|            # all at once, and then wait for the slowest
+-|            await asyncio.gather(
+-|                *(one(name) for name in state["names"]))
+-|            break
+-|        except Exception as error:
+-|            print("starting again:", repr(error))
+-|            await pause(2 ** attempt)
+-|    state["found"] = found
+-|    state["summary"] = f"{len(found)} suppliers checked"
+-|    return state
++|    async def one(name):
++|        for attempt in range(3):
++|            if attempt:
++|                await pause(attempt)
++|            try:
++|                return await asyncio.wait_for(
++|                    check(name, deepcopy(state)), limit)
++|            except LookupError:
++|                return None  # it isn't there, so stop asking
++|            except Exception:
++|                pass  # it may work next time
++|        return None
++|
++|    names = state["names"]
++|    answers = await asyncio.gather(*(one(n) for n in names))
++|    both = list(zip(names, answers))
++|    return {
++|        "found": [{"name": n, "answer": a}
++|                  for n, a in both if a is not None],
++|        "missing": [n for n, a in both if a is None],
++|    }
+//////
+from collections import Counter
+
+
+class World:
+    """Each supplier has a script: what its first, second and third calls do."""
+
+    def __init__(self, limit=0.25, **script):
+        self.script, self.limit = {n: list(s) for n, s in script.items()}, limit
+        self.calls, self.pauses, self.read = Counter(), [], {}
+        self.state = {"names": list(script), "notes": ["from the last step"]}
+
+    async def check(self, name, state):
+        self.calls[name] += 1
+        state["notes"].append(name)
+        wait, end = self.script[name].pop(0)
+        await asyncio.sleep(wait)
+        self.read[name] = list(state["notes"])
+        if isinstance(end, Exception):
+            raise end
+        return end
+
+    async def pause(self, seconds):
+        self.pauses.append(seconds)
+        await asyncio.sleep(0)
+
+    def run(self):
+        got = asyncio.run(check_suppliers(self.state, self.check, self.limit, self.pause))
+        return got.get("found"), got.get("missing")
+
+
+def ok(*names):
+    return [{"name": n, "answer": [f"{n} is fine"]} for n in names]
+
+
+def fine(name, wait=0.0):
+    return (wait, [f"{name} is fine"])
+
+
+hang, down = (1.5, ["far too late"]), (0.01, ConnectionError("no answer"))
+
+world = World(Acme=[fine("Acme", 0.05)], Cobalt=[fine("Cobalt")], Delta=[fine("Delta", 0.02)])
+check("three that work, in the order of the names", world.run(), (ok("Acme", "Cobalt", "Delta"), []))
+check("the state that was handed in", world.state, {"names": ["Acme", "Cobalt", "Delta"], "notes": ["from the last step"]})
+check("what Acme's check could read", world.read["Acme"], ["from the last step", "Acme"])
+
+world = World(Acme=[fine("Acme")], Cobalt=[down, fine("Cobalt")], Delta=[fine("Delta", 0.1)])
+check("one fails once, while Delta is still busy", world.run(), (ok("Acme", "Cobalt", "Delta"), []))
+check("and only that one is asked again", dict(world.calls), {"Acme": 1, "Cobalt": 2, "Delta": 1})
+check("after a pause", world.pauses, [1])
+check("its second try starts from a clean copy", world.read["Cobalt"], ["from the last step", "Cobalt"])
+
+world = World(limit=0.12, Acme=[hang, down, fine("Acme")], Cobalt=[fine("Cobalt")])
+check("one hangs, fails, and then works", world.run(), (ok("Acme", "Cobalt"), []))
+check("with two pauses", world.pauses, [1, 2])
+
+world = World(Acme=[fine("Acme")], Cobalt=[down, down, down, fine("Cobalt")], Delta=[fine("Delta")])
+check("one fails three times, and the report says so", world.run(), (ok("Acme", "Delta"), ["Cobalt"]))
+check("with three tries and two pauses", (world.calls["Cobalt"], world.pauses), (3, [1, 2]))
+
+world = World(Acme=[(0, LookupError("not in the register")), fine("Acme")], Cobalt=[(0, [])])
+check("one isn't in the register, and one has no findings", world.run(), ([{"name": "Cobalt", "answer": []}], ["Acme"]))
+check("asking again won't help", (world.calls["Acme"], world.pauses), (1, []))
+
+world = World(Delta=[down] * 3, Acme=[down] * 3)
+check("none of them answers", world.run(), ([], ["Delta", "Acme"]))
+```
+hint: Move the loop with the three tries inside `one`, so that each supplier has its own. Then `one` never raises, and `gather` hands you the answers in the order of the names.
+done: Retry the piece that failed, and not the step around it. And whatever still has no answer is in the report by name.
+@ build 45m | A super-step that keeps what it paid for
+Build the step that you can start again. `sends` is a list of `(key, node, given)`, as long as this job needs. Each key is used only once.
+
+`super_step(state, sends, done, limit)` does this:
+
+- It calls `await node(given)` for each send whose key isn't in `done` yet. Each node gets a copy of its own `given`, and at most `limit` of them run at a time.
+- As soon as a node finishes, its update goes into `done[key]`. In real life that's a table, and the process may die a moment later.
+- If a node raises, the others still get to finish. Then the first error is raised, in the order of `sends`.
+- If they all worked, it returns `merge(state, updates)`, with the updates in the order of `sends`, the ones from last time included.
+
+`merge` is below the line, and it gives you a new state.
+```
+import asyncio
++|from copy import deepcopy
+
+
+async def super_step(state, sends, done, limit):
+-|    return state  # <- write this part
++|    slots = asyncio.Semaphore(limit)
++|
++|    async def one(key, node, given):
++|        if key in done:
++|            return
++|        async with slots:
++|            done[key] = await node(deepcopy(given))
++|
++|    ends = await asyncio.gather(
++|        *(one(*send) for send in sends),
++|        return_exceptions=True)
++|    for error in ends:
++|        if error is not None:
++|            raise error
++|    return merge(state, [done[key] for key, *_ in sends])
+//////
+from collections import Counter
+
+
+def merge(state, updates):
+    """`found` has a reducer that adds to the list. Any other field is replaced."""
+    new = dict(state)
+    for update in updates:
+        for field, value in update.items():
+            new[field] = new[field] + value if field == "found" else value
+    return new
+
+
+class Checks:
+    def __init__(self, waits, fails=()):
+        self.waits, self.fails, self.done = waits, dict(fails), {}
+        self.runs, self.now, self.most, self.saw = Counter(), 0, 0, {}
+
+    async def node(self, given):
+        name = given["name"]
+        self.runs[name] += 1
+        self.now += 1
+        self.most = max(self.most, self.now)
+        given["seen"].append(name)
+        await asyncio.sleep(self.waits[name])
+        self.now -= 1
+        self.saw[name] = (sorted(self.done), list(given["seen"]))
+        if self.fails.get(name, 0) > 0:
+            self.fails[name] -= 1
+            raise ConnectionError(f"{name} gave no answer")
+        return {"found": [name]}
+
+    def run(self, state, limit=10):
+        shared = {"seen": []}  # every send points at the same list
+        sends = [(f"check-{n}", self.node, {"name": n, **shared}) for n in self.waits]
+        try:
+            return asyncio.run(super_step(state, sends, self.done, limit))
+        except ConnectionError as error:
+            return str(error)
+
+
+start = {"found": ["from before"], "round": 1}
+checks = Checks({"Acme": 0.06, "Cobalt": 0.0, "Delta": 0.03})
+check("three that work, in the order of sends", checks.run(start), {"found": ["from before", "Acme", "Cobalt", "Delta"], "round": 1})
+check("the state that was handed in", start, {"found": ["from before"], "round": 1})
+check("each has its own copy", checks.saw["Acme"][1], ["Acme"])
+check("Cobalt was saved while Acme was still running", checks.saw["Acme"][0], ["check-Cobalt", "check-Delta"])
+check("they ran side by side", checks.most, 3)
+
+checks = Checks({"Acme": 0.0, "Cobalt": 0.02, "Delta": 0.08, "Ember": 0.01}, {"Cobalt": 2, "Ember": 1})
+check("two fail, and Cobalt comes first in sends", checks.run(start), "Cobalt gave no answer")
+check("and the others were kept, Delta too", sorted(checks.done), ["check-Acme", "check-Delta"])
+check("start again, and Cobalt fails once more", checks.run(start), "Cobalt gave no answer")
+check("the third time they're all in", checks.run(start), {"found": ["from before", "Acme", "Cobalt", "Delta", "Ember"], "round": 1})
+check("how often each one ran", dict(checks.runs), {"Acme": 1, "Cobalt": 3, "Delta": 1, "Ember": 2})
+
+checks = Checks({f"S{i}": 0.01 for i in range(7)})
+check("seven, with room for three", checks.run({"found": []}, limit=3), {"found": [f"S{i}" for i in range(7)]})
+check("the most that ran at once", checks.most, 3)
+check("nothing to send", asyncio.run(super_step({"found": []}, [], {}, 3)), {"found": []})
+```
+hint: `gather(..., return_exceptions=True)` waits for all of them, and gives you the errors in a list instead of raising the first. Save the update inside the function that ran the node, and not after the `gather`.
+done: This is the heart of a graph runtime: a copy for each branch, each result kept as it lands, one merge at the end. Put `done` in a database and it survives a crash.

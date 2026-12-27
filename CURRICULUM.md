@@ -265,14 +265,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Out loud:** When is a graph clearer than a `while` loop? How do you stop a cycle that isn't getting anywhere, and where does the job go then?
 - **In the wild:** LangGraph's `StateGraph`, `add_node`, `add_edge` and `add_conditional_edges`. Its recursion limit used to be 25, and is 10,007 now. OpenAI's Agents SDK raises an error at its limit, and CrewAI's agents give their best answer.
 
-### 25. Super-steps
-*Fan-out, fan-in and merging.*
-- **Opener:** Splitting the research over 20 parallel workers was meant to make it 20 times faster. Most runs take as long as the slowest worker, and one of them is nearly always slow.
-- **Primitive:** A super-step: run every node that's ready on the same copy of the state, wait for them all, merge, and only then move on.
-- **Sum:** Each of 20 branches is slow one time in twenty. The whole step waits for the slowest, so it's slow 64% of the time.
-- **Exercises:** 1. Change the number of branches until the step is slow half of the time. 2. Find the bug: one branch can see what another has written. 3. Build fan-out over a list whose length isn't known until the job runs.
-- **Out loud:** Two branches write to the same field: what happens? One of ten branches fails: what do you do with the other nine?
-- **In the wild:** LangGraph runs in super-steps, and uses `Send` for lists of unknown length. If one node fails, its neighbours' finished work is usually kept. When we tried it, a neighbour that finished at the same moment was often run again, so every step should be safe to do twice.
+### 25. Wait for all, retry one
+*Super-steps: fan-out, fan-in, and what happens to the other nineteen.*
+- **Opener:** A buying team's agent checks 20 suppliers at once before a contract is renewed. One check in twenty hangs, so each gets a limit of a minute, and each report three tries. A quarter of the reports never arrive, and each of those has paid for 60 checks, about 55 of which had worked.
+- **Primitive:** A super-step: run every node that's ready on its own copy of the state, wait for them all, merge in a fixed order, and only then move on. Then the retry goes around the branch and not the step, each result is kept as it lands, and the fan-in counts what came back.
+- **Sum:** Each of 20 checks hangs one time in twenty, so 64% of the time at least one of them does. If one failure fails the whole step, and the step gets three tries, 26% of the reports are lost. If each check gets the three tries instead, it's 1 report in 400.
+- **Exercises:** 1. Find the largest number of checks before half of the reports are slow. 2. Find the bug: one branch can see what another has written. 3. Fill in `merge`, with an error when two nodes write one field. 4. Fix the pull request from the review. 5. Build a super-step over a list of unknown length that keeps what it paid for.
+- **Out loud:** Before we renew a contract, an agent should check all of the customer's suppliers, 5 of them or 200: how would you build it? One of ten branches fails: what do you do with the other nine?
+- **In the wild:** LangGraph runs in super-steps, and uses `Send` for lists of unknown length. If one node fails, its neighbours' finished work is usually kept. When we tried it on 1.3.6, async neighbours that were still running were cancelled and ran again, and one that finished at the same moment often ran again too, so every step should be safe to do twice. A node with branches of different lengths before it runs twice, unless it waits for a list or is deferred. `gather`, Step Functions, Airflow and Temporal each have another default for the neighbours.
 - **Paper:** *Pregel* (Malewicz et al., 2010): compute, wait for everyone, pass messages, repeat. It's the model underneath LangGraph.
 
 ### 26. Resume from a checkpoint
