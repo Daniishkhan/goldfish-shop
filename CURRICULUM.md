@@ -318,12 +318,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 30. Rebuild the state from history
 *Event history, replay, and workflow against activity.*
-- **Opener:** A refund agent has looked up the order, chosen an amount and sent the customer $40. Then its server dies, before the email goes out. Nobody had saved how far it had got. A new worker picks the job up, sends the email, and doesn't refund twice.
-- **Primitive:** A workflow is an ordinary function. Each thing it asks the outside world for (an activity) is recorded in the history with its result. After a crash, run the function from the top and give it the results from the history.
-- **Sum:** 300 model calls at 6 seconds each took 30 minutes. After a crash, replaying them from the history at a tenth of a millisecond each takes 0.03 seconds, and costs nothing.
-- **Exercises:** 1. Change where the crash comes, and count what's done again. 2. Find the bug: the refund is sent before the decision is recorded. 3. Build `replay(workflow, history)` with a generator.
-- **Out loud:** How can a function carry on after the machine it ran on has gone? What's the difference between a workflow and an activity, and why must there be one?
-- **In the wild:** Temporal's event history, and the same idea in Restate, DBOS and AWS Lambda durable functions.
+- **Opener:** The accounting system is down for an hour, and an agent that settles complaints loses nothing: all 1,200 customers are paid exactly once. Two weeks later, 480 payments don't match the books, and those customers have a letter with the wrong amount.
+- **Primitive:** A workflow is a function that asks. Each result is recorded in the history, and after a crash the function is run from the top and handed those results. Built as a generator and one SQL table, one failure at a time. Then a key for each step, a choice that's written down before anything acts on it, and a nightly comparison of the bank, the books and the letters.
+- **Sum:** The books are down for an hour, and 1,200 complaints each choose, pay and book in one step. Every retry chooses again: 28,615 model calls for 1,200 choices. If two readings of a complaint agree six times in ten, 480 customers have one amount in the bank and another in their letter.
+- **Exercises:** 1. Find the worst second for a server to die. 2. Find the bug: the payment is recorded before it's made. 3. Write the engine, `run`. 4. Fix the pull request from the review. 5. Build the comparison that the accountants needed.
+- **Out loud:** An agent settles complaints, some wait days for an approval, and we deploy several times a day: how do you make sure that nothing is lost or paid twice? The server is gone: how can a function carry on?
+- **In the wild:** Temporal's event history, and the same idea in DBOS, Restate, AWS Lambda durable functions, Azure Durable Functions and LangGraph's functional API. On a replay, Temporal compares an activity's name and number, and not its arguments.
 
 ### 31. Same code, same decisions
 *Determinism: clocks, randomness and the outside world.*

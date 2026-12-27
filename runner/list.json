@@ -1632,6 +1632,66 @@
     "made": "1aafb0cf7c9b790d"
   },
   {
+    "id": "30.1",
+    "chapter": "30. Rebuild the state from history",
+    "title": "The worst second to die",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/30_rebuild_the_state_from_history/1_the_worst_second_to_die.py",
+    "solution": "solutions/30_rebuild_the_state_from_history/1_the_worst_second_to_die.py",
+    "hint": "Without a history it would be the last second. With one, everything that's finished is safe. So which step has the most to lose, and when?",
+    "done": "With a history, a crash costs you one step at most. So what matters is your longest step, and not how long the job is.",
+    "made": "1d09c12aee5e7a0f"
+  },
+  {
+    "id": "30.2",
+    "chapter": "30. Rebuild the state from history",
+    "title": "The customer who was never paid",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/30_rebuild_the_state_from_history/2_the_customer_who_was_never_paid.py",
+    "solution": "solutions/30_rebuild_the_state_from_history/2_the_customer_who_was_never_paid.py",
+    "hint": "Do the work first and write it down second. Now a crash in between does the work twice, so the key has to make that harmless. What do you have in your hand that's the same on every try, and different for every step?",
+    "done": "Record first and a crash loses the payment. Do it first and a crash repeats it. A repeat can be made harmless with a key, and a payment that never happened can't.",
+    "made": "5f5c78ac2f117c9f"
+  },
+  {
+    "id": "30.3",
+    "chapter": "30. Rebuild the state from history",
+    "title": "Write the engine",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/30_rebuild_the_state_from_history/3_write_the_engine.py",
+    "solution": "solutions/30_rebuild_the_state_from_history/3_write_the_engine.py",
+    "hint": "`steps.send(None)` starts the generator, and `steps.send(result)` carries on with it. When the workflow returns, that raises `StopIteration`, and the return value is in its `value`. Is there a row? That's a different question from whether the result is empty.",
+    "done": "That's an engine. Temporal adds servers, timers, versions and a page to look at. The idea in the middle of it is these 16 lines.",
+    "made": "388c6088b8776f82"
+  },
+  {
+    "id": "30.4",
+    "chapter": "30. Rebuild the state from history",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/30_rebuild_the_state_from_history/4_fix_the_pull_request.py",
+    "solution": "solutions/30_rebuild_the_state_from_history/4_fix_the_pull_request.py",
+    "hint": "Go through it with one question: if the last line of this step fails, am I happy to do the first one again? You'll end up with one activity for each system that's touched, and each is a line or two. The `try` goes away. The check on the amount belongs in the workflow, after the choice has been recorded.",
+    "done": "Every step is now something that you're glad to do twice, and the choice is written down before anything acts on it. The last check is one to take to work: break each call in turn, before and after, and look at the world.",
+    "made": "67e56af7ca3f387f"
+  },
+  {
+    "id": "30.5",
+    "chapter": "30. Rebuild the state from history",
+    "title": "What the accountants needed",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/30_rebuild_the_state_from_history/5_what_the_accountants_needed.py",
+    "solution": "solutions/30_rebuild_the_state_from_history/5_what_the_accountants_needed.py",
+    "hint": "Start by adding up the payments for each job. Then collect every job that's in any of the three. `.get(job)` gives you `None` where there's nothing.",
+    "done": "The engine knows that a job finished. Only a comparison like this knows whether the outside world agrees with itself. It needs no model, so it can look at every job every night.",
+    "made": "e041293e867ca2ef"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

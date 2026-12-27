@@ -115,7 +115,7 @@
 28|fork|A second version of a job that starts from an old checkpoint with something changed. The first one stays as it was, so you can compare them.|fork,forks
 28|subgraph|A whole graph used as one step in another. It keeps its own details to itself, so that the outer one stays easy to read.|subgraph,subgraphs
 30|workflow|The code that decides what a job does next. It may be run from the top any number of times, so it doesn't touch the outside world itself.|workflow,workflows
-30|event history|The list of what a job asked for and what came back, in order. It's only ever added to.|event history
+30|event history|The list of what a job asked for and what came back, in order. It's only ever added to. Whatever a crashed job had in its memory can be worked out from it again.|event history
 30|activity|A step of a workflow that touches the outside world, like calling a model or charging a card. Its result is written down, so that after a crash it isn't done again.|activity,activities
 30|replay|Running a workflow from the top after a crash, and giving it the results that were written down. It gets back to where it was in moments, without paying for anything again.|replay,replays,replayed
 30|durable execution|Running a job so that it carries on after the machine under it dies, because everything that it needs in order to go on has been written down.|durable execution

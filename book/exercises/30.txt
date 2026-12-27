@@ -1,0 +1,531 @@
+@ number 5m | The worst second to die
+This job keeps a history. Each step's result is written down in the second in which it finishes, and after a crash only the unfinished step is done again.
+
+Its server is going to die once. Set `DIES_AT` to the second at which that costs the most work, as a whole number.
+```
+-|DIES_AT = 38  # <- change this number
++|DIES_AT = 23  # <- change this number
+
+steps = [("look up the bills", 3), ("choose", 21),
+         ("pay", 2), ("book", 4), ("write", 9)]
+
+
+def done_again(at: float) -> float:
+    """Seconds of work that the next server has to repeat."""
+    finished = 0
+    for name, seconds in steps:
+        if at < finished + seconds:
+            print(f"at {at}s it's in the middle of: {name}")
+            return at - finished
+        finished += seconds
+    return 0  # the whole job is done
+
+
+print("done again:", done_again(DIES_AT), "seconds")
+//////
+check("the server dies while the job is running", 0 <= DIES_AT < 39, True)
+check("no other second costs more", all(done_again(DIES_AT) >= done_again(at) for at in range(39)), True)
+```
+hint: Without a history it would be the last second. With one, everything that's finished is safe. So which step has the most to lose, and when?
+done: With a history, a crash costs you one step at most. So what matters is your longest step, and not how long the job is.
+@ bug 15m | The customer who was never paid
+A teammate was afraid of paying twice, so this function writes "done" in the history *before* it does the work. Then a server died in between. The history said that the customer had been paid, and the bank knew nothing about it.
+
+Repair `step` so that:
+
+- a payment is always made in the end, however the server dies
+- the bank only ever pays it once. An activity takes a key as its first argument, and the bank ignores a key that it has seen. The key has to be the same on every try, and different for every step of every job.
+- `step` returns what the activity returned, on the first run and on a replay. Save it as JSON.
+- if the activity raises an error, nothing is written down, and the error comes out
+```
+import json
+
+
+def step(db, job, at, activity, *args):
+    row = db.execute(
+        "SELECT result FROM history WHERE job = ? AND at = ?",
+        (job, at)).fetchone()
+    if row is not None:
+        return json.loads(row[0])
+-|    # first, so that we never do it twice
+-|    db.execute("INSERT INTO history VALUES (?, ?, ?)",
+-|               (job, at, json.dumps("done")))
+-|    return activity("a key", *args)
++|    saved = json.dumps(activity(f"{job}-{at}", *args))
++|    db.execute("INSERT INTO history VALUES (?, ?, ?)",
++|               (job, at, saved))
++|    return json.loads(saved)
+//////
+import sqlite3
+
+
+class Died(BaseException):
+    """The server is gone."""
+
+
+class Bank:
+    def __init__(self, dies=""):
+        self.paid, self.receipts, self.dies = [], {}, dies
+
+    def pay(self, key, job, amount):
+        when, self.dies = self.dies, ""
+        if when == "before":
+            raise Died
+        if when == "down":
+            raise ConnectionError("the bank is down")
+        if key not in self.receipts:
+            self.paid.append((job, amount))
+            self.receipts[key] = {"receipt": len(self.paid), "amount": amount}
+        if when == "after":
+            raise Died
+        return self.receipts[key]
+
+
+def history():
+    db = sqlite3.connect(":memory:", isolation_level=None)
+    db.execute("CREATE TABLE history (job, at, result, PRIMARY KEY (job, at))")
+    return db
+
+
+def attempt(*about):
+    try:
+        return step(*about)
+    except (Died, ConnectionError) as error:
+        return type(error).__name__
+
+
+db, bank = history(), Bank()
+receipt = {"receipt": 1, "amount": 40}
+check("a quiet day: it returns the bank's receipt", attempt(db, "7203", 2, bank.pay, "7203", 40), receipt)
+bank.dies = "down"
+check("a replay returns the same, and doesn't call the bank", attempt(db, "7203", 2, bank.pay, "7203", 40), receipt)
+check("and the bank has paid", bank.paid, [("7203", 40)])
+
+for when, name in (("before", "the server dies just before the payment"), ("after", "the server dies just after the payment")):
+    db, bank = history(), Bank(when)
+    check(name, attempt(db, "7203", 2, bank.pay, "7203", 40), "Died")
+    check("the next server gets the receipt", attempt(db, "7203", 2, bank.pay, "7203", 40), receipt)
+    check("and the bank has paid", bank.paid, [("7203", 40)])
+
+db, bank = history(), Bank("down")
+check("the bank is down: the error comes out", attempt(db, "7203", 2, bank.pay, "7203", 40), "ConnectionError")
+check("and it isn't in the history", db.execute("SELECT COUNT(*) FROM history").fetchone()[0], 0)
+check("later, it works", attempt(db, "7203", 2, bank.pay, "7203", 40), receipt)
+
+db, bank = history(), Bank()
+for job, at, amount in (("7203", 2, 40), ("7203", 5, 40), ("7204", 2, 40), ("7204", 5, 15)):
+    attempt(db, job, at, bank.pay, job, amount)
+check("two jobs with two payments each: the bank has paid", bank.paid, [("7203", 40), ("7203", 40), ("7204", 40), ("7204", 15)])
+check("a tuple comes back the same on both servers", step(db, "7205", 1, lambda key: (1, 2)) == step(db, "7205", 1, lambda key: (1, 2)), True)
+```
+hint: Do the work first and write it down second. Now a crash in between does the work twice, so the key has to make that harmless. What do you have in your hand that's the same on every try, and different for every step?
+done: Record first and a crash loses the payment. Do it first and a crash repeats it. A repeat can be made harmless with a key, and a payment that never happened can't.
+@ fill 25m | Write the engine
+Write `run` from memory, if you can. The table is `history`, with the columns `job`, `at`, `name` and `result`.
+
+`workflow(job)` gives you a generator. Each time it yields, you get a name and its arguments, like `("pay", "7203", 40)`. Number the requests 1, 2, 3 and so on. That's `at`.
+
+- If the history has a result for this `job` and `at`, hand it back, and don't do the work.
+- If it doesn't, call `activities[name]` with the key `f"{job}-{at}"` and then the arguments. Save the result as JSON, and hand it back.
+- The workflow gets what came out of the JSON, on the first run as well, so that both runs see the same thing.
+- `run` returns what the workflow returns.
+- An error from an activity comes out of `run`, and nothing is saved for it.
+```
+import json
+
+
+def run(db, job, workflow, activities):
+-|    return None  # <- write this part
++|    steps, result, at = workflow(job), None, 0
++|    while True:
++|        try:
++|            name, *args = steps.send(result)
++|        except StopIteration as end:
++|            return end.value
++|        at += 1
++|        row = db.execute("""SELECT result FROM history
++|                            WHERE job = ? AND at = ?""",
++|                         (job, at)).fetchone()
++|        if row is None:
++|            answer = activities[name](f"{job}-{at}", *args)
++|            row = (json.dumps(answer),)
++|            db.execute("INSERT INTO history VALUES (?,?,?,?)",
++|                       (job, at, name, row[0]))
++|        result = json.loads(row[0])
+//////
+import sqlite3
+
+
+class Died(BaseException):
+    """The server is gone."""
+
+
+calls = []
+
+
+def history():
+    calls.clear()
+    db = sqlite3.connect(":memory:", isolation_level=None)
+    db.execute("CREATE TABLE history (job, at, name, result, PRIMARY KEY (job, at))")
+    return db
+
+
+def look_up(key, job, month):
+    calls.append(("look_up", key, month))
+    return {"may": 30, "june": 0}.get(month)
+
+
+def pair(key, job):
+    calls.append(("pair", key))
+    return 40, "credit"
+
+
+def pay(key, job, amount):
+    calls.append(("pay", key, amount))
+    if broken:
+        raise broken.pop()
+
+
+activities = {"look_up": look_up, "pair": pair, "pay": pay}
+broken = []
+
+
+def settle(job):
+    bills = []
+    for month in ("may", "june", "july"):
+        bills.append((yield "look_up", job, month))
+    choice = yield "pair", job
+    seen.append((bills, choice))
+    yield "pay", job, choice[0]
+    return f"{job} is settled"
+
+
+def attempt(db, job, workflow=settle):
+    try:
+        return run(db, job, workflow, activities)
+    except (Died, ConnectionError) as error:
+        return type(error).__name__
+
+
+seen = []
+db = history()
+check("a quiet day: run returns", attempt(db, "7203"), "7203 is settled")
+check("the work that was done", calls, [("look_up", "7203-1", "may"), ("look_up", "7203-2", "june"), ("look_up", "7203-3", "july"), ("pair", "7203-4"), ("pay", "7203-5", 40)])
+rows = db.execute("SELECT job, at, name FROM history ORDER BY at").fetchall()
+check("the history", rows, [("7203", 1, "look_up"), ("7203", 2, "look_up"), ("7203", 3, "look_up"), ("7203", 4, "pair"), ("7203", 5, "pay")])
+saved = [json.loads(result) for result, in db.execute("SELECT result FROM history ORDER BY at")]
+check("the results in it, as JSON", saved, [30, 0, None, [40, "credit"], None])
+calls.clear()
+check("run it again: it returns the same", attempt(db, "7203"), "7203 is settled")
+check("and does no work at all", calls, [])
+check("the workflow saw the same both times", seen, [([30, 0, None], [40, "credit"])] * 2)
+check("a second job has a history of its own", attempt(db, "7204"), "7204 is settled")
+check("so all of its work was done", [key for _, key, *_ in calls], ["7204-1", "7204-2", "7204-3", "7204-4", "7204-5"])
+
+for problem in (Died, ConnectionError):
+    db = history()
+    broken.append(problem())
+    check(f"the payment ends in {problem.__name__}: it comes out", attempt(db, "7203"), problem.__name__)
+    check("and it isn't in the history", db.execute("SELECT COUNT(*) FROM history").fetchone()[0], 4)
+    calls.clear()
+    check("the next server finishes the job", attempt(db, "7203"), "7203 is settled")
+    check("and does only the payment, with the same key", calls, [("pay", "7203-5", 40)])
+
+
+def nothing(job):
+    return "nothing to do"
+    yield
+
+
+check("a workflow that asks for nothing", attempt(history(), "7205", nothing), "nothing to do")
+```
+hint: `steps.send(None)` starts the generator, and `steps.send(result)` carries on with it. When the workflow returns, that raises `StopIteration`, and the return value is in its `value`. Is there a row? That's a different question from whether the result is empty.
+done: That's an engine. Temporal adds servers, timers, versions and a page to look at. The idea in the middle of it is these 16 lines.
+@ bug 30m | Fix the pull request
+This is the complaints job from "Read this code". It works on a quiet day, and the checks below are a bad month.
+
+The engine is the one from this chapter. It calls an activity with a key first, which stays the same on every try, and if the activity raises an error it tries again later. The names in `activities` are the ones that you can `yield`.
+
+These are ready to use. All of them can fail, before or after they've done their work:
+
+- `billing.bills(job)` returns a list of amounts.
+- `model.choose(complaint, limit)` returns an amount. It may return another one next time, and it may ignore the limit.
+- `phone.text(job, words, key)`, `bank.pay(job, amount, key)`, `books.add(job, amount, key)` and `post.send(job, amount, key)`. Each ignores a key that it has seen before.
+
+When you're done, each customer gets one text, one payment, one entry in the books and one letter, and the last three have the same amount. The model is asked once for each job, unless that call itself fails. If the amount is below 1 or above the limit, return `"to a person"`, with nothing paid, booked or posted.
+```
+-|import uuid
+-|
+-|texted = set()
+-|
+-|
+def settle(job, complaint):
+-|    if job not in texted:
+-|        texted.add(job)
+-|        phone.text(job, "We're looking into it.")
++|    yield "text", job
+    bills = yield "look_up", job
+    limit = min(50, sum(bills))
+-|    amount = yield "refund", job, complaint, limit
+-|    if amount == "failed":
+-|        return "to a person"
++|    amount = yield "choose", complaint, limit
++|    if not 1 <= amount <= limit:
++|        return "to a person"
++|    yield "pay", job, amount
++|    yield "book", job, amount
+    yield "write", job, amount
+    return "settled"
+
+
++|def text(key, job):
++|    phone.text(job, "We're looking into it.", key)
++|
++|
+def look_up(key, job):
+    return billing.bills(job)
+
+
+-|def refund(key, job, complaint, limit):
+-|    """Choose, pay and book. It's one piece of work."""
+-|    try:
+-|        amount = model.choose(complaint, limit)
+-|        bank.pay(job, amount, str(uuid.uuid4()))
+-|        books.add(job, amount, key)
+-|        return amount
+-|    except Exception:
+-|        return "failed"
++|def choose(key, complaint, limit):
++|    return model.choose(complaint, limit)
++|
++|
++|def pay(key, job, amount):
++|    bank.pay(job, amount, key)
++|
++|
++|def book(key, job, amount):
++|    books.add(job, amount, key)
+
+
+def write(key, job, amount):
+    post.send(job, amount, key)
+
+
+-|activities = {"look_up": look_up, "refund": refund,
+-|              "write": write}
++|activities = {"text": text, "look_up": look_up, "pay": pay,
++|              "choose": choose, "book": book, "write": write}
+//////
+import copy
+import json
+import sqlite3
+from itertools import count
+
+MEMORY = {name: copy.copy(value) for name, value in globals().items() if isinstance(value, (set, dict, list)) and name != "activities" and not name.startswith("__")}
+
+# ---- The engine ----
+
+
+def run(db, job, workflow, activities, *about):
+    """Replays the job from its history, and goes on from there."""
+    steps, result = workflow(job, *about), None
+    for at in count(1):
+        try:
+            name, *args = steps.send(result)
+        except StopIteration as end:
+            return end.value
+        row = db.execute("SELECT result FROM history WHERE job = ? AND at = ?", (job, at)).fetchone()
+        if row is None:
+            row = (json.dumps(activities[name](f"{job}-{at}", *args)),)
+            db.execute("INSERT INTO history VALUES (?, ?, ?, ?)", (job, at, name, row[0]))
+        result = json.loads(row[0])
+
+
+# ---- A bad month ----
+class Died(BaseException):
+    """The server is gone."""
+
+
+class Trouble:
+    """The nth call to the outside world goes wrong, just before or just after it does its work."""
+
+    def __init__(self):
+        self.n, self.at, self.when, self.kind, self.down, self.times = 0, 0, "", None, "", 0
+
+    def around(self, name, work):
+        self.n += 1
+        now = self.n == self.at
+        if now and self.when == "before":
+            raise self.kind("before " + name)
+        if name == self.down and self.times:
+            self.times -= 1
+            raise ConnectionError(name + " is down")
+        result = work()
+        if now and self.when == "after":
+            raise self.kind("after " + name)
+        return result
+
+
+class Service:
+    """The phone, the bank, the books or the post. It ignores a key that it has seen before."""
+
+    def __init__(self, name):
+        self.name, self.keys, self.got = name, set(), []
+
+    def take(self, job, what, key=None):
+        def work():
+            if key is None or key not in self.keys:
+                self.keys.add(key)
+                self.got.append((job, what))
+        trouble.around(self.name, work)
+
+    text = pay = add = send = take
+
+
+class Billing:
+    def bills(self, job):
+        return trouble.around("the bills", lambda: [30, 32] if job != "small" else [12])
+
+
+class Model:
+    def __init__(self, amounts):
+        self.amounts, self.answers = list(amounts), 0
+
+    def choose(self, complaint, limit):
+        def work():
+            self.answers += 1
+            return self.amounts[(self.answers - 1) % len(self.amounts)]
+        return trouble.around("the model", work)
+
+
+def month(*amounts):
+    global trouble, phone, bank, books, post, billing, model, db
+    trouble, billing, model = Trouble(), Billing(), Model(amounts or (40, 25, 33))
+    phone, bank, books, post = (Service(name) for name in ("the phone", "the bank", "the books", "the post"))
+    db = sqlite3.connect(":memory:", isolation_level=None)
+    db.execute("CREATE TABLE history (job, at, name, result, PRIMARY KEY (job, at))")
+    new_server()
+
+
+def new_server():
+    for name, value in MEMORY.items():
+        globals()[name] = copy.copy(value)
+
+
+def work(job="7203", tries=60):
+    for _ in range(tries):
+        try:
+            return run(db, job, settle, activities, "My line was dead for a week.")
+        except ConnectionError:
+            continue
+        except Died:
+            new_server()
+    return "never finished"
+
+
+def result():
+    return {"texts": len(phone.got), "bank": bank.got, "books": books.got, "letters": post.got}
+
+
+GOOD = {"texts": 1, "bank": [("7203", 40)], "books": [("7203", 40)], "letters": [("7203", 40)]}
+
+month()
+check("a quiet day: the job is", work(), "settled")
+check("and the world looks like this", result(), GOOD)
+calls = trouble.n
+
+month()
+trouble.down, trouble.times = "the books", 30
+check("the books are down for an hour: the job is", work(), "settled")
+check("the bank, the books and the letter", result(), GOOD)
+check("choices that we paid for", model.answers, 1)
+
+for down in ("the phone", "the bills", "the bank", "the post"):
+    month()
+    trouble.down, trouble.times = down, 5
+    check(f"{down} fails five times: the job is", work(), "settled")
+    check("and the world looks like this", result(), GOOD)
+
+for job, amounts, wanted in (("7203", (400, 40), "to a person"), ("7203", (51, 40), "to a person"), ("small", (13, 10), "to a person"), ("7203", (0, 40), "to a person"), ("7203", (-5, 40), "to a person"), ("small", (12, 5), "settled"), ("7203", (50, 5), "settled"), ("7203", (1, 5), "settled")):
+    month(*amounts)
+    limit = 12 if job == "small" else 50
+    check(f"the limit is ${limit}, and the model says ${amounts[0]}: the job goes", work(job), wanted)
+    check("the bank has paid, and the model was asked once", ([amount for _, amount in bank.got], len(books.got), len(post.got), model.answers), ([amounts[0]], 1, 1, 1) if wanted == "settled" else ([], 0, 0, 1))
+
+month()
+work("7203")
+work("7204")
+check("two jobs: the bank has", bank.got, [("7203", 40), ("7204", 25)])
+check("the letters say", post.got, [("7203", 40), ("7204", 25)])
+check("and the phone has sent", len(phone.got), 2)
+
+bad = []
+for kind in (ConnectionError, Died):
+    for when in ("before", "after"):
+        for at in range(1, calls + 1):
+            month()
+            trouble.at, trouble.when, trouble.kind = at, when, kind
+            ended, world = work(), result()
+            amounts = [amount for name in ("bank", "books", "letters") for _, amount in world[name]]
+            if ended != "settled" or world["texts"] != 1 or len(amounts) != 3 or len(set(amounts)) != 1:
+                bad.append(f"{'an error' if kind is ConnectionError else 'a crash'} {when} call {at}: {ended}, {world}")
+check(f"every call goes wrong in turn, {4 * calls} ways in all. The first that ends badly", bad[:1], [])
+```
+hint: Go through it with one question: if the last line of this step fails, am I happy to do the first one again? You'll end up with one activity for each system that's touched, and each is a line or two. The `try` goes away. The check on the amount belongs in the workflow, after the choice has been recorded.
+done: Every step is now something that you're glad to do twice, and the choice is written down before anything acts on it. The last check is one to take to work: break each call in turn, before and after, and look at the world.
+@ build 25m | What the accountants needed
+Write the comparison that would have found the 480 on the first morning.
+
+`compare(bank, books, letters)` gets a list of payments, `[(job, amount), ...]`, and two dicts from job to amount. A job can have more than one payment, and then what counts is their sum. Go through every job that any of the three has heard of, and return a dict with:
+
+- `jobs`: how many jobs there are
+- `agree`: in how many of them the bank, the books and the letter have the same amount
+- `wrong`: for each of the others, `{job: (paid, booked, told)}`. Put `None` where a system has nothing at all for that job. A 0 is an entry like any other.
+- `paid_twice`: a sorted list of the jobs with more than one payment, whether or not the sums agree
+- `owed`: how much we still owe customers, because their letter promises more than they were paid. Count only the jobs where that's so. Don't take off what others were paid too much.
+```
+def compare(bank, books, letters):
+-|    return {}  # <- write this part
++|    paid, times = {}, {}
++|    for job, amount in bank:
++|        paid[job] = paid.get(job, 0) + amount
++|        times[job] = times.get(job, 0) + 1
++|    everything = paid.keys() | books.keys() | letters.keys()
++|    wrong, owed = {}, 0
++|    for job in sorted(everything):
++|        said = tuple(s.get(job) for s in (paid, books, letters))
++|        if len(set(said)) > 1:
++|            wrong[job] = said
++|        owed += max(0, letters.get(job, 0) - paid.get(job, 0))
++|    return {
++|        "jobs": len(everything),
++|        "agree": len(everything) - len(wrong),
++|        "wrong": wrong,
++|        "paid_twice": sorted(j for j in times if times[j] > 1),
++|        "owed": owed,
++|    }
+//////
+report = compare([("7203", 40), ("7204", 15), ("7205", 20)], {"7203": 25, "7204": 15, "7205": 35}, {"7203": 25, "7204": 15, "7205": 35})
+check("the phone company's kind of night: jobs", report.get("jobs"), 3)
+check("the bank, the books and the letter agree in", report.get("agree"), 1)
+check("they don't agree here", report.get("wrong"), {"7203": (40, 25, 25), "7205": (20, 35, 35)})
+check("we still owe", report.get("owed"), 15)
+check("paid twice", report.get("paid_twice"), [])
+
+report = compare([("9", 40)], {"8": 25}, {"7": 30})
+check("each system has a job that the others haven't", report.get("wrong"), {"9": (40, None, None), "8": (None, 25, None), "7": (None, None, 30)})
+check("jobs, and how many agree", (report.get("jobs"), report.get("agree")), (3, 0))
+check("a letter that promises $30, and no payment: we owe", report.get("owed"), 30)
+
+report = compare([("b", 40), ("a", 20), ("b", 40), ("a", 20), ("c", 5)], {"a": 40, "b": 40, "c": 5}, {"a": 40, "b": 40, "c": 5})
+check("two jobs have two payments each", report.get("paid_twice"), ["a", "b"])
+check("one of them adds up", report.get("wrong"), {"b": (80, 40, 40)})
+check("so these agree", report.get("agree"), 2)
+check("and nothing is owed", report.get("owed"), 0)
+
+report = compare([], {"x": 0}, {})
+check("a 0 in the books, and nothing anywhere else", report.get("wrong"), {"x": (None, 0, None)})
+check("a night without complaints", compare([], {}, {}), {"jobs": 0, "agree": 0, "wrong": {}, "paid_twice": [], "owed": 0})
+```
+hint: Start by adding up the payments for each job. Then collect every job that's in any of the three. `.get(job)` gives you `None` where there's nothing.
+done: The engine knows that a job finished. Only a comparison like this knows whether the outside world agrees with itself. It needs no model, so it can look at every job every night.
