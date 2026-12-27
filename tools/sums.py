@@ -13,6 +13,7 @@ which sentences are now wrong.
 
 import math
 import sys
+from pathlib import Path
 
 SUMS: dict[int, str] = {}
 ALSO: dict[int, list[str]] = {}
@@ -110,34 +111,6 @@ SUMS[37] = f"Temporal stops a history at 51,200 events and warns at 10,240. At a
 SUMS[38] = f"A 40-step agent inside one activity: a crash at step 40 throws away {40 - 1} finished steps. Make each step its own activity, and you lose one at most, for about {40 * 8} events."
 
 # Part 6
-long_files = 2_000_000 * 2 // 100
-long_read, short_read = (70_000 * 2 + 1_000 * 10) / 1e6, (8_000 * 2 + 500 * 10) / 1e6  # at $2 and $10 a million tokens
-wasted, useful = long_files * 3 * long_read, (2_000_000 - long_files) * short_read
-SUMS[39] = f"A file takes 45 seconds to read, the lease is 30, and nobody renews it. After three tries the file is set aside: 3 answers paid for, and none kept. If 2% of 2 million files are that long, that's ${wasted:,.0f} for nothing, and {pct(wasted / (wasted + useful))} of the bill."
-short_files = 2_000_000 - long_files  # an ordinary one takes 20 seconds, and a long one 45
-weekend = (short_files * 20 + long_files * 45) / 300  # seconds, for 300 workers
-tokens_in, tokens_out = short_files * 8_000 + long_files * 70_000, short_files * 500 + long_files * 1_000
-once, to_a_person = useful + long_files * long_read, 1 - 0.99**12  # one quote in 100 isn't found, and a file has twelve
-low, high = likely(196, 200)
-ALSO[39] = [
-    f"{long_read * 100:.0f} cents a read",
-    f"{3 * long_files:,} of them, and not one crash",
-    f"{300 * 600 // 3 // 3:,} of them are dead",  # ten minutes, 300 workers, 3 seconds a try, 3 tries
-    f"about {rounded(tokens_out / 5 / weekend):} updates a second",  # one for each 5 tokens
-    f"Twelve of them are about {12 * 30} tokens, so they add ${2_000_000 * 12 * 30 * 10 / 1e6:,.0f}",
-    f"About {pct(to_a_person)} of them, or {rounded(2_000_000 * to_a_person, 3)} files",
-    f"that's {rounded(2_000_000 * to_a_person * 2 / 60)} hours, which is four people for a year",  # at 1,800 hours each
-    f"{2_000_000 * 12 // 100:,} fields. At 20 seconds each it's {rounded(2_000_000 * 12 / 100 * 20 / 3600)} hours",
-    f"somewhere between {pct(low)} and {pct(high)}",
-    f"only {pct(0.98**12)} of the finished files have no mistake in them, and about {rounded(short_files * (1 - 0.98**12))} have at least one",
-    f"about ${rounded(once / 2)} instead of ${rounded(once)}",
-    f"make {2_000_000 / weekend:.0f} claims a second",
-    f"{weekend / 3600:.0f} hours for 300 of them",
-    f"{tokens_in / weekend * 60 / 1e6:.0f} million tokens a minute",
-    f"{rounded(tokens_in / weekend, 3)} tokens a second",
-    f"files finished per hour against the {rounded(2_000_000 / weekend * 3600)}",
-    f"only six in every {6 * 2_000_000 // long_files} of those would be big files",
-]
 one_context = sum(10_000 * i for i in range(1, 21))
 SUMS[40] = f"One agent reads 20 reports of 10,000 tokens, and carries each one to the end: {one_context / 1e6:.1f} million tokens. Twenty helpers with a fresh context each, and 500 tokens back from each: {20 * 10_000 + 20 * 500:,} (no cache, and one step a report)."
 SUMS[41] = f"One customer queues 1,000 jobs, and then you arrive with one. First come, first served: you're number {1001:,}. One each in turn: you're second."
@@ -169,6 +142,12 @@ work = 400 * 8 / 3600
 SUMS[58] = f"A week-long job with 400 steps of 8 seconds works for {work:.1f} hours out of 168. It's asleep {pct(1 - work / 168, 1)} of the time, so design the sleeping."
 SUMS[59] = f"1,000 clients are rate-limited in the same second, and all wait exactly 10 seconds: 1,000 come back at once. Spread at random over those 10: {1000 // 10} a second."
 SUMS[60] = f"If one application in ten gets an answer, there's a {pct(0.9**8)} chance that 8 of them get none, and {pct(0.9**40, 1)} that 40 do."
+
+
+# A chapter that's written keeps its sums in a file of its own, and they win over the ones above
+for file in sorted((Path(__file__).parent / "chapter_sums").glob("[0-9][0-9].py")):
+    helpers = {"math": math, "pct": pct, "rounded": rounded, "likely": likely, "per_arm": per_arm, "SUMS": SUMS, "ALSO": ALSO}
+    exec(compile(file.read_text(), str(file), "exec"), helpers)
 
 
 if __name__ == "__main__":

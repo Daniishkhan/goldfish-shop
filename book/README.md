@@ -19,7 +19,7 @@ With Claude Code, type `/write-chapter 48`. It works through the same steps as y
 1. Fill in the [design sheet](../.claude/skills/write-chapter/design-sheet.md). It's where a chapter is won or lost.
 2. Copy [chapter-template.md](chapter-template.md) to `chapters/48.md`. The title has to be the one in [CURRICULUM.md](../CURRICULUM.md), so change it there first.
 3. Put its exercises in `exercises/48.txt`, and wrong answers to them in `exercises/48_tries.py`. [Chapter 39's](exercises/39.txt) show the shape.
-4. Add its new words to `glossary.txt`: `chapter|name|what it means|how it appears in the text`.
+4. Its words are in `glossary.txt` already. Make them better if you can: `chapter|name|what it means|how it appears in the text`.
 5. Build, look at the page, and have it read: `/review-chapter 48`.
 
 While a chapter has a line that says `!draft`, the build lists what's still missing and doesn't fail over it.
@@ -31,7 +31,7 @@ While a chapter has a line that says `!draft`, the build lists what's still miss
 | `!needs worker, heartbeat` | The words at the door, two to four, each from an earlier chapter. Chapter 1 has none |
 | `?> A question` | A box that stops the reader |
 | `!figure sql_leases` | A drawing from `build/figures/` |
-| `!play lease` | Sliders from `web/play.js` |
+| `!play lease` | Sliders from `web/play/39.js` |
 | `[words](ch:26)` | A link to chapter 26. Until that's written, it's only the words |
 | ` ```python ` | A program that runs in the page and in the build. "It prints:" and a ` ```text ` block come after it |
 | ` ```python fails ` | One that goes wrong on purpose. The ` ```text ` ends with the error's last line |
@@ -54,7 +54,7 @@ And the parts that make it a chapter. Each ends with a `:::` on a line of its ow
 
 ### Drawings
 
-A drawing is an entry in `build/figures/partN.mjs`, where N is the part of the book. If that file isn't there yet, make it, with `part6.mjs` as the example. It's found by itself.
+A drawing is an entry in `build/figures/ch48.mjs`, for chapter 48. Make that file, with `ch39.mjs` as the example. It's found by itself.
 
 An entry looks like this: `job_states: fig(720, 322, alt, caption, body)`. 720 is the usual width. `alt` says everything that's in the picture, for those who can't see it, and `caption` says what to take from it. A phone shows the left two thirds and has to scroll for the rest, so **put the point on the left.** The body is made of these:
 
@@ -67,7 +67,7 @@ An entry looks like this: `job_states: fig(720, 322, alt, caption, body)`. 720 i
 
 ### Sliders
 
-Something to play with is an entry in `web/play.js`: `report(el) { panel(el, html, (v, out, say) => { … }) }`. The function runs at the start and after every change.
+Something to play with is an entry in `web/play/48.js`, for chapter 48: `report(el) { panel(el, html, (v, out, say) => { … }) }`. The function runs at the start and after every change.
 
 | Write | And you get |
 | --- | --- |
@@ -109,7 +109,7 @@ If anything's wrong, the build says what, and leaves the exercise files alone. I
 | `chapters/`, `exercises/`, `glossary.txt` | The words |
 | `code/` | Python that chapters share: `check`, and `fake_model.py`, a model that follows a script |
 | `build.mjs`, `build/` | The build. Drawings are in `build/figures/`, and the parts of a chapter and its rules in `build/shape.mjs` |
-| `web/` | Styles, fonts, and the scripts in the page. Things to play with are in `web/play.js` |
+| `web/` | Styles, fonts, and the scripts in the page. Things to play with are in `web/play/`, a file for each chapter |
 | `sample/` | A small book for testing the build. None of it is in the real one |
 
 ## Where Python runs

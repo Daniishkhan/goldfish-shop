@@ -3,16 +3,195 @@
 1|agent|A model that works towards a goal in several steps. The code around it gives it tools, runs the ones that it asks for, and shows it what came back.|agent,agents
 1|worker|A program that takes jobs from a list and does them, one after another. You run many at once, so that the work gets done sooner, and so that one crash doesn't stop everything.|worker,workers
 1|eval|A test of the whole system: many jobs where you know what a good result looks like, and a count of how many came out right.|eval,evals
+1|harness|The code around one model on one job. It decides what the model sees, runs the tools that it asks for, checks the result, and stops it when it's finished or going nowhere.|harness,harnesses
+1|runtime|The software that keeps many jobs going at once. It makes sure that a crash, a restart or a three-day wait for an approval doesn't lose the work that's already done.|runtime,runtimes
+1|AI engineer|An engineer who builds what goes around the model: the code that calls it, the tools, the recovery after a crash, and the tests that show whether it works.|AI engineer,AI engineers
+2|token|A piece of text, often a short word or part of a longer one. Models read and write in tokens, and you pay for each one, so they're what you count when you want to know the cost, the speed or the room that's left.|token,tokens
+2|logit|The raw score that a model gives to each possible next token, before the scores are turned into chances. A higher score means a likelier token.|logit,logits
+2|temperature|A setting for how much chance there is in the model's choice of the next token. Low means it nearly always takes the likeliest one, and high means that less likely ones get their turn.|temperature
+2|softmax|The sum that turns a list of scores into chances that add up to 100%, so that you can pick one by rolling dice.|softmax
+2|sampling|Picking the next token by chance, with the likelier ones picked more often. It's why the same question can get two different answers.|sampling
+2|context window|The most tokens that a model can take in and write in one call. Whatever doesn't fit has to be left out, so your code has to choose.|context window,context windows
+2|top-p sampling|Picking only from the likeliest tokens that together make up, say, 90% of the chances. It keeps very unlikely tokens out of the answer.|top-p sampling,top-p
 3|embedding|A list of numbers that stands for what a piece of text means. Texts that mean similar things get similar numbers, so a search for "get my money back" can find a page that's called "Refund policy".|embedding,embeddings
+3|dot product|Multiply two lists of numbers, pair by pair, and add up the results. It's a quick way to score how well two embeddings match.|dot product,dot products
+3|cosine similarity|A score for how closely two embeddings point the same way: 1 is the same direction, and 0 is unrelated. Length doesn't count, so a long text doesn't win only because it's long.|cosine similarity,cosine similarities
+3|nearest neighbour|The stored item whose embedding is closest to the one you're searching with. Finding a few of them is how a search by meaning works.|nearest neighbour,nearest neighbours
+4|attention|The part of a model that lets each token look at the ones before it and take what it needs from them. It's how "it" gets connected to the invoice three lines up.|attention
+4|attention head|One of many copies of attention that work side by side. Each can learn to look for something different, like the last name mentioned or the bracket that's still open.|attention head,attention heads
+4|causal mask|The rule that a token can only look back, and never ahead. It stops a model from learning by peeking at the answer.|causal mask
+4|prefill|The first part of a model call, when it reads your whole prompt. The longer the prompt, the longer you wait for the first word.|prefill
+4|decode|The second part of a model call, when it writes the answer, one token at a time. The longer the answer, the longer this takes.|decode,decoding
+4|KV cache|The model's notes on the tokens it has already read, kept in memory. Without them, it would have to read everything again for each new token that it writes.|KV cache,KV caches
+5|type hint|A note in Python code that says what kind of value belongs there. An editor or a checker warns you when you pass something else, but Python itself doesn't stop you.|type hint,type hints
+5|boundary validation|Checking data at the moment it comes in from outside, before any other code sees it. A bad value is refused at the door, with its name, and doesn't turn up as a strange crash three functions later.|boundary validation
+5|dataclass|A short way to write a Python class that holds a few named values. You get names that your editor knows, so a typing mistake is found before the code runs.|dataclass,dataclasses
+6|generator|A Python function that can hand back a value, wait where it is, and carry on later from the same line. It lets you work through a long list without holding all of it.|generator,generators
+6|coroutine|A Python function, written with "async def", that can wait for something slow and let other work go on in the meantime. A hundred slow calls can then share one program.|coroutine,coroutines
+6|event loop|The part of Python that runs coroutines in turn. When one is waiting, it runs another. If one of them never waits, all the others are stuck.|event loop
 7|streaming|Getting the model's answer piece by piece, while it's still being written. A person who's waiting can start to read, and your code can tell that the model hasn't stopped.|streaming,Streaming,stream
+7|stop reason|The field in a model's reply that says why it stopped: it had finished, it ran out of room, or it wants a tool. Without checking it, you could save half an answer as if it were a whole one.|stop reason,stop reasons
+7|server-sent events|A simple way for a server to send a browser one message after another over a single open connection. It's how most model answers arrive piece by piece.|server-sent events,SSE
+7|time to first token|How long it takes from sending a request until the first piece of the answer arrives. It's the wait that a person in front of a screen notices.|time to first token
+8|system prompt|The instructions that you send to the model ahead of the conversation: what its job is, what it may do and what it mustn't. The user doesn't normally see them.|system prompt,system prompts
+8|prompt template|A prompt with gaps that your code fills in for each request. The fixed words can then be tested and reviewed like any other code.|prompt template,prompt templates
+8|few-shot example|A sample question with the answer you'd want, put in the prompt. It shows the model what you mean when a description leaves room for doubt.|few-shot example,few-shot examples,few-shot
+8|prompt version|A name or number for one exact wording of a prompt, saved with each answer. When answers get worse, you can see which wording they came from, and go back.|prompt version,prompt versions
+9|structured output|An answer from the model in a fixed shape, like JSON with the fields that you asked for, so that a program can read it. The shape can be right while a value in it is wrong.|structured output,structured outputs
+9|constrained decoding|Letting the model choose only tokens that fit the shape you asked for. You no longer get broken JSON, but you can still get a wrong amount in a perfect shape.|constrained decoding
+9|repair loop|Sending a bad answer back to the model, with what was wrong with it, and asking again a few times at most. It saves the answers that only needed a small correction.|repair loop,repair loops
+10|tool|A function that you describe to the model. The model can ask for it, but only your code can run it, so your code has the last word on what really happens.|tool,tools
+10|tool schema|The description of a tool that the model gets: its name, what it's for, and which inputs it takes. It's all the model knows about it.|tool schema,tool schemas
+10|tool result|What your code sends back after running a tool, marked with the ID of the request that it answers. Without the ID, the model couldn't tell two results apart.|tool result,tool results
+11|reasoning token|A token that a model writes while it's working something out, before it answers. You may not see it, but you pay for it, and you wait for it.|reasoning token,reasoning tokens
+11|reasoning effort|A setting for how much a model should work something out before it answers. Turn it down for easy work, so that you don't pay and wait for thinking that you didn't need.|reasoning effort
+11|router|Code, or a small model, that looks at each job first and decides which model should do it. It keeps easy jobs away from the expensive one.|router,routers
 12|batch API|A way to hand a provider thousands of requests at once, and collect the answers within a day. It costs about half as much, so use it for work that no customer is waiting for.|batch API,Batch API,batch APIs
+12|microdollar|A millionth of a dollar. Costs are counted in whole ones, because millions of tiny fractions added together drift away from the real bill.|microdollar,microdollars
+12|prompt cache|The provider's saved work from reading the start of a request. If your next request starts in exactly the same way, that part costs a fraction of the price.|prompt cache,prompt caching,prompt caches
+13|agent loop|The cycle that an agent runs in: ask the model, run the tool that it wants, show it the result, and ask again, until something says stop.|agent loop,agent loops
+13|step budget|The most steps, money and time that one job may use. It makes sure that an agent which is stuck stops at a few cents, and not at the end of the weekend.|step budget,step budgets
+13|cycle detection|Noticing that an agent keeps doing the same thing and getting the same result, so that you can stop it before it has used up its budget.|cycle detection
+14|verifier|Code that checks an agent's work without asking the agent: a test, a type checker, a count that has to match. It catches work that the model says is finished and isn't.|verifier,verifiers
+14|verification loop|Check the work, show the model what failed, let it try again, and stop after a few tries. Mistakes get fixed before a person ever sees them.|verification loop,verification loops
+14|dry run|Finding out what a change would do without doing it. You see that a command would delete 40,000 rows while there's still time to say no.|dry run,dry runs
+15|actionable error|An error message that says what was wrong and what to do about it, with an example. The model can then correct itself, and doesn't send the same mistake again.|actionable error,actionable errors
+15|truncation|Cutting off a long result and saying how much was cut. If you don't say so, the model takes the part that it sees for the whole thing.|truncation
+16|Model Context Protocol|An agreed way, called MCP for short, for a program to offer tools to any agent. You connect a system once, and don't have to write it again for each agent.|Model Context Protocol,MCP
+16|namespace|A prefix on a tool's name that says which system it belongs to, like "billing" or "crm". Two systems can then both have a "search" without getting mixed up.|namespace,namespaces
+16|tool search|A tool for finding other tools. The model starts with only a few, and looks up the rest when it needs them, so you don't pay for sixty descriptions at every step.|tool search
+17|prefix|The start of a request, up to the first character that's different from last time. Only that part can be read from the prompt cache.|cached prefix,prompt prefix,stable prefix
+17|cache hit rate|The share of your input tokens that came from the prompt cache. When it drops, your bill goes up, so it's the first number to look at.|cache hit rate
+18|offloading|Saving a long tool result to a file, and keeping only a short note in the conversation that says where it is. You don't pay to send the whole thing again at every step.|offloading
+18|compaction|Replacing the older part of a long conversation with a summary, to make room. What the summary leaves out is gone, unless you've kept it somewhere else.|compaction
+18|pinned fact|Something that must never be lost, like "don't touch the live database", kept outside the conversation and put back in after each summary.|pinned fact,pinned facts
+19|working memory|What the model can see in this call, and nothing more. When the call is over, it's gone.|working memory
+19|thread state|What's saved about one conversation or job, so that it can carry on after a restart. Another job doesn't see it.|thread state
+19|long-term memory|Facts that are kept from one job to the next, with a date and a source. They save asking a customer the same question twice, and they go out of date.|long-term memory
+20|chunking|Cutting long documents into pieces before you make them searchable, so that a search finds the right paragraph and not a 90-page file.|chunking
+20|inverted index|A list of words, each with the documents that it's in, like the index at the back of a book. A search looks up the word, and doesn't read every document.|inverted index
+20|BM25|A way to score how well a document matches the words in a search. Rare words count for more, and a long document doesn't win only by having more words in it.|BM25
+21|hybrid search|Searching by words and by meaning at the same time, and joining the two lists. One finds the exact part number, and the other finds the page that uses different words.|hybrid search
+21|reciprocal rank fusion|A way to join two ranked lists by looking only at positions: near the top in both beats first in one. You don't have to compare scores that were never on the same scale.|reciprocal rank fusion,RRF
+21|reranker|A slower and more careful model that reads the search's best few dozen results next to the question, and puts them in a better order.|reranker,rerankers,reranking
+21|MRR|Mean reciprocal rank: a score for how high up the first right result is, averaged over many searches. First place counts 1, second a half, third a third.|MRR
+21|NDCG|A score for a whole ranked list, when some results are better than others. It's 1 if the best are at the top, and it drops as they slide down.|NDCG
+22|prompt injection|Text in a web page, an email or a file that gives the model orders, which it may then follow as if they came from you. No wording in your prompt reliably stops it.|prompt injection,prompt injections
+22|permission gate|Code between the model asking for something and it being done. It lets harmless requests through, stops forbidden ones, and holds the rest until a person says yes.|permission gate,permission gates
+22|workspace|The one folder that an agent may read and change. Whatever it does wrong, it does in there.|workspace,workspaces
+22|sandbox|A closed-off place to run code that you don't trust, without your files, your passwords or the network. If the code turns out to be harmful, the harm stays inside.|sandbox,sandboxes
+22|audit log|A list of who did what, when, and who allowed it, that can be added to and not changed. When an auditor asks who approved a refund, it has the answer.|audit log,audit logs
+23|update|What one step hands back: only the parts of the state that it changed, and not a whole new copy. Two steps can then change different parts without wiping out each other's work.|partial update,partial updates,state update,state updates
+23|reducer|The rule for joining a new value to the old one in one field of the state: replace it, add to it, or put it on the end of the list. Without one, the last writer wins and the others are lost.|reducer,reducers
+24|node|One step in a graph: a function that gets the state and hands back what it changed.|graph node,graph nodes
+24|edge|An arrow in a graph that says which step comes after this one.|graph edge,graph edges
+24|conditional edge|An arrow that's chosen while the job is running, by a function that looks at the state. It's how a graph says "if the draft was rejected, go back".|conditional edge,conditional edges
+24|cycle|A path in a graph that leads back to a step that has already run, like writing, reviewing and writing again. It needs a limit, or it may never end.|graph cycle,graph cycles
+24|recursion limit|LangGraph's limit on how many rounds a graph may run. It stops a loop that would otherwise go on for ever.|recursion limit
+25|super-step|One round in a graph. Every step that's ready runs at the same time, and then all their changes are joined together before the next round begins.|super-step,super-steps
+25|fan-out|Starting several steps at once from a single one, so that ten searches take as long as the slowest and not as long as all ten.|fan-out,fan out
+25|fan-in|Waiting for several steps to finish and joining what they found, before anything that needs all of it can start.|fan-in,fan in
+26|checkpoint|A saved copy of a job's state, made after a step. When the program crashes, the job goes on from there, and doesn't pay for the earlier steps again.|checkpoint,checkpoints
+26|thread|The name that one job's checkpoints are saved under in LangGraph. With it, you can find the job again tomorrow and go on. It has nothing to do with threads in your operating system.|thread ID,thread IDs
+26|checkpointer|The part that saves checkpoints and finds them again, in memory, in a file or in a database.|checkpointer,checkpointers
+27|interrupt|Stopping a job in the middle to wait for a person's answer, with everything saved, so that no program has to stay running while they're at lunch.|interrupt,interrupts
+28|time travel|Going back to an earlier checkpoint of a job, to look at it or to go on from there in another way.|time travel
+28|fork|A second version of a job that starts from an old checkpoint with something changed. The first one stays as it was, so you can compare them.|fork,forks
+28|subgraph|A whole graph used as one step in another. It keeps its own details to itself, so that the outer one stays easy to read.|subgraph,subgraphs
 30|workflow|The code that decides what a job does next. It may be run from the top any number of times, so it doesn't touch the outside world itself.|workflow,workflows
 30|event history|The list of what a job asked for and what came back, in order. It's only ever added to.|event history
+30|activity|A step of a workflow that touches the outside world, like calling a model or charging a card. Its result is written down, so that after a crash it isn't done again.|activity,activities
+30|replay|Running a workflow from the top after a crash, and giving it the results that were written down. It gets back to where it was in moments, without paying for anything again.|replay,replays,replayed
+30|durable execution|Running a job so that it carries on after the machine under it dies, because everything that it needs in order to go on has been written down.|durable execution
+31|determinism|Asking for the same steps in the same order, every time you're run with the same results. Without it, a replay would take a different turn from the one that was written down.|determinism,deterministic
+31|non-determinism error|What you get when a workflow is replayed and asks for something other than what was written down. The engine stops, because going on would mix up two different jobs.|non-determinism error,non-determinism errors
 32|idempotency key|An ID that you send with a request, to make sure that sending it twice only counts once. If the first try did go through, the other side knows the ID, and gives you the first result again instead of charging the card twice.|idempotency key,idempotency keys,idempotent
+32|exponential backoff|Waiting longer after each failed try: 1 second, then 2, then 4. A service that's in trouble gets time to recover, and isn't hit harder.|exponential backoff,backoff
+32|jitter|A bit of chance added to a wait. Without it, a thousand programs that failed together all try again in the same second.|jitter
+32|at-least-once|A promise that a message will arrive, and that it may arrive twice. Whoever receives it has to be able to cope with the second copy.|at-least-once
 33|heartbeat|A small "I'm still working" message that a running job sends each time it gets a bit further. When the messages stop, you know within seconds that something is wrong, and you don't find out hours later.|heartbeat,heartbeats
+33|schedule-to-start|Temporal's limit on how long a piece of work may wait for a worker to pick it up. When it's reached, you know that you're short of workers.|schedule-to-start
+33|start-to-close|Temporal's limit on how long one try may take, from when a worker picks it up. It's how you find out that a try will never finish.|start-to-close
+33|schedule-to-close|Temporal's limit on the whole thing: waiting, every try, and the pauses between them. It's the answer to "when do we give up?".|schedule-to-close
+33|cancellation|Asking a running job to stop, and giving it a moment to tidy up. Work that never checks for the request goes on, and goes on costing money.|cancellation
+34|durable timer|A wait that's written down in a database, and not kept in a running program. It still goes off after a restart, even if it's thirty days long.|durable timer,durable timers
+34|schedule|A rule, kept by the server, that starts a job at set times, like "every weekday at 7". You can pause it, and it knows what to do about the times that it missed.|Temporal Schedule,Temporal Schedules
+34|overlap policy|What a schedule does when it's time to start and the last run hasn't finished: skip it, wait, or run both. Without one, slow jobs pile up on each other.|overlap policy,overlap policies
+35|signal|A message sent to a job that's running. It's written down before the job sees it, so an approval isn't lost if the worker is restarting at that moment.|Temporal signal,signal handler,signal handlers
+35|query|A question to a running job, like "how far are you?", that changes nothing and leaves no mark in its history.|query handler,query handlers
+35|entity workflow|A job that lives as long as the thing that it looks after, like one customer or one subscription. All changes go through it, one at a time, so two can't clash.|entity workflow,entity workflows
 36|saga|A job that changes several systems, one after another, and has an undo for each step. If the hotel can't be booked, it cancels the flight that it has already booked, so a customer isn't left with half a trip.|saga,sagas
+36|compensation|A step that makes up for an earlier one that can't be erased, like a refund for a payment. The customer sees both.|compensation,compensations
+36|child workflow|A workflow that's started by another and has a history of its own. It keeps the parent's history short, and it can fail without taking the parent with it.|child workflow,child workflows
+36|parent close policy|What happens to a child workflow when its parent ends: it's stopped, asked to stop, or left to finish. The usual setting stops it, which can surprise you.|parent close policy
+37|worker versioning|Marking workers with the version of the code that they run, so that a job which started on the old code finishes on the old code.|Worker Versioning,worker versioning
+37|patching|Keeping both the old and the new way in the code, and noting in each job's history which one it took. Jobs that were running before the change still replay correctly.|patching
+37|continue-as-new|Ending a workflow and starting it again at once, with an empty history and only what it needs to go on. It keeps a job that runs for months from outgrowing its limit.|continue-as-new
+38|activity boundary|Where you cut the work into activities. What's inside one is done again as a whole after a crash, so a cut in the wrong place means paying twice.|activity boundary,activity boundaries
+38|hybrid runtime|Two tools, one inside the other: a durable engine looks after the days, and a light agent loop does the minutes.|hybrid runtime
 39|lease|Holding something for a limited time. It makes sure that a job isn't stuck for ever when its worker dies: the time runs out, and another worker can take it.|lease,leases
 39|fencing token|A number that goes up by one each time a job is lent out. It makes sure that a worker that comes back late can't save over newer work, because the number it has is an old one.|fencing token,fencing tokens
 39|dead-letter queue|Where a job goes when it has failed too many times. It keeps one bad job from using up your workers all night, and it gives an engineer a list to look at.|dead-letter queue,dead-letter
 39|polling|Asking "is there anything new?" again and again. You do it when the other side has no way to tell you.|polling
 39|outbox|A list, in your own database, of messages that still have to be sent. It makes sure that a crash just after saving can't lose the message, because the next worker finds it on the list.|outbox
+40|orchestrator|The agent, or the code, that splits a job into parts, hands them out, and puts the answers together.|orchestrator,orchestrators
+40|subagent|A helper with a fresh conversation of its own. It reads the long documents, and sends back only a short answer, so the main agent doesn't have to carry them.|subagent,subagents
+40|handoff|Passing the whole conversation to another agent, which takes over from there. The first one is no longer in charge.|handoff,handoffs
+40|context isolation|Giving each helper only what its own part needs. One helper's long documents, or its mistakes, don't end up in front of the others.|context isolation
+41|token bucket|A way to limit how fast requests go out. A bucket fills at a steady rate, and each request takes some out of it. Short bursts are fine, but the average stays under the limit.|token bucket,token buckets
+41|back-pressure|Telling whoever sends you work to slow down when you can't keep up. Otherwise the list of waiting jobs grows until everything in it is late.|back-pressure
+41|fair queuing|Taking jobs from each customer in turn. One customer with a thousand jobs can't keep everyone else waiting.|fair queuing
+42|event stream|A numbered list of everything that a job reports while it runs. It's saved first and then sent, so a browser that lost its connection can ask for what it missed.|event stream,event streams
+42|cursor|The number of the last message that you've seen. When you come back you send it, and you get only what came after.|stream cursor,resume cursor
+42|heartbeat event|An empty message, sent every few seconds when there's nothing to report. It keeps the connection from being closed for being quiet, and shows that the other side is alive.|heartbeat event,heartbeat events
+43|trace|The record of one job from start to finish: each call, how long it took, and what it cost. When a customer says "it was slow on Tuesday", you can see where.|trace,traces
+43|span|One piece of a trace, with a start and an end, such as a single model call. Spans sit inside each other, so you can see which part took the time.|span,spans
+43|percentile|A way to say how bad the slow ones are. If the 95th percentile is 8 seconds, then 95 requests in 100 took less, and 5 took longer. An average hides those 5.|percentile,percentiles
+43|cost per success|Everything you spent, failed tries included, divided by the jobs that came out right. It shows when the cheap model is the expensive one.|cost per success
+44|model gateway|One service that all your model calls go through. Keys, limits, prices and what to do when a provider is down are in one place, and not in every team's code.|model gateway,model gateways
+44|circuit breaker|A switch that stops sending requests to a service that keeps failing, and tries again after a while. Your users don't wait for a timeout each time.|circuit breaker,circuit breakers
+44|hedged request|A second copy of a slow request, sent somewhere else, and you take whichever comes back first. It cuts the longest waits, and costs a little extra.|hedged request,hedged requests
+44|continuous batching|Letting new requests join a running model as soon as one finishes, and not waiting for the whole group. The hardware stays busy, and short answers aren't held up by long ones.|continuous batching
+44|quantization|Storing a model's numbers less precisely, so that it takes less memory and often runs faster. The answers may get a little worse, so you measure.|quantization
+45|release bundle|The prompt, the model, the tools and the settings that were tested together, under one version number. You release all of them or go back on all of them.|release bundle,release bundles
+45|canary rollout|Giving a new version to a small share of the traffic first, and watching it. If it's bad, a few customers notice and not all of them.|canary rollout,canary
+45|tenant isolation|Making sure that one customer can never see, change or slow down what belongs to another, even when they share the same servers.|tenant isolation
+46|task|In an eval, one job to try, together with a way to tell whether it came out right.|eval task,eval tasks
+46|trial|One try at an eval task. The same agent can pass now and fail in a minute, so you give each task several.|trial,trials
+46|grader|What decides whether a try was right. It can be code, a model or a person, and a grader that's too kind makes every score a lie.|grader,graders
+46|pass@k|The chance that at least one of several tries is right. It's the number to use when you can check the tries and keep the good one.|pass@k
+46|pass^k|The chance that every one of several tries is right. It's the number to use when a customer sees each of them.|pass^k
+47|confidence interval|The range that the real score is probably in, given how few tasks you tried. It stops you from celebrating two points that were luck.|confidence interval,confidence intervals
+47|statistical power|How likely your test is to notice a difference that's really there. If it's low, "we saw no change" means very little.|statistical power
+47|paired comparison|Trying both versions on the same tasks, and looking only at the tasks where they differ. Hard and easy tasks cancel out, so you need fewer of them.|paired comparison,paired comparisons
+47|bootstrap|Finding out how much a score could wobble by drawing from your own results again and again, and working it out each time. You don't need a formula for it.|bootstrap,bootstrapping
+48|model judge|A model that marks another model's answers. It can read thousands in an hour, but you only know what its marks are worth after comparing them with a person's.|model judge,model judges
+48|position bias|A judge's habit of preferring an answer because of where it stands, first or second. You find it by swapping the two and asking again.|position bias
+48|Cohen's kappa|A score for how often two judges agree beyond what luck would give them: 1 is always, and 0 is no better than luck. It shows up a judge that says "good" to everything.|Cohen's kappa,kappa
+49|trajectory|Everything that an agent did on the way to its result, step by step.|trajectory,trajectories
+49|outcome grading|Marking what's different in the world afterwards, like whether the refund is really there, and not what the agent says or which way it went.|outcome grading
+49|component eval|A test of one part by itself, such as the search. When the whole system gets something wrong, it tells you which part to fix.|component eval,component evals
+50|error analysis|Reading a lot of failed runs, writing down what went wrong first in each, and counting. It keeps you from spending a month on a problem that hardly ever happens.|error analysis
+50|failure mode|One particular way of going wrong, with a name, such as "found the right page and ignored it". Once it has a name, you can count it.|failure mode,failure modes
+51|implicit signal|Something that users do that shows how they felt without being asked, like asking the same thing again in other words. There's far more of it than there are thumbs.|implicit signal,implicit signals
+51|stratified sample|A sample that takes some from each group on purpose, so that a rare kind of job is in it as well. A plain random one would mostly miss it.|stratified sample,stratified samples,stratified sampling
+51|eval flywheel|Turning failures from real use into tests, fixing them, and doing it again every week. The same mistake then can't come back without you seeing it.|eval flywheel
+52|eval gate|A check that stops a change from being released if its test scores got worse.|eval gate,eval gates
+52|smoke suite|A small, fast set of tests that runs on every change. It catches what's plainly broken in minutes, and leaves the slow tests for later.|smoke suite,smoke suites
+52|shadow run|Giving a new version real requests without letting users see its answers. You find out how it does on real work, and no customer gets hurt.|shadow run,shadow runs
+53|fine-tuning|Training a finished model a bit further on your own examples. It changes how the model behaves, and it's a poor way to teach it facts that change.|fine-tuning,fine-tune,fine-tuned
+53|loss|One number for how wrong a model was on its training examples. Training makes it go down, and if it goes down only on the examples it has seen, the model is learning them by heart.|training loss,validation loss
+53|LoRA|A cheap way to fine-tune: leave the big model as it is, and train a small add-on beside it. One big model can then serve many customers, each with their own add-on.|LoRA
+53|adapter|The small add-on that LoRA trains. It's a file of a few megabytes to a few hundred, and you can swap it without loading the big model again.|adapter,adapters
+53|rank|The setting for how big a LoRA add-on is. A higher one can learn more, takes more memory, and learns by heart more easily.|LoRA rank
+54|teacher|The large model whose answers a smaller one is trained on.|teacher model,teacher models
+54|student|The small model that's trained to answer like a larger one.|student model,student models
+54|distillation|Training a small model on a large one's answers, so that it does one kind of job nearly as well for much less money.|distillation,distilled
+54|synthetic data|Training or test examples written by a model, and not collected from real use. There's as much as you want, with the model's own blind spots in it.|synthetic data
+54|cascade|Try the cheap model first, check its answer, and send only the failures to the expensive one. It's only as good as the check.|cascade,cascades
+54|data leakage|When test examples, or near copies of them, are also in the training data. The score looks wonderful, and it means nothing.|data leakage
+55|interview loop|The set of interviews that a company gives one candidate, usually four to six, each of which tests something different.|interview loop,interview loops
+56|design round|An interview where you design a system out loud, in 45 minutes to an hour. They want to see what you ask, what you choose, and what you think will break.|design round,design rounds
+56|envelope sum|A rough calculation that fits on the back of an envelope. In a minute it tells you whether you need three servers or three hundred.|envelope sum,envelope sums
+57|pre-filtering|Leaving out the documents that this user may not see before you search, and not after. The model can't leak what it never got.|pre-filtering
+60|evidence pack|A few links that show your work: something that runs, a report with numbers, a design. A hiring manager can check it in two minutes, and doesn't have to take your word for it.|evidence pack

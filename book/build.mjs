@@ -39,7 +39,9 @@ const written = chapters.filter(c => c.md), exercises = written.flatMap(c => rea
 for (const e of exercises) e.file = `exercises/${String(e.ch).padStart(2, '0')}_${slug(chapters.find(c => c.n == e.ch).title, '_')}/${e.n}_${slug(e.title, '_')}.py`;
 for (const t of terms) if (!chapters.some(c => c.n == t.ch)) problem(`glossary: "${t.name}" says chapter ${t.ch}, and there isn't one`);
 definitions(problem, terms);
-const shared = path.join(book, 'web'), web = f => read(path.join(shared, f)), playNames = [...web('play.js').matchAll(/^  (\w+)\(el\) \{/gm)].map(m => m[1]);
+const shared = path.join(book, 'web'), web = f => read(path.join(shared, f));
+// Each chapter's sliders are in a file of their own, and in a function of their own, so that two can use the same name inside
+const play = [web('play.js'), ...fs.readdirSync(path.join(shared, 'play')).filter(f => /^\d\d\.js$/.test(f)).sort().map(f => `(() => {\n${web('play/' + f)}})();`), "for (const el of $$('.play')) PLAY[el.dataset.play](el);\n"].join('\n'), playNames = [...play.matchAll(/^  (\w+)\(el\) \{/gm)].map(m => m[1]);
 
 /* ---------- Turn into pages, and run the programs ---------- */
 const make = maker({ chapters, terms, modules, versions, playNames, problem, todo });
@@ -61,7 +63,7 @@ for (const j of jobs) {
 fs.rmSync(out, { recursive: true, force: true }); for (const d of ['assets/fonts', 'chapters']) fs.mkdirSync(path.join(out, d), { recursive: true });
 const asset = (name, text) => fs.writeFileSync(path.join(out, 'assets', name), text);
 asset('book.css', web('style.css') + web('extra.css')); asset('home.css', web('home.css'));
-asset('site.js', web('site.js')); asset('programs.js', [web('highlight.js'), web('python.js'), web('run.js')].join('\n')); asset('play.js', web('play.js')); asset('chapter.js', web('chapter.js'));
+asset('site.js', web('site.js')); asset('programs.js', [web('highlight.js'), web('python.js'), web('run.js')].join('\n')); asset('play.js', play); asset('chapter.js', web('chapter.js'));
 fs.cpSync(path.join(shared, 'fonts'), path.join(out, 'assets/fonts'), { recursive: true });
 asset('icon.svg', icon);
 

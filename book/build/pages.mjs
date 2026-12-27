@@ -95,7 +95,7 @@ export function maker({ chapters, terms, modules, versions, playNames, problem, 
         if (m = l.match(/^!(figure|play) (\w+)$/)) {
           seen[m[1]]++; i++;
           if (m[1] == 'figure') { if (!figures[m[2]]) bad(`there's no drawing called ${m[2]}. It goes in book/build/figures/part${c.part.n}.mjs`); o += figures[m[2]] || ''; }
-          else { if (!playNames.includes(m[2])) bad(`there's nothing to play with called ${m[2]}. It goes in book/web/play.js`); o += `<div class="play" data-play="${m[2]}"><noscript>This part is interactive, and needs JavaScript.</noscript></div>`; }
+          else { if (!playNames.includes(m[2])) bad(`there's nothing to play with called ${m[2]}. It goes in book/web/play/${String(c.n).padStart(2, '0')}.js`); o += `<div class="play" data-play="${m[2]}"><noscript>This part is interactive, and needs JavaScript.</noscript></div>`; }
           continue;
         }
         if (m = l.match(/^```(.*)/)) {

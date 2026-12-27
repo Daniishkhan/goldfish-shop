@@ -1,6 +1,6 @@
 import { T, box, arrow, fig } from './helpers.mjs';
 
-// Part 6: many jobs at once
+// Chapter 39
 export const figures = {
   sql_leases: fig(
     720,

@@ -10,7 +10,7 @@ The chapter: $ARGUMENTS
 
 If no number was given, ask which one. Write that chapter, and change no others.
 
-**If several are being written at the same time,** each writer needs a copy of the repo of its own, because they all add to the curriculum, the glossary, the sums, the sliders and the drawings: `git worktree add ../goldfish-48 -b chapter-48`. Bring them together one at a time, with a build after each.
+**If several are being written at the same time,** each writer needs a copy of the repo of its own. Change only your chapter's files: `book/chapters/48.md`, `book/exercises/48.txt` and `48_tries.py`, `book/build/figures/ch48.mjs`, `book/web/play/48.js`, `tools/chapter_sums/48.py`, and in `CURRICULUM.md` and `book/glossary.txt` your chapter's own entry and rows. `tools/take_chapter.py` brings in exactly those. If something shared has to change, say so in your report and don't change it.
 
 ## Before you touch anything
 
@@ -71,7 +71,7 @@ If something on the sheet is a real choice and there's a person to ask, show the
 
 In one scratch file, write every program in order and run it. The story has to follow what's printed, and not the other way round. The pull request for "Read this code" is a program too. Write it now, together with the exercise that fixes it, because the review points at its lines.
 
-Then put the sum in `tools/sums.py`, with its assumptions, and the chapter's other numbers in `ALSO` in the same file. Copy the sum's sentence to this chapter's entry in `CURRICULUM.md` straight away, because `tools/check.py` compares the two.
+Then put the sum in `tools/chapter_sums/48.py`, with its assumptions, and the chapter's other numbers in `ALSO` in the same file. Chapter 39's shows how. Copy the sum's sentence to this chapter's entry in `CURRICULUM.md` straight away, because `tools/check.py` compares the two.
 
 - Each program shows only what's new. About 12 lines is good, and 24 is the most. A line has 64 characters at most, and 60 in the code to review.
 - Real code, and never pseudocode. Named arguments and plain names, so that it reads aloud.
@@ -99,8 +99,8 @@ What a source says goes in your own words, with the link beside it.
 
 ## 5. Drawings and sliders
 
-- **A drawing** for what's hard to say: who had it when, or which states there are. They're in `book/build/figures/`, one file for each part of the book.
-- **Sliders** for a number that the reader should feel. The default is the chapter's own story, and a line underneath says in words what just happened. They're in `book/web/play.js`. Keep the sum in a function of its own, and compare it with the chapter's Python over a few hundred settings.
+- **A drawing** for what's hard to say: who had it when, or which states there are. They're in `book/build/figures/ch48.mjs`.
+- **Sliders** for a number that the reader should feel. The default is the chapter's own story, and a line underneath says in words what just happened. They're in `book/web/play/48.js`. Keep the sum in a function of its own, and compare it with the chapter's Python over a few hundred settings.
 
 Look at what's there before you make a new one.
 
@@ -120,9 +120,9 @@ Then read the instructions against the checks. Each thing that a check insists o
 
 ## 7. The words
 
-Put each new term in `book/glossary.txt`, as `chapter|name|what it means|how it appears in the text`. Say what it is, in everyday words, and then what it saves you from, in 50 words at most. Read it to somebody who doesn't know it, or pretend to. Every term that's bold in your text needs a row. The build can't tell a term from an ordinary bold word, so check that yourself.
+Every word in the plan is in `book/glossary.txt` already. Check your chapter's own against what you wrote, and add what's missing, as `chapter|name|what it means|how it appears in the text`. Say what it is, in everyday words, and then what it saves you from, in 50 words at most. Read it to somebody who doesn't know it, or pretend to. Every term that's bold in your text needs a row. The build can't tell a term from an ordinary bold word, so check that yourself.
 
-**The words that you borrow are on your page too.** If their chapter isn't written yet, add them all the same, under its number. If the row is there and it's vague, make it better.
+**The words that you borrow are on your page too.** Leave their rows alone. If one is wrong, say so in your report.
 
 The glossary feeds every page, so a new wording also shows up in later chapters that quote it.
 
