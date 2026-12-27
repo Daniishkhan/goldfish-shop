@@ -354,13 +354,13 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** Temporal's schedule-to-start, start-to-close, schedule-to-close and heartbeat. Run and idle timeouts for each async node in LangGraph. Celery's soft and hard limits, `activeDeadlineSeconds` in Kubernetes, deadlines in gRPC.
 
 ### 34. Sleep for 30 days
-*Durable timers and schedules.*
-- **Opener:** "Remind the customer in 30 days" was written as `sleep(30 * 86_400)`. The service is deployed twice a week. No customer has ever been reminded.
-- **Primitive:** A timer is an event in the history and a row in a table, sorted by when it's due. Nothing sits and waits. Schedules, and what to do about the runs that were missed.
-- **Sum:** 10,000 workflows asleep until Thursday. If each holds 1 MB of memory, that's 10 GB doing nothing. As 200-byte rows in a table: 2 MB.
-- **Exercises:** 1. Change what happens to timers that came due during an outage. 2. Find the bug: the reminder goes out twice when the clocks change. 3. Build `sleep_until`, so that it survives a restart.
+*Durable timers, schedules, and what to do about the runs that were missed.*
+- **Opener:** "Remind the customer in 30 days" was written as `sleep(30 * 86_400)`. The service is deployed twice a week. After six months it has sent 18,000 requests, and not one reminder.
+- **Primitive:** Write down the moment that a wait ends, and let a loop look for the ones that are due. A timer is an event in the history and a row in a table. Before acting, look at the world again. A schedule gives each run a name, and each run starts where the last one stopped.
+- **Sum:** A job runs every hour, reads the last hour's letters one at a time, and is skipped if the last run is still going. At 580 letters an hour and 6 seconds each, a run takes 58 minutes and every letter is read. At 620 it takes 62, so every second run is skipped, and 7,440 letters a day are never read.
+- **Exercises:** 1. Change how many letters are read at once, so that no run is still going when the next one is due. 2. Find the bug: a weekend's outage loses every reminder that came due in it. 3. Fill in the rule for a job that runs once each working day, whatever the clocks do. 4. Fix the pull request. 5. Build a wait that ends when the answer comes or when the time is up, and that replays the same way.
 - **Out loud:** How do you wait 30 days inside a function? A schedule fires while the last run is still going: what should happen?
-- **In the wild:** `workflow.sleep` for days or years, and Temporal's Schedules, with a rule for overlaps.
+- **In the wild:** `workflow.sleep` for up to years, and Temporal's Schedules, which skip a run that overlaps unless you say otherwise. The limits elsewhere: 15 minutes in SQS, a year in Step Functions, 24.8 days in a browser's `setTimeout`.
 
 ### 35. Talk to a running job
 *Signals, queries, updates and long-lived workflows.*
@@ -705,7 +705,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 31 | determinism, non-determinism error, replay test |
 | 32 | idempotency key, exponential backoff, jitter, at-least-once |
 | 33 | schedule-to-start, start-to-close, schedule-to-close, heartbeat, cancellation |
-| 34 | durable timer, schedule, overlap policy |
+| 34 | durable timer, schedule, overlap policy, watermark |
 | 35 | signal, query, entity workflow |
 | 36 | saga, compensation, child workflow, parent close policy |
 | 37 | worker versioning, patching, continue-as-new |

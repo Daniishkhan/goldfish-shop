@@ -2016,6 +2016,66 @@
     "made": "ef1130fd4f1c6692"
   },
   {
+    "id": "34.1",
+    "chapter": "34. Sleep for 30 days",
+    "title": "The hour that takes too long",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/34_sleep_for_30_days/1_the_hour_that_takes_too_long.py",
+    "solution": "solutions/34_sleep_for_30_days/1_the_hour_that_takes_too_long.py",
+    "hint": "Two numbers are printed, and they pull in opposite directions. More readers make the first one smaller and the second one bigger.",
+    "done": "Only 3 fits, and that's worth knowing: when the mail doubles, more readers won't save you, because the provider's limit is next. So a run that's too long mustn't lose anything.",
+    "made": "30879991eec76a8c"
+  },
+  {
+    "id": "34.2",
+    "chapter": "34. Sleep for 30 days",
+    "title": "The weekend that swallowed the reminders",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/34_sleep_for_30_days/2_the_weekend_that_swallowed_the_reminders.py",
+    "solution": "solutions/34_sleep_for_30_days/2_the_weekend_that_swallowed_the_reminders.py",
+    "hint": "`==` only works for a loop that never misses a minute. Sort by `due` first. Then there are three questions for each row, in this order: is it waiting and due, is it too late, and is there room?",
+    "done": "\"Late\" and \"too late\" are different, and only whoever set the timer knows where the line is. And a message that wasn't sent is written down, so a person can still pick up the phone.",
+    "made": "dc97957e7baafd73"
+  },
+  {
+    "id": "34.3",
+    "chapter": "34. Sleep for 30 days",
+    "title": "One run for each working day",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/34_sleep_for_30_days/3_one_run_for_each_working_day.py",
+    "solution": "solutions/34_sleep_for_30_days/3_one_run_for_each_working_day.py",
+    "hint": "Start with the customer's date. If their clock hasn't reached `at`, the newest run is yesterday's. Then go back a day at a time until you're on a weekday that counts. Compare with `last` at the very end.",
+    "done": "You never asked what the clocks did. You asked which run is the newest and whether it has been made, and that covers a missing hour, a double hour and an outage.",
+    "made": "75459b303369e872"
+  },
+  {
+    "id": "34.4",
+    "chapter": "34. Sleep for 30 days",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/34_sleep_for_30_days/4_fix_the_pull_request.py",
+    "solution": "solutions/34_sleep_for_30_days/4_fix_the_pull_request.py",
+    "hint": "Start with `ask`: save `due`, and stop counting days. Then let `read_letters` begin at `read_until(db)`, and move that note only when the letters are done. Now `remind` can compare `due` with `read_until(db)` in place of the clock, and one of the rules is done without another line.",
+    "done": "`due <= read_until(db)` is the whole lesson in one condition. The deadline has passed, and we've looked at everything that came before it.",
+    "made": "8dcbea8397bd5370"
+  },
+  {
+    "id": "34.5",
+    "chapter": "34. Sleep for 30 days",
+    "title": "An answer or 30 days, whichever comes first",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/34_sleep_for_30_days/5_an_answer_or_30_days_whichever_comes_first.py",
+    "solution": "solutions/34_sleep_for_30_days/5_an_answer_or_30_days_whichever_comes_first.py",
+    "hint": "Start from `advance` in the chapter. A wait has two moments: when you first get there, you write down when it's due, and when it ends, you write down how it ended. Then a replay reads the second note and never looks at `messages` or the clock for it again.",
+    "done": "That's a durable timer that can be cut short. The two notes for each wait are what Temporal calls `TimerStarted` and `TimerFired`, and the message is what it calls a signal.",
+    "made": "16b2b379e873524a"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

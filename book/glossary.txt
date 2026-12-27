@@ -137,6 +137,7 @@
 34|durable timer|A wait that's written down in a database, and not kept in a running program. It still goes off after a restart, even if it's thirty days long.|durable timer,durable timers
 34|schedule|A rule, kept by the server, that starts a job at set times, like "every weekday at 7". You can pause it, and it knows what to do about the times that it missed.|Temporal Schedule,Temporal Schedules
 34|overlap policy|What a schedule does when it's time to start and the last run hasn't finished: skip it, wait, or run both. Without one, slow jobs pile up on each other.|overlap policy,overlap policies
+34|watermark|A note of how far you've read. The next run starts from there, so a run that was late or skipped leaves nothing out, and you can see how far behind you are.|watermark,watermarks
 35|signal|A message sent to a job that's running. It's written down before the job sees it, so an approval isn't lost if the worker is restarting at that moment.|Temporal signal,signal handler,signal handlers
 35|query|A question to a running job, like "how far are you?", that changes nothing and leaves no mark in its history.|query handler,query handlers
 35|entity workflow|A job that lives as long as the thing that it looks after, like one customer or one subscription. All changes go through it, one at a time, so two can't clash.|entity workflow,entity workflows

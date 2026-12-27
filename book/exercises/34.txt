@@ -1,0 +1,621 @@
+@ number 5m | The hour that takes too long
+This is the job that reads the mail every hour. On the busiest hour of the week there are 1,450 letters, and one reader needs 145 minutes for them. The run is still going at the next two whole hours, so both are skipped.
+
+Set `AT_ONCE`, the number of letters that are being read at the same time, so that the busiest hour is done before the next run is due. But the model's provider allows 60,000 tokens a minute, and it refuses whatever goes over that.
+```
+-|AT_ONCE = 1  # <- change this number
++|AT_ONCE = 3  # <- change this number
+
+BUSIEST = 1_450  # letters in an hour
+SECONDS = 6  # to read one letter
+TOKENS = 1_600  # for one letter, in and out
+
+minutes = BUSIEST * SECONDS / 60 / AT_ONCE
+tokens_a_minute = AT_ONCE * 60 / SECONDS * TOKENS
+print(f"the busiest hour takes {minutes:.0f} minutes")
+print(f"and uses {tokens_a_minute:,.0f} tokens a minute")
+//////
+check("a whole number of readers, and at least one", isinstance(AT_ONCE, int) and AT_ONCE >= 1, True)
+check("the busiest hour is done before the next run", minutes < 60, True)
+check("the provider doesn't refuse any", tokens_a_minute <= 60_000, True)
+```
+hint: Two numbers are printed, and they pull in opposite directions. More readers make the first one smaller and the second one bigger.
+done: Only 3 fits, and that's worth knowing: when the mail doubles, more readers won't save you, because the provider's limit is next. So a run that's too long mustn't lose anything.
+@ bug 10m | The weekend that swallowed the reminders
+`wake` is called once a minute with every wait, and it calls `send(row)` for the ones that are due. It has worked for months. Then the service was down for a weekend, and every wait that came due in that time was never sent, and nothing said so.
+
+Each row is a dict with `claim`, `due`, `too_late` and `state`. Times are in minutes. Repair `wake`:
+
+- Only rows whose `state` is `waiting` count. A row that's due is sent, however late it is, and its state becomes `sent`.
+- But if `too_late` isn't `None`, and the row is more than that many minutes late, it isn't sent. Its state becomes `missed`, so that a person can see it.
+- At most `LIMIT` are sent in one call, and the ones that have been due for longest go first. The others stay `waiting` for the next call. A missed row doesn't use up any of the limit.
+```
+LIMIT = 3
+
+
+def wake(rows, now):
+-|    for row in rows:
+-|        if row["due"] == now:
+-|            send(row)
+-|            row["state"] = "sent"
++|    sent = 0
++|    for row in sorted(rows, key=lambda row: row["due"]):
++|        if row["state"] != "waiting" or row["due"] > now:
++|            continue
++|        late, limit = now - row["due"], row["too_late"]
++|        if limit is not None and late > limit:
++|            row["state"] = "missed"
++|        elif sent < LIMIT:
++|            send(row)
++|            row["state"] = "sent"
++|            sent += 1
+//////
+outbox = []
+
+
+def send(row):
+    outbox.append(row["claim"])
+
+
+def waits(*rows):
+    outbox.clear()
+    return [{"claim": c, "due": d, "too_late": t, "state": s} for c, d, t, s in rows]
+
+
+def states(rows):
+    return {row["claim"]: row["state"] for row in rows}
+
+
+rows = waits((1, 500, None, "waiting"), (2, 501, None, "waiting"))
+wake(rows, 499)
+check("nothing is due yet", (list(outbox), states(rows)), ([], {1: "waiting", 2: "waiting"}))
+wake(rows, 500)
+check("the first is due", (list(outbox), states(rows)), ([1], {1: "sent", 2: "waiting"}))
+wake(rows, 501)
+wake(rows, 502)
+check("each is sent once", outbox, [1, 2])
+
+rows = waits((1, 900, None, "waiting"), (2, 100, None, "waiting"), (3, 700, 720, "waiting"), (4, 9_000, None, "waiting"))
+wake(rows, 4_000)
+check("after a weekend, the late ones go out, oldest first", outbox, [2, 1])
+check("and what came too late is marked", states(rows), {1: "sent", 2: "sent", 3: "missed", 4: "waiting"})
+
+rows = waits((1, 1_000, 60, "waiting"), (2, 999, 60, "waiting"), (3, 1_060, 0, "waiting"), (4, 1_059, 0, "waiting"))
+wake(rows, 1_060)
+check("exactly as late as it may be is still fine", states(rows), {1: "sent", 2: "missed", 3: "sent", 4: "missed"})
+
+rows = waits(*[(n, 1_000 - n, None, "waiting") for n in range(1, 6)], (6, 10, 5, "waiting"), (7, 11, 5, "waiting"), (8, 1_500, 5, "waiting"))
+wake(rows, 2_000)
+check("three in one call, and the missed ones don't use up the limit", outbox, [5, 4, 3])
+check("the rest have to wait", states(rows), {1: "waiting", 2: "waiting", 3: "sent", 4: "sent", 5: "sent", 6: "missed", 7: "missed", 8: "missed"})
+wake(rows, 2_001)
+check("and go out in the next call", outbox, [5, 4, 3, 2, 1])
+
+rows = waits((1, 10, None, "sent"), (2, 10, 5, "missed"), (3, 10, 5, "cancelled"), (4, 11, None, "waiting"))
+wake(rows, 5_000)
+check("only waiting rows count", (list(outbox), states(rows)), ([4], {1: "sent", 2: "missed", 3: "cancelled", 4: "sent"}))
+
+rows = waits(*[(n, 100 + n, None, "waiting") for n in (4, 2, 3, 1)], (5, 101, 50, "waiting"))
+rows[4]["due"] = 160
+wake(rows, 200)
+wake(rows, 211)
+check("one that was within its time, but had to queue for too long, is missed", (list(outbox), states(rows)[5]), ([1, 2, 3, 4], "missed"))
+```
+hint: `==` only works for a loop that never misses a minute. Sort by `due` first. Then there are three questions for each row, in this order: is it waiting and due, is it too late, and is there room?
+done: "Late" and "too late" are different, and only whoever set the timer knows where the line is. And a message that wasn't sent is written down, so a person can still pick up the phone.
+@ fill 20m | One run for each working day
+A report is due on certain weekdays, at a certain local time. A loop calls `run_to_make` every minute, or less often if the service has been down. The answer is the name of the run to make now, which is a `date`, or `None` if there's nothing to do.
+
+- `now` is a `datetime` in UTC, and `zone` is the customer's time zone. `now.astimezone(zone)` gives you their clock.
+- `at` is the local time, like `time(1, 30)`. `days` is a set of weekdays, where Monday is 0, as in `date.weekday()`. It's never empty.
+- `last` is the name of the last run that was made.
+
+A run's time has come when the customer's clock has reached `at` on that date. The answer is the newest run whose time has come, but only if it's later than `last`. If several were missed, only the newest is made.
+
+The clocks change in these checks. Each date must still get one run, and never two.
+```
+from datetime import date, datetime, time, timedelta
+
+
+def run_to_make(now, last, at, days, zone):
+-|    return None  # <- write this part
++|    local = now.astimezone(zone)
++|    name = local.date()
++|    if local.time() < at:
++|        name -= timedelta(days=1)
++|    while name.weekday() not in days:
++|        name -= timedelta(days=1)
++|    return name if name > last else None
+//////
+from datetime import timezone, tzinfo, UTC
+
+
+class LondonTime(tzinfo):
+    """London in any year, for a browser that has no time zone files."""
+
+    def change(self, year, month):
+        last = datetime(year, month, 31)
+        return last - timedelta(days=(last.weekday() + 1) % 7) + timedelta(hours=1)
+
+    def fromutc(self, dt):
+        u = dt.replace(tzinfo=None)
+        a, b = self.change(u.year, 3), self.change(u.year, 10)
+        local = u + timedelta(hours=1) if a <= u < b else u
+        return local.replace(tzinfo=self, fold=int(b <= u < b + timedelta(hours=1)))
+
+    def utcoffset(self, dt):
+        w = dt.replace(tzinfo=None, fold=0)
+        a, b = self.change(w.year, 3), self.change(w.year, 10) + timedelta(hours=1)
+        if a <= w < a + timedelta(hours=1):
+            return timedelta(hours=dt.fold)
+        if b - timedelta(hours=1) <= w < b:
+            return timedelta(hours=1 - dt.fold)
+        return timedelta(hours=1 if a <= w < b else 0)
+
+    def dst(self, dt):
+        return self.utcoffset(dt)
+
+
+LONDON, DUBAI = LondonTime(), timezone(timedelta(hours=4))
+EVERY_DAY, WORKDAYS = set(range(7)), {0, 1, 2, 3, 4}
+
+
+def utc(month, day, hour=0, minute=0):
+    return datetime(2026, month, day, hour, minute, tzinfo=UTC)
+
+
+def runs(start, end, last, at, days, zone, step=1):
+    """Calls it every `step` minutes, and collects what was made, and when."""
+    made, now = [], start
+    while now < end:
+        name = run_to_make(now, last, at, days, zone)
+        if name:
+            last = name
+            made.append((str(name), f"{now:%d %H:%M}"))
+        now += timedelta(minutes=step)
+    return made
+
+
+SEVEN, HALF_ONE = time(7), time(1, 30)
+check("a minute before its time", run_to_make(utc(5, 6, 2, 59), date(2026, 5, 5), SEVEN, EVERY_DAY, DUBAI), None)
+check("at its time, which is 3:00 UTC for a customer in Dubai", run_to_make(utc(5, 6, 3), date(2026, 5, 5), SEVEN, EVERY_DAY, DUBAI), date(2026, 5, 6))
+check("it has been made", run_to_make(utc(5, 6, 3, 1), date(2026, 5, 6), SEVEN, EVERY_DAY, DUBAI), None)
+check("in Dubai it's already the 7th", run_to_make(utc(5, 6, 21), date(2026, 5, 6), HALF_ONE, EVERY_DAY, DUBAI), None)
+check("and now it's 1:30 there", run_to_make(utc(5, 6, 21, 30), date(2026, 5, 6), HALF_ONE, EVERY_DAY, DUBAI), date(2026, 5, 7))
+check("late by five hours", run_to_make(utc(5, 6, 8), date(2026, 5, 5), SEVEN, EVERY_DAY, DUBAI), date(2026, 5, 6))
+check("yesterday's was missed, and today's isn't due yet", run_to_make(utc(5, 6, 1), date(2026, 5, 4), SEVEN, EVERY_DAY, DUBAI), date(2026, 5, 5))
+check("four were missed: only the newest is made", run_to_make(utc(5, 8, 9), date(2026, 5, 4), SEVEN, EVERY_DAY, DUBAI), date(2026, 5, 8))
+check("Friday's was missed, and it's Sunday", run_to_make(utc(5, 10, 9), date(2026, 5, 7), SEVEN, WORKDAYS, DUBAI), date(2026, 5, 8))
+check("Friday's was made, and it's Sunday", run_to_make(utc(5, 10, 9), date(2026, 5, 8), SEVEN, WORKDAYS, DUBAI), None)
+check("Friday's was missed, and it's early on Monday", run_to_make(utc(5, 11, 1), date(2026, 5, 7), SEVEN, WORKDAYS, DUBAI), date(2026, 5, 8))
+check("Mondays only, on a Thursday", run_to_make(utc(5, 14, 9), date(2026, 5, 4), SEVEN, {0}, DUBAI), date(2026, 5, 11))
+
+check("two nights in March, when 1:30 is missing in London",
+      runs(utc(3, 28, 12), utc(3, 30, 12), date(2026, 3, 28), HALF_ONE, EVERY_DAY, LONDON), [("2026-03-29", "29 01:00"), ("2026-03-30", "30 00:30")])
+check("two nights in October, when it comes twice",
+      runs(utc(10, 24, 12), utc(10, 26, 12), date(2026, 10, 24), HALF_ONE, EVERY_DAY, LONDON), [("2026-10-25", "25 00:30"), ("2026-10-26", "26 01:30")])
+check("a loop that only looks every seven hours", [name for name, _ in runs(utc(5, 4, 5), utc(5, 12, 5), date(2026, 5, 3), SEVEN, WORKDAYS, LONDON, step=420)],
+      ["2026-05-04", "2026-05-05", "2026-05-06", "2026-05-07", "2026-05-08", "2026-05-11"])
+```
+hint: Start with the customer's date. If their clock hasn't reached `at`, the newest run is yesterday's. Then go back a day at a time until you're on a weekday that counts. Compare with `last` at the very end.
+done: You never asked what the clocks did. You asked which run is the newest and whether it has been made, and that covers a missing hour, a double hour and an outage.
+@ bug 30m | Fix the pull request
+These are the reminders from "Read this code". The checks run them through deploys, crashes, slow mornings and customers who answer.
+
+Keep `ask` and `main` with these names and arguments. `main` is started again after every deploy, and it runs until it's stopped. The rest is yours to change.
+
+- `ask` writes to a customer and starts a wait of 30 days. When it's over, the customer gets one reminder, unless the document has come.
+- The model writes the reminder when it's sent, and not 30 days before.
+- Every letter gets read, however long a run takes and however long the service was down.
+- A reminder only goes out when all the mail up to the customer's deadline has been read.
+
+What you have:
+
+- The table `waits` has a row for each `claim`, which can only be in there once. Its columns are `due` and `done`, which starts at 0, and the old `days_left` and `letter`. The table `arrived` has a `claim` for each document that has come.
+- `read_until(db)` is the time up to which the mail has been read, and `set_read_until(db, time)` changes it.
+- `inbox.between(start, end)` gives you the letters that came after `start`, up to and including `end`. `model.which_claim(letter)` takes a while, and the clock moves on.
+- `mail.send(claim, letter, key)` ignores a key that it has seen before.
+- `clock.now()` and `clock.sleep(seconds)` work in seconds. Look at the mail once an hour.
+```
+from uuid import uuid4
+
+DAY, HOUR = 86_400, 3_600
+
+
+def ask(db, model, mail, clock, claim):
+    letter = model.write(claim, "ask for the document")
+    mail.send(claim, letter, key=f"ask-{claim}")
+-|    reminder = model.write(claim, "remind them")
+-|    db.execute(
+-|        """INSERT INTO waits (claim, days_left, letter)
+-|           VALUES (?, 30, ?)""", (claim, reminder))
++|    db.execute(
++|        """INSERT OR IGNORE INTO waits (claim, due)
++|           VALUES (?, ?)""",
++|        (claim, clock.now() + 30 * DAY))
+
+
+def read_letters(db, model, inbox, clock):
+    now = clock.now()
+-|    for letter in inbox.between(now - HOUR, now):
++|    for letter in inbox.between(read_until(db), now):
+        claim = model.which_claim(letter)
+        db.execute(
+            "INSERT OR IGNORE INTO arrived VALUES (?)",
+            (claim,))
++|    set_read_until(db, now)
+
+
+-|def remind(db, mail):
+-|    db.execute("""UPDATE waits
+-|                  SET days_left = days_left - 1""")
+-|    rows = db.execute("""SELECT claim, letter FROM waits
+-|                         WHERE days_left = 0""").fetchall()
+-|    for claim, letter in rows:
+-|        mail.send(claim, letter, key=str(uuid4()))
++|def remind(db, model, mail):
++|    rows = db.execute("""SELECT claim FROM waits
++|                         WHERE done = 0 AND due <= ?
++|                         ORDER BY due""",
++|                      (read_until(db),)).fetchall()
++|    for (claim,) in rows:
++|        came = db.execute(
++|            "SELECT 1 FROM arrived WHERE claim = ?",
++|            (claim,)).fetchone()
++|        if not came:
++|            letter = model.write(claim, "remind them")
++|            mail.send(claim, letter, key=f"remind-{claim}")
++|        db.execute(
++|            "UPDATE waits SET done = 1 WHERE claim = ?",
++|            (claim,))
+
+
+def main(db, model, mail, inbox, clock):
+-|    hours = 0
+    while True:
+-|        if hours % 24 == 0:
+-|            remind(db, mail)
+        read_letters(db, model, inbox, clock)
++|        remind(db, model, mail)
+        clock.sleep(HOUR)
+-|        hours += 1
+//////
+import sqlite3
+
+
+def read_until(db):
+    return db.execute("SELECT at FROM marks").fetchone()[0]
+
+
+def set_read_until(db, time):
+    db.execute("UPDATE marks SET at = ?", (time,))
+
+
+# ---- A bad month ----
+class Stopped(BaseException):
+    """A deploy, or a crash. The process is gone."""
+
+
+class Clock:
+    def __init__(self):
+        self.t, self.stop_at = 0, None
+
+    def now(self):
+        return self.t
+
+    def sleep(self, seconds):
+        self.t += seconds
+        if self.stop_at is not None and self.t >= self.stop_at:
+            raise Stopped
+
+
+class Mail:
+    def __init__(self, clock):
+        self.clock, self.keys, self.got, self.crash_after, self.crash_before = clock, set(), [], None, None
+
+    def send(self, claim, letter, key):
+        if self.crash_before == claim:
+            self.crash_before = None
+            raise Stopped
+        if key not in self.keys:
+            self.keys.add(key)
+            self.got.append((claim, letter, self.clock.t))
+        if self.crash_after is not None:
+            self.crash_after -= 1
+            if self.crash_after == 0:
+                self.crash_after = None
+                raise Stopped
+
+
+class Inbox:
+    def __init__(self):
+        self.letters = []
+
+    def between(self, start, end):
+        return [claim for at, claim in sorted(self.letters) if start < at <= end]
+
+
+class Model:
+    def __init__(self, clock):
+        self.clock, self.seconds, self.read, self.crash_at = clock, 6, [], None
+
+    def which_claim(self, letter):
+        self.clock.sleep(self.seconds)
+        if self.crash_at == letter:
+            self.crash_at = None
+            raise Stopped
+        self.read.append(letter)
+        return letter
+
+    def write(self, claim, what):
+        return f"{what}, written on day {self.clock.t // 86_400}"
+
+
+class Month:
+    def __init__(self):
+        self.db = sqlite3.connect(":memory:", isolation_level=None)
+        self.db.execute("CREATE TABLE waits (claim INTEGER PRIMARY KEY, due INTEGER, done INTEGER DEFAULT 0, days_left INTEGER, letter TEXT)")
+        self.db.execute("CREATE TABLE arrived (claim INTEGER PRIMARY KEY)")
+        self.db.execute("CREATE TABLE marks (at INTEGER)")
+        self.db.execute("INSERT INTO marks VALUES (0)")
+        self.clock = Clock()
+        self.mail, self.inbox, self.model = Mail(self.clock), Inbox(), Model(self.clock)
+
+    def ask(self, *claims):
+        for claim in claims:
+            ask(self.db, self.model, self.mail, self.clock, claim)
+
+    def run(self, until, deploys=()):
+        """Runs main until this day. After each deploy or crash, it starts again."""
+        for stop in (*[day for day in deploys if day < until], until):
+            self.clock.stop_at = stop * 86_400
+            while self.clock.t < self.clock.stop_at:
+                try:
+                    main(self.db, self.model, self.mail, self.inbox, self.clock)
+                except Stopped:
+                    self.clock.t += 1
+
+    def down(self, days):
+        self.clock.t += round(days * 86_400)
+
+    def reminders(self):
+        return [(claim, at // 86_400) for claim, letter, at in self.mail.got if letter.startswith("remind")]
+
+
+m = Month()
+m.ask(812)
+m.run(29.9)
+check("on day 29, nobody has been reminded", m.reminders(), [])
+m.run(40)
+check("on day 30, one reminder", m.reminders(), [(812, 30)])
+check("and the model wrote it then", m.mail.got[-1][1], "remind them, written on day 30")
+
+m = Month()
+m.ask(812)
+m.run(40, deploys=[3, 7, 10, 14, 17, 21, 24, 28, 31, 35, 38])
+check("with two deploys a week, it still comes on day", m.reminders(), [(812, 30)])
+
+m = Month()
+m.ask(812)
+m.run(10)
+m.down(5)
+m.run(40)
+check("the service was down for five days in the middle, and it comes on day", m.reminders(), [(812, 30)])
+
+m = Month()
+m.ask(812)
+m.run(29)
+m.down(4)
+m.run(40)
+check("it was down on day 30, so it comes when it's back", m.reminders(), [(812, 33)])
+
+m = Month()
+m.ask(812, 813)
+m.inbox.letters = [(12 * 86_400 + 5_000, 812)]
+m.run(40)
+check("812 answered on day 12, so only 813 is reminded", m.reminders(), [(813, 30)])
+
+m = Month()
+m.model.seconds = 60
+m.inbox.letters = [(n * 60, 1_000 + n) for n in range(1, 24 * 60 + 1)]
+m.run(4)
+check("a day with a letter every minute, and a minute to read each: letters never read", 24 * 60 - len(set(m.model.read)), 0)
+
+m = Month()
+m.ask(812)
+m.run(20)
+m.inbox.letters = [(20.5 * 86_400, 812)]
+m.down(2)
+m.run(40)
+check("the answer came while the service was down", m.reminders(), [])
+
+m = Month()
+m.ask(812, 813)
+m.run(29)
+m.inbox.letters = [(29 * 86_400 + 60 * n, 5_000 + n) for n in range(1, 1_201)] + [(29.9 * 86_400, 812)]
+m.model.seconds = 200
+m.run(40)
+check("the mail is two days behind, and 812's answer is in the pile", [claim for claim, _ in m.reminders()], [813])
+
+m = Month()
+m.ask(812)
+m.run(29)
+m.down(3)
+m.inbox.letters = [(29.5 * 86_400, 812)]
+m.run(40)
+check("it answered on day 29, and the service was down until day 32", m.reminders(), [])
+
+m = Month()
+m.ask(1, 2, 3, 4)
+m.run(29)
+m.mail.crash_after = 2
+m.run(40)
+check("a crash after the second of four reminders: each gets one", sorted(claim for claim, _ in m.reminders()), [1, 2, 3, 4])
+
+m = Month()
+m.ask(1, 2, 3, 4)
+m.run(29)
+m.mail.crash_before = 3
+m.run(40)
+check("a crash just before the third is sent: each gets one", sorted(claim for claim, _ in m.reminders()), [1, 2, 3, 4])
+
+m = Month()
+m.inbox.letters = [(3_000 + n, n) for n in range(1, 11)]
+m.model.crash_at = 6
+m.ask(6, 9, 11)
+m.run(40)
+check("a crash in the middle of the mail: letters never read", sorted(set(range(1, 11)) - set(m.model.read)), [])
+check("and only the one who didn't write is reminded", [claim for claim, _ in m.reminders()], [11])
+
+m = Month()
+m.ask(812)
+m.run(3)
+m.ask(813)
+m.run(50)
+check("two customers, three days apart", m.reminders(), [(812, 30), (813, 33)])
+passes = m.db.execute("SELECT at FROM marks").fetchone()[0]
+check("it still looks at the mail every hour or so", m.clock.t - passes <= 7_300, True)
+```
+hint: Start with `ask`: save `due`, and stop counting days. Then let `read_letters` begin at `read_until(db)`, and move that note only when the letters are done. Now `remind` can compare `due` with `read_until(db)` in place of the clock, and one of the rules is done without another line.
+done: `due <= read_until(db)` is the whole lesson in one condition. The deadline has passed, *and* we've looked at everything that came before it.
+@ build 40m | An answer or 30 days, whichever comes first
+Build the engine for a job that waits for a message *or* a time, and that can be put away and run again by any process.
+
+A workflow is a generator function. It yields one of these, and gets the result back:
+
+- `("do", name)`: call `actions[name]()`, once in the whole life of the job. The result is what it returned.
+- `("wait", name, seconds)`: wait for a message with that name, for so many seconds at most. The result is the message's value, or `None` if the time ran out.
+
+`advance(workflow, actions, history, messages, now)` runs the job from the top as far as it can get. It returns `("waiting", due)`, where `due` is when the wait ends, or `("finished", value)`, where `value` is what the workflow returned.
+
+- `history` is a list, and it's empty at first. Add to it and change it as you like, but only with plain data: numbers, strings, `None`, lists and dicts. Between two calls it's saved as JSON and loaded again, and nothing else is kept.
+- `messages` is a list of `(at, name, value)`, in the order in which they came, with everything up to `now`. A message counts if it came at or before the end of the wait, even if you only see it later, and even if it came before the wait began. If there are several, the first one counts.
+- The length of a wait counts from the `now` at which the job first got there.
+- Once a wait has ended, its result never changes, whatever turns up in `messages` afterwards.
+```
+def advance(workflow, actions, history, messages, now):
+-|    return "waiting", now  # <- write this part
++|    steps, result, n = workflow(), None, 0
++|    while True:
++|        try:
++|            step = steps.send(result)
++|        except StopIteration as end:
++|            return "finished", end.value
++|        kind, name = step[:2]
++|        if n == len(history):  # it's here for the first time
++|            if kind == "do":
++|                history.append({"result": actions[name]()})
++|            else:
++|                history.append({"due": now + step[2]})
++|        event = history[n]
++|        if "result" not in event:  # a wait that's still open
++|            due = event["due"]
++|            came = [value for at, called, value in messages
++|                    if called == name and at <= due]
++|            if came:
++|                event["result"] = came[0]
++|            elif now >= due:
++|                event["result"] = None
++|            else:
++|                return "waiting", due
++|        result = event["result"]
++|        n += 1
+//////
+import json
+
+DAY = 86_400
+
+
+def chase():
+    yield "do", "ask"
+    document = yield "wait", "document", 30 * DAY
+    if document is None:
+        yield "do", "remind"
+        document = yield "wait", "document", 14 * DAY
+    if document is None:
+        yield "do", "close"
+        return "closed"
+    yield "do", "thank"
+    return document
+
+
+class Job:
+    """One job, whose process never lives for longer than one call."""
+
+    def __init__(self, workflow, **answers):
+        self.workflow, self.saved, self.messages, self.did = workflow, "[]", [], []
+        self.answers = answers
+
+    def do(self, name):
+        def action():
+            self.did.append(name)
+            return self.answers.get(name)
+        return action
+
+    def at(self, day, *new):
+        self.messages += [(int(when * DAY), name, value) for when, name, value in new]
+        history = json.loads(self.saved)
+        names = ("ask", "remind", "close", "thank", "price", "pay", "refuse")
+        got = advance(self.workflow, {name: self.do(name) for name in names}, history, list(self.messages), int(day * DAY))
+        self.saved = json.dumps(history)
+        return got
+
+
+job = Job(chase)
+check("on day 0 it asks, and waits until day 30", (job.at(0), job.did), (("waiting", 30 * DAY), ["ask"]))
+check("a deploy on day 3 changes nothing", (job.at(3), job.did), (("waiting", 30 * DAY), ["ask"]))
+check("the document comes on day 12", (job.at(12, (12, "document", "a photo")), job.did), (("finished", "a photo"), ["ask", "thank"]))
+check("run again, it does nothing twice", (job.at(13), job.did), (("finished", "a photo"), ["ask", "thank"]))
+
+job = Job(chase)
+job.at(2)
+check("it began on day 2, so on day 31 it still waits", job.at(31), ("waiting", 32 * DAY))
+check("on day 32 it reminds, and waits for 14 more", (job.at(32), job.did), (("waiting", 46 * DAY), ["ask", "remind"]))
+check("a late answer is still an answer to the second wait", (job.at(40, (39, "document", "a scan")), job.did), (("finished", "a scan"), ["ask", "remind", "thank"]))
+check("and on a replay the first wait still ended with nothing", (job.at(41), job.did), (("finished", "a scan"), ["ask", "remind", "thank"]))
+
+job = Job(chase)
+job.at(0)
+check("nothing ran for 33 days, and the document came on day 29", (job.at(33, (29, "document", "a letter")), job.did), (("finished", "a letter"), ["ask", "thank"]))
+
+job = Job(chase)
+job.at(0)
+check("the same, and it came on day 31, after the end of the first wait", (job.at(33, (31, "document", "a letter")), job.did), (("finished", "a letter"), ["ask", "remind", "thank"]))
+
+job = Job(chase)
+job.at(0)
+check("a message at the last second counts", (job.at(30, (30, "document", "just")), job.did), (("finished", "just"), ["ask", "thank"]))
+
+job = Job(chase)
+job.at(0)
+check("other messages don't end the wait", job.at(5, (4, "complaint", "too slow")), ("waiting", 30 * DAY))
+check("and the first of two counts", job.at(9, (8, "document", "one"), (8.5, "document", "two")), ("finished", "one"))
+
+job = Job(chase)
+for day in (0, 30, 44):
+    got = job.at(day)
+check("no answer at all", (got, job.did), (("finished", "closed"), ["ask", "remind", "close"]))
+check("a document that comes after that changes nothing", (job.at(50, (49, "document", "late")), job.did), (("finished", "closed"), ["ask", "remind", "close"]))
+
+
+def payment():
+    price = yield "do", "price"
+    approved = yield "wait", "approved", 3 * DAY
+    if approved is False or approved is None:
+        yield "do", "refuse"
+        return approved
+    yield "do", "pay"
+    return price
+
+
+job = Job(payment, price=40)
+job.at(0)
+check("a no is an answer too, and it isn't the same as silence", (job.at(1, (1, "approved", False)), job.did), (("finished", False), ["price", "refuse"]))
+job = Job(payment, price=40)
+check("it came before the wait began", (job.at(2, (1, "approved", True)), job.did), (("finished", 40), ["price", "pay"]))
+job = Job(payment)
+job.at(0)
+check("an action may return nothing, and still runs once", (job.at(1), job.did), (("waiting", 3 * DAY), ["price"]))
+```
+hint: Start from `advance` in the chapter. A wait has two moments: when you first get there, you write down when it's due, and when it ends, you write down how it ended. Then a replay reads the second note and never looks at `messages` or the clock for it again.
+done: That's a durable timer that can be cut short. The two notes for each wait are what Temporal calls `TimerStarted` and `TimerFired`, and the message is what it calls a signal.
