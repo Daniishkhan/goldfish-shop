@@ -180,6 +180,66 @@
     "made": "e35b791526fbc6ec"
   },
   {
+    "id": "7.1",
+    "chapter": "7. It isn't finished until it says so",
+    "title": "How long is the longest good answer?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/07_it_isnt_finished_until_it_says_so/1_how_long_is_the_longest_good_answer.py",
+    "solution": "solutions/07_it_isnt_finished_until_it_says_so/1_how_long_is_the_longest_good_answer.py",
+    "hint": "Add the two numbers for the bad scan. Then work out how many tokens you get for 5 cents.",
+    "done": "Choose the limit by the longest good answer and not by the average, and count the thinking. The limit isn't there to keep answers short. It's there for the day when the model doesn't stop.",
+    "made": "1b911298930ba472"
+  },
+  {
+    "id": "7.2",
+    "chapter": "7. It isn't finished until it says so",
+    "title": "What do you do about each one?",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/07_it_isnt_finished_until_it_says_so/2_what_do_you_do_about_each_one.py",
+    "solution": "solutions/07_it_isnt_finished_until_it_says_so/2_what_do_you_do_about_each_one.py",
+    "hint": "Name what you know, and let the last line catch the rest. Which answer is safe for a stop reason that you've never seen?",
+    "done": "A list of what's bad is out of date as soon as the provider adds a reason. A list of what's good fails safely.",
+    "made": "92eb6a0be7e75aed"
+  },
+  {
+    "id": "7.3",
+    "chapter": "7. It isn't finished until it says so",
+    "title": "Put the events back together",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/07_it_isnt_finished_until_it_says_so/3_put_the_events_back_together.py",
+    "solution": "solutions/07_it_isnt_finished_until_it_says_so/3_put_the_events_back_together.py",
+    "hint": "Keep the bytes in one variable. While there's a blank line in it, cut off what comes before that and read it. Turn bytes into text only when you have a whole event.",
+    "done": "You've written the part of an SDK that everybody trusts and few have read. Bytes in, whole events out, and text only once an event is complete.",
+    "made": "e600aa668bd9607c"
+  },
+  {
+    "id": "7.4",
+    "chapter": "7. It isn't finished until it says so",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/07_it_isnt_finished_until_it_says_so/4_fix_the_pull_request.py",
+    "solution": "solutions/07_it_isnt_finished_until_it_says_so/4_fix_the_pull_request.py",
+    "hint": "Start with the two lines that decide what gets sent: what `reason` is before the stream begins, and which reasons are allowed through. Then ask what the page shows during a second try.",
+    "done": "The happy path hardly changed. What changed is what the code believes before it's been told anything: it used to assume that an answer was finished, and now it assumes that it isn't.",
+    "made": "549aca570d50ba4d"
+  },
+  {
+    "id": "7.5",
+    "chapter": "7. It isn't finished until it says so",
+    "title": "A refund of 41 instead of 4,100",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/07_it_isnt_finished_until_it_says_so/5_a_refund_of_41_instead_of_4_100.py",
+    "solution": "solutions/07_it_isnt_finished_until_it_says_so/5_a_refund_of_41_instead_of_4_100.py",
+    "hint": "Keep a dict from `index` to the id, the name and the pieces so far. Don't read any JSON until the stream is over and you know why it stopped.",
+    "done": "Every fact that you needed was in the events. The hard part is to do nothing with them until the last one says that you may.",
+    "made": "ecab37a61b85abed"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

@@ -86,14 +86,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ## Part 2. One call
 
-### 7. Why did it stop?
-*Requests, stop reasons and streaming.*
-- **Opener:** A contract summary ends in the middle of a sentence, and gets emailed to the client. The API had said `max_tokens`. Nobody read that field.
-- **Primitive:** A request as a list of messages; why it stopped, as a set of cases; reading events that arrive in pieces.
-- **Sum:** An 800-token answer at 50 tokens a second takes 16 seconds. Stream it, with the first token after 0.6 seconds, and the wait before anything appears is 27 times shorter. Nothing has got faster.
-- **Exercises:** 1. Change the limit until the answer isn't cut off. 2. Fill in what to do for each stop reason. 3. Build a reader that puts whole events back together from broken chunks.
-- **Out loud:** Which reasons can a model have for stopping, and what does your code do about each? What makes streaming harder than waiting?
-- **In the wild:** Server-sent events from most providers. Refusals, pauses and full contexts now have stop reasons of their own.
+### 7. It isn't finished until it says so
+*Stop reasons, streaming, and an answer that's still a draft.*
+- **Opener:** A contract summary ends in the middle of a sentence, and gets emailed to the client. The log says 200 OK. That day, 200 of 5,000 summaries were cut off, and the only sign was a field that the program didn't read.
+- **Primitive:** Why it stopped, as a set of cases in which only one means finished. A reader that puts events back together from broken pieces. Then the hole: in a stream the stop reason comes last, so the text is a draft until it's there. The page gets start, add, done and failed, and the email waits.
+- **Sum:** An 800-token answer, with the first token after 0.6 seconds and 50 tokens a second from then on. Streaming cuts the wait from 16.6 seconds to 0.6. The stop reason still arrives at the end, so for 96% of the time the reader is looking at words that nothing has checked.
+- **Exercises:** 1. Choose a limit by the longest good answer. 2. Fill in what to do for each stop reason. 3. Build the reader that puts whole events back together. 4. Fix the pull request from the review. 5. Build `tool_calls`, which never carries out half a request.
+- **Out loud:** A lawyer wants the summary on the screen at once, and the client gets the same one by email. How would you build it? The connection dies when 70% is on the screen: what do they see?
+- **In the wild:** `stop_reason` in the Claude API and `stopReason` in Bedrock, `finish_reason` and `status` at OpenAI, `finishReason` in Gemini. Server-sent events from most providers. A stream that ends without a reason is left to you.
 
 ### 8. A prompt is a specification
 *Rules, examples, versions and tests.*

@@ -1,0 +1,424 @@
+@ number 5m | How long is the longest good answer?
+These four summaries are all good, and the limit cuts three of them off. The limit counts everything that the model writes, and that includes the thinking that you don't see.
+
+Set `MAX_TOKENS` so that all four fit. But a model can also get stuck and repeat itself until it hits the limit, and such an answer mustn't cost more than 5 cents. The example price is $10 for a million output tokens.
+```
+-|MAX_TOKENS = 1_000  # <- change this number
++|MAX_TOKENS = 4_000  # <- change this number
+
+summaries = {  # the thinking, and then the text
+    "supply contract": (0, 800),
+    "framework agreement": (0, 1_400),
+    "lease with side letters": (600, 1_500),
+    "bad scan of a lease": (1_900, 1_650),
+}
+
+
+def stop_reason(thinking, text):
+    fits = thinking + text <= MAX_TOKENS
+    return "end_turn" if fits else "max_tokens"
+
+
+for name, (thinking, text) in summaries.items():
+    left = min(text, max(0, MAX_TOKENS - thinking))
+    print(f"{name}: {left} of {text} tokens of text,",
+          stop_reason(thinking, text))
+print(f"stuck: {MAX_TOKENS * 10 / 10_000:.1f} cents")
+//////
+cut = [name for name, parts in summaries.items()
+       if stop_reason(*parts) != "end_turn"]
+check("good summaries that are cut off", cut, [])
+check("a stuck one costs 5 cents or less", MAX_TOKENS * 10 / 10_000 <= 5, True)
+```
+hint: Add the two numbers for the bad scan. Then work out how many tokens you get for 5 cents.
+done: Choose the limit by the longest good answer and not by the average, and count the thinking. The limit isn't there to keep answers short. It's there for the day when the model doesn't stop.
+@ fill 10m | What do you do about each one?
+This function knows one way for an answer to go wrong. So refusals, pauses and broken streams all get used as if they were finished.
+
+`reason` is the stop reason, or `None` if the stream broke before there was one. `tries` is how many times you've asked so far, so it's 1 after the first answer. Return one of these:
+
+- `"use"`: the model finished.
+- `"longer"`: it reached `max_tokens`. Ask again with a higher limit, but only after the first try. If it's cut off again, it goes to a person.
+- `"again"`: the stream broke. Ask again, up to three tries. After the third, it goes to a person.
+- `"send back"`: `pause_turn`. The provider wants the reply back, so that the model can go on.
+- `"run the tool"`: `tool_use`. It's asking for a tool.
+- `"person"`: everything else. That's a refusal, a full context window, and any stop reason that doesn't exist yet.
+```
+def next_step(reason, tries):
+-|    if reason == "max_tokens":
+-|        return "again"
+-|    return "use"  # <- is it, though?
++|    if reason == "end_turn":
++|        return "use"
++|    if reason == "max_tokens" and tries == 1:
++|        return "longer"
++|    if reason is None and tries < 3:
++|        return "again"
++|    if reason == "pause_turn":
++|        return "send back"
++|    if reason == "tool_use":
++|        return "run the tool"
++|    return "person"
+//////
+for reason, tries, wanted in (
+    ("end_turn", 1, "use"),
+    ("end_turn", 3, "use"),
+    ("max_tokens", 1, "longer"),
+    ("max_tokens", 2, "person"),
+    ("max_tokens", 3, "person"),
+    (None, 1, "again"),
+    (None, 2, "again"),
+    (None, 3, "person"),
+    ("pause_turn", 1, "send back"),
+    ("pause_turn", 4, "send back"),
+    ("tool_use", 1, "run the tool"),
+    ("tool_use", 5, "run the tool"),
+    ("refusal", 1, "person"),
+    ("refusal", 2, "person"),
+    ("model_context_window_exceeded", 1, "person"),
+    ("model_context_window_exceeded", 2, "person"),
+    ("invented_next_year", 1, "person"),
+    ("end_turn_early", 1, "person"),
+):
+    check(f"{reason}, after {tries}", next_step(reason, tries), wanted)
+```
+hint: Name what you know, and let the last line catch the rest. Which answer is safe for a stop reason that you've never seen?
+done: A list of what's bad is out of date as soon as the provider adds a reason. A list of what's good fails safely.
+@ fill 20m | Put the events back together
+Write `events(chunks)`. `chunks` gives you bytes, cut wherever the network liked. Yield each event as soon as it's whole.
+
+- An event ends with a blank line, so with `b"\n\n"`. This server only ever ends its lines with `\n`.
+- The line that starts with `data: ` holds the event, as JSON. Yield it as a Python value.
+- An event also has a line like `event: ping`, and there may be comments, which start with a colon. Skip both. A block without a `data: ` line yields nothing.
+- If the stream ends in the middle of an event, throw that piece away.
+
+A cut can come anywhere: inside a word, inside a `€`, or between the two `\n`. And the model may write any character. One of them is `\u2028`, which Python's `str.splitlines()` takes for the end of a line. The server doesn't.
+```
+import json
+
+
+def events(chunks):
+-|    for chunk in chunks:  # <- write this part
+-|        for line in chunk.decode().splitlines():
+-|            if line.startswith("data: "):
+-|                yield json.loads(line[6:])
++|    waiting = b""
++|    for chunk in chunks:
++|        waiting += chunk
++|        while b"\n\n" in waiting:
++|            whole, waiting = waiting.split(b"\n\n", 1)
++|            for line in whole.decode().split("\n"):
++|                if line.startswith("data: "):
++|                    yield json.loads(line[6:])
+//////
+def frame(value, name="content_block_delta"):
+    return f"event: {name}\ndata: {json.dumps(value, ensure_ascii=False)}\n\n".encode()
+
+
+def cut(wire, size):
+    return [wire[i:i + size] for i in range(0, len(wire), size)]
+
+
+def read(chunks):
+    try:
+        return list(events(iter(chunks)))
+    except (ValueError, UnicodeError) as error:
+        return f"{type(error).__name__}: {error}"
+
+
+said = [{"text": "The fee is €4,100"}, {"type": "ping"}, {"text": "كل شهر"}, {"text": "data: one\n\ndata: two"}]
+wire = b"".join(frame(value) for value in said)
+check("one event in one piece", read([frame(said[0])]), said[:1])
+check("four events in one piece", read([wire]), said)
+for size in (1, 2, 3, 7, 50):
+    check(f"pieces of {size}", read(cut(wire, size)), said)
+
+odd = [{"text": "clause 4\u2028clause 5"}, {"text": "and\u0085on"}]
+check("characters that only look like a new line", read([b"".join(map(frame, odd))]), odd)
+check("comments, and an event with no data", read([b": still here\n\nevent: ping\n\n" + frame(said[0])]), said[:1])
+check("it breaks in the middle of the second event", read([frame(said[0]) + frame(said[2])[:-9]]), said[:1])
+check("it breaks between the two line ends", read([frame(said[0]) + frame(said[2])[:-1]]), said[:1])
+
+taken = []
+
+
+def network():
+    for n, piece in enumerate((frame(said[0]) + frame(said[1])[:5], frame(said[1])[5:])):
+        taken.append(n)
+        yield piece
+
+
+first = next(iter(events(network())), None)
+check("the first event is there before the second piece", (first, taken), (said[0], [0]))
+```
+hint: Keep the bytes in one variable. While there's a blank line in it, cut off what comes before that and read it. Turn bytes into text only when you have a whole event.
+done: You've written the part of an SDK that everybody trusts and few have read. Bytes in, whole events out, and text only once an event is complete.
+@ bug 30m | Fix the pull request
+This is the summary service from "Read this code". On short contracts and a good connection it works, and the checks below have neither.
+
+You're given:
+
+- `model.stream(text, limit)` gives you events, one after another. Words come in a `content_block_delta`, and the stop reason in a `message_delta`. There can be others, like a `ping` or an `error`, and all of them can be skipped. A stream can break in two ways: it raises `ConnectionError`, or it ends without a stop reason.
+- `page.start()` clears the page and marks it as a draft. `page.add(words)` adds words. `page.done()` says that it's finished, and `page.failed(why)` says that it isn't going to be. After a refusal, it also takes the text away.
+- `missing(text)` lists the headings that a summary hasn't got.
+
+What it should do:
+
+- Give every call a limit of 4,000.
+- A broken stream gets another try, up to three in all, and each try starts with a clean page. Nothing else gets another try: with this much room, a cut goes to a person. (Leave out the wait between tries.)
+- Send the email only if the stop reason is `end_turn` and no heading is missing. Then call `page.done()` and return the text.
+- Otherwise call `page.failed(why)` and return `None`. `why` is the stop reason, or `"broken"` after three broken streams, or `"missing"` if it finished without all its headings.
+- Call `log.add(contract.id, why)` once for each contract. For one that went well, `why` is `"end_turn"`.
+```
+def summarise(contract, model, page, mail, log):
+-|    page.start()
+-|    for attempt in range(3):
+-|        text, reason = "", "end_turn"
+-|        try:
+-|            for event in model.stream(contract.text, 1000):
+-|                if event["type"] == "content_block_delta":
+-|                    text += event["delta"]["text"]
+-|                    page.add(event["delta"]["text"])
+-|                elif event["type"] == "message_delta":
+-|                    reason = event["delta"]["stop_reason"]
+-|                # anything else, like a ping: skip it
+-|        except ConnectionError:
+-|            continue
+-|        if reason == "max_tokens":
+-|            continue  # it was cut off, so ask again
+-|        mail.send(contract.client, text)
+-|        page.done()
+-|        log.add(contract.id, "ok")
+-|        return text
+-|    log.add(contract.id, "failed")
++|    for attempt in range(3):
++|        page.start()
++|        text, reason = "", None
++|        try:
++|            for event in model.stream(contract.text, 4000):
++|                if event["type"] == "content_block_delta":
++|                    text += event["delta"]["text"]
++|                    page.add(event["delta"]["text"])
++|                elif event["type"] == "message_delta":
++|                    reason = event["delta"]["stop_reason"]
++|                # anything else, like a ping: skip it
++|        except ConnectionError:
++|            pass  # there's no stop reason, so it's broken
++|        if reason is not None:
++|            break
++|    why = reason or "broken"
++|    if why == "end_turn" and missing(text):
++|        why = "missing"
++|    log.add(contract.id, why)
++|    if why != "end_turn":
++|        page.failed(why)
++|        return None
++|    mail.send(contract.client, text)
++|    page.done()
++|    return text
+//////
+HEADINGS = ("Parties", "Term", "Payment", "Termination", "Liability", "Law")
+
+
+def missing(text):
+    """The headings that a summary hasn't got."""
+    return [h for h in HEADINGS if f"{h}: " not in text]
+
+
+class Contract:
+    id, client, text = 812, "client@example.com", "the contract"
+
+
+class Page:
+    def __init__(self):
+        self.text, self.state, self.drafts = "", "empty", []
+
+    def start(self):
+        self.text, self.state = "", "draft"
+
+    def add(self, words):
+        self.text += words
+        self.drafts.append(self.state)
+
+    def done(self):
+        self.state = "done"
+
+    def failed(self, why):
+        self.state = f"failed: {why}"
+        if why == "refusal":
+            self.text = ""
+
+
+class Mail(list):
+    def send(self, to, text):
+        self.append((to, text))
+
+
+class Log(list):
+    def add(self, id, why):
+        self.append((id, why))
+
+
+class Model:
+    """Follows a script: a list of streams, one for each time it's asked."""
+
+    def __init__(self, page, *streams):
+        self.page, self.streams, self.limits, self.live = page, list(streams), [], []
+
+    def stream(self, text, limit):
+        self.limits.append(limit)
+        for item in self.streams.pop(0):
+            if item is ConnectionError:
+                raise ConnectionError("the connection dropped")
+            yield item
+            if item["type"] == "content_block_delta":  # was it shown at once?
+                self.live.append(self.page.text.endswith(item["delta"]["text"]))
+
+
+def words(text):
+    return {"type": "content_block_delta", "delta": {"type": "text_delta", "text": text}}
+
+
+def stop(reason):
+    return [{"type": "message_delta", "delta": {"stop_reason": reason}}, {"type": "message_stop"}]
+
+
+START, PING = {"type": "message_start"}, {"type": "ping"}
+ERROR = {"type": "error", "error": {"type": "overloaded_error"}}
+GOOD = "".join(f"{h}: as agreed.\n" for h in HEADINGS)
+HALF = GOOD[:70]
+whole = [START, words(GOOD[:30]), PING, words(GOOD[30:])] + stop("end_turn")
+half = [START, words(HALF)]
+
+
+def run(*streams):
+    page, mail, log = Page(), Mail(), Log()
+    model = Model(page, *streams)
+    try:
+        got = summarise(Contract, model, page, mail, log)
+    except (ConnectionError, IndexError) as error:
+        got = f"raised {type(error).__name__}"
+    return {"returned": got, "page": page.text, "state": page.state, "mail": list(mail), "log": list(log),
+            "asked": len(model.limits), "limits": set(model.limits), "live": all(model.live), "drafts": set(page.drafts)}
+
+
+def look(result, *keys):
+    return {key: result[key] for key in keys}
+
+
+good = {"returned": GOOD, "page": GOOD, "state": "done", "mail": [("client@example.com", GOOD)], "log": [(812, "end_turn")]}
+
+
+def bad(why, page=HALF):
+    return {"returned": None, "page": page, "state": f"failed: {why}", "mail": [], "log": [(812, why)]}
+
+
+got = run(whole)
+check("a good summary", look(got, *good), good)
+check("asked once, with room for 4,000", look(got, "asked", "limits"), {"asked": 1, "limits": {4000}})
+check("the words were shown as they came, as a draft", look(got, "live", "drafts"), {"live": True, "drafts": {"draft"}})
+for name, broken in (("it raises", half + [ConnectionError]), ("it ends early", half), ("an error arrives", half + [ERROR])):
+    got = run(broken, whole)
+    check(f"{name}, and the second try is good", look(got, *good, "asked"), {**good, "asked": 2})
+got = run(half, half + [ConnectionError], whole)
+check("two broken, and the third is good", look(got, *good, "asked"), {**good, "asked": 3})
+got = run(half, half + [ERROR], half + [ConnectionError], whole)
+check("three broken", look(got, *good, "asked"), {**bad("broken"), "asked": 3})
+for reason in ("max_tokens", "refusal", "model_context_window_exceeded", "pause_turn", "invented_next_year"):
+    got = run(half + stop(reason), whole)
+    check(f"{reason}: no email, and no second try", look(got, *good, "asked"), {**bad(reason, "" if reason == "refusal" else HALF), "asked": 1})
+got = run(half, half + stop("refusal"), whole)
+check("broken, and then refused", look(got, *good, "asked"), {**bad("refusal", ""), "asked": 2})
+short = GOOD.replace("Law: as agreed.\n", "")
+got = run([words(short)] + stop("end_turn"), whole)
+check("finished, with a heading missing", look(got, *good, "asked"), {**bad("missing", short), "asked": 1})
+got = run([words(GOOD)] + stop("max_tokens"), whole)
+check("every heading is there, and it was still cut off", look(got, *good, "asked"), {**bad("max_tokens", GOOD), "asked": 1})
+```
+hint: Start with the two lines that decide what gets sent: what `reason` is before the stream begins, and which reasons are allowed through. Then ask what the page shows during a second try.
+done: The happy path hardly changed. What changed is what the code believes before it's been told anything: it used to assume that an answer was finished, and now it assumes that it isn't.
+@ build 30m | A refund of 41 instead of 4,100
+An answer can also be a request to do something. Here the model asks for a refund, and the request streams in as pieces of JSON. Write `tool_calls(events)`, which returns the calls that are safe to run, as a list of `(id, name, input)` in the order in which they started.
+
+These are the events, in the shape that the Claude API gives them:
+
+- `content_block_start` opens a block. It has an `index`, and a `content_block` with a `type`. If that's `tool_use`, it also has an `id` and a `name`. A text block has neither.
+- `content_block_delta` has the `index` of its block and a `delta`. In a tool call, `delta["type"]` is `input_json_delta`, and `delta["partial_json"]` is the next piece of the input. Join the pieces, and then read them as JSON. In a text block it's a `text_delta`.
+- `message_delta` has `event["delta"]["stop_reason"]`.
+
+If a tool needs no input, its pieces join up to `""`, and that means `{}`. Skip every other type of event.
+
+Return the calls only if the stop reason is `tool_use`. For every other one, and if the stream ends without any, return `[]`, even if a call looks whole.
+```
+import json
+
+
+def tool_calls(events):
+-|    return []  # <- write this part
++|    calls, reason = {}, None
++|    for event in events:
++|        kind, at = event["type"], event.get("index")
++|        if kind == "content_block_start":
++|            block = event["content_block"]
++|            if block["type"] == "tool_use":
++|                calls[at] = [block["id"], block["name"], ""]
++|        elif kind == "content_block_delta":
++|            delta = event["delta"]
++|            if delta["type"] == "input_json_delta":
++|                calls[at][2] += delta["partial_json"]
++|        elif kind == "message_delta":
++|            reason = event["delta"]["stop_reason"]
++|    if reason != "tool_use":
++|        return []
++|    return [(id, name, json.loads(pieces or "{}"))
++|            for id, name, pieces in calls.values()]
+//////
+def text(index, *pieces):
+    yield {"type": "content_block_start", "index": index, "content_block": {"type": "text", "text": ""}}
+    for piece in pieces:
+        yield {"type": "content_block_delta", "index": index, "delta": {"type": "text_delta", "text": piece}}
+    yield {"type": "content_block_stop", "index": index}
+
+
+def tool(index, id, name, *pieces, closed=True):
+    yield {"type": "content_block_start", "index": index, "content_block": {"type": "tool_use", "id": id, "name": name, "input": {}}}
+    for piece in pieces:
+        yield {"type": "content_block_delta", "index": index, "delta": {"type": "input_json_delta", "partial_json": piece}}
+    if closed:
+        yield {"type": "content_block_stop", "index": index}
+
+
+def stop(reason):
+    return [{"type": "message_delta", "delta": {"stop_reason": reason}}, {"type": "message_stop"}]
+
+
+def run(*parts):
+    stream = [{"type": "message_start", "message": {"stop_reason": None}}, {"type": "ping"}]
+    for part in parts:
+        stream += part
+    try:
+        return tool_calls(iter(stream))
+    except (ValueError, KeyError) as error:
+        return f"{type(error).__name__}: {error}"
+
+
+pieces = ("", '{"order": 812, ', '"amount": 41', "00}")
+refund = ("call_1", "refund", {"order": 812, "amount": 4100})
+check("one refund", run(tool(0, "call_1", "refund", *pieces), stop("tool_use")), [refund])
+check("some words first", run(text(0, "I'll refund ", "that."), tool(1, "call_1", "refund", *pieces), stop("tool_use")), [refund])
+check("cut off in the middle of the amount", run(tool(0, "call_1", "refund", *pieces[:3], closed=False), stop("max_tokens")), [])
+check("cut off just after a whole call", run(tool(0, "call_1", "refund", *pieces), stop("max_tokens")), [])
+check("refused after a whole call", run(tool(0, "call_1", "refund", *pieces), stop("refusal")), [])
+check("the stream breaks after a whole call", run(tool(0, "call_1", "refund", *pieces)), [])
+check("the stream breaks in the middle of one", run(tool(0, "call_1", "refund", *pieces[:3], closed=False)), [])
+check("a tool that needs no input", run(tool(0, "call_7", "list_orders", ""), stop("tool_use")), [("call_7", "list_orders", {})])
+check("no pieces at all", run(tool(0, "call_7", "list_orders"), stop("tool_use")), [("call_7", "list_orders", {})])
+two = run(tool(0, "call_1", "refund", *pieces), text(1, "And "), tool(2, "call_2", "refund", '{"order": 9, "amount"', ": 5}"), stop("tool_use"))
+check("two refunds, with the same name", two, [refund, ("call_2", "refund", {"order": 9, "amount": 5})])
+one, other = list(tool(0, "call_1", "refund", *pieces)), list(tool(1, "call_2", "email", '{"to": ', '"a@example.com"}'))
+mixed = [one[0], other[0], *one[1:4], other[1], one[4], other[2], other[3], one[5]]
+check("pieces of two calls, mixed up", run(mixed, stop("tool_use")), [refund, ("call_2", "email", {"to": "a@example.com"})])
+check("only words", run(text(0, "Done."), stop("end_turn")), [])
+```
+hint: Keep a dict from `index` to the id, the name and the pieces so far. Don't read any JSON until the stream is over and you know why it stopped.
+done: Every fact that you needed was in the events. The hard part is to do nothing with them until the last one says that you may.
