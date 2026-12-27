@@ -1812,6 +1812,78 @@
     "made": "e041293e867ca2ef"
   },
   {
+    "id": "31.1",
+    "chapter": "31. Same code, same decisions",
+    "title": "The test that never replays",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/31_same_code_same_decisions/1_the_test_that_never_replays.py",
+    "solution": "solutions/31_same_code_same_decisions/1_the_test_that_never_replays.py",
+    "hint": "How many of the three can stay in memory, if all three have to be replayed?",
+    "done": "A quick test never replays, so it can't find this kind of bug. In Temporal's Python SDK the setting is `max_cached_workflows`, and it's 1,000 unless you change it. Set it to 0 in tests.",
+    "made": "74623d4b9fa78ae4"
+  },
+  {
+    "id": "31.2",
+    "chapter": "31. Same code, same decisions",
+    "title": "Two wrong clocks",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/31_same_code_same_decisions/2_two_wrong_clocks.py",
+    "solution": "solutions/31_same_code_same_decisions/2_two_wrong_clocks.py",
+    "hint": "Which line runs just before the money is sent? That's where you want the time, both parts of it. If you read it any earlier, a slow manager makes it wrong. Any later, and the bank does.",
+    "done": "A safe clock isn't enough by itself. It gives the time of the last result, so it also matters where you ask.",
+    "made": "7741b7ee2600940a"
+  },
+  {
+    "id": "31.3",
+    "chapter": "31. Same code, same decisions",
+    "title": "The check that stops",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/31_same_code_same_decisions/3_the_check_that_stops.py",
+    "solution": "solutions/31_same_code_same_decisions/3_the_check_that_stops.py",
+    "hint": "`job.send(result)` gives you the next name, and the first time you send `None`. It raises `StopIteration` when the code ends. Go round once more than there are steps in the history, because the last round is the one that finds out what comes next.",
+    "done": "Three ways to disagree: another step, no step, and the one that this check can't see, which is the same step with another amount.",
+    "made": "a6e7ebc10de588b0"
+  },
+  {
+    "id": "31.4",
+    "chapter": "31. Same code, same decisions",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/31_same_code_same_decisions/4_fix_the_pull_request.py",
+    "solution": "solutions/31_same_code_same_decisions/4_fix_the_pull_request.py",
+    "hint": "Go line by line and ask: if this ran again tonight, could it come out differently? If it's a clock, a random ID or a log line, the job has a safe one. If it's the outside world, `yield` it. Then look at the loop: a set has no order that you can count on, and `sorted` gives it one.",
+    "done": "Six changes, and one question found them all. The sum in the middle could stay as it was, because everything that goes into it is in the history now.",
+    "made": "2ee686ffe27c3642"
+  },
+  {
+    "id": "31.5",
+    "chapter": "31. Same code, same decisions",
+    "title": "What does the real engine notice?",
+    "kind": "fill",
+    "local": true,
+    "file": "exercises/31_same_code_same_decisions/5_what_does_the_real_engine_notice.py",
+    "solution": "solutions/31_same_code_same_decisions/5_what_does_the_real_engine_notice.py",
+    "hint": "It compares the kind of step and its name, in order, as far as the history goes. It doesn't look at what goes into a step, or at anything that comes after the end of the history.",
+    "done": "Three of the eight pass, and the first is the dangerous one. The check protects the order of the steps, and what's in them is up to you.",
+    "made": "7020d42144c1f8e8"
+  },
+  {
+    "id": "31.6",
+    "chapter": "31. Same code, same decisions",
+    "title": "Run it again in another world",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/31_same_code_same_decisions/6_run_it_again_in_another_world.py",
+    "solution": "solutions/31_same_code_same_decisions/6_run_it_again_in_another_world.py",
+    "hint": "It's exercise 31.3 with a list in place of an error. Compare the names first, and the details only when the names agree. After the loop, send the last result and see whether the code asks for more.",
+    "done": "One finished job and two or three other worlds, and you'd have known both bugs before they shipped. The engine's own check finds one of them, and only on the day that it happens.",
+    "made": "3b48c6d58af283c8"
+  },
+  {
     "id": "32.1",
     "chapter": "32. A timeout isn't a no",
     "title": "How many tries is a night?",

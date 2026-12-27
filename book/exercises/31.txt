@@ -1,0 +1,671 @@
+@ number 5m | The test that never replays
+This test starts three refunds in the morning, waits for the bank's report at 18:00, and passes. The bug is in there all the same. The engine keeps up to `KEEP` running jobs in memory, and a job that's in memory never has to be replayed. When there's no room, the job that has waited longest is thrown out first.
+
+Set `KEEP` so that the test replays all three jobs, and so finds the bug in all three.
+```
+-|KEEP = 1000  # <- change this number
++|KEEP = 0  # <- change this number
+
+
+def refund(now):  # the chapter's first one, wrong clock and all
+    if now() < 12:
+        yield "pay_today"
+    else:
+        yield "pay_tomorrow"
+    yield "bank_report"
+    yield "letter"
+//////
+def healthy(now):
+    yield "pay_today"
+    yield "bank_report"
+    yield "letter"
+
+
+def test(workflow):
+    hour, memory, histories = 9, {}, {}
+    for id in (812, 813, 814):  # at 9, 10 and 11
+        memory[id] = workflow(lambda: hour)
+        histories[id] = [next(memory[id])]
+        memory[id].send("ok")  # and now it waits for the bank
+        while len(memory) > max(KEEP, 0):
+            memory.pop(next(iter(memory)))
+        hour += 1
+    hour, replayed, caught = 18, 0, 0
+    for id, history in histories.items():
+        if id not in memory:  # so it's run again from the top
+            replayed += 1
+            caught += next(workflow(lambda: hour)) != history[0]
+    return replayed, caught
+
+
+replayed, caught = test(refund)
+print("replayed:", replayed, "  caught:", caught)
+check("KEEP is a number of jobs", KEEP >= 0, True)
+check("jobs that were replayed", replayed, 3)
+check("jobs in which the test found the bug", caught, 3)
+check("and it finds nothing wrong with a healthy workflow", test(healthy), (3, 0))
+```
+hint: How many of the three can stay in memory, if all three have to be replayed?
+done: A quick test never replays, so it can't find this kind of bug. In Temporal's Python SDK the setting is `max_cached_workflows`, and it's 1,000 unless you change it. Set it to 0 in tests.
+@ bug 10m | Two wrong clocks
+A refund of $500 or more waits for a manager first. This workflow asks the machine's clock twice, so a replay can take the other branch, or put another day in the letter.
+
+`job.hour()` and `job.day()` give the time from the history: when the last result came back. They move on only when the workflow gets a result.
+
+- The bank's rule is about the moment when the money is sent: before 12, `pay_today`, and otherwise `pay_tomorrow`.
+- The letter has to give the day on which the money was sent, and not the day of the bank's report.
+```
+def refund(job):
+    amount = yield "look_up", ""
+    if amount >= 500:
+        yield "approval", f"${amount}"
+-|    if clock.hour() < 12:
++|    hour, day = job.hour(), job.day()
++|    if hour < 12:
+        yield "pay_today", f"${amount}"
+    else:
+        yield "pay_tomorrow", f"${amount}"
+    yield "bank_report", ""
+-|    yield "letter", f"Sent on day {clock.day()}."
++|    yield "letter", f"Sent on day {day}."
+//////
+class Clock:
+    """Hours since the start of day 0."""
+
+    def __init__(self, at):
+        self.at = at
+
+    def hour(self):
+        return self.at % 24
+
+    def day(self):
+        return self.at // 24
+
+
+clock = Clock(0)  # the machine's own
+
+
+def run(history, start, results, until):
+    """One life of the job: from the top, up to the first result that hasn't come yet."""
+    clock.at, job = until, Clock(start)
+    steps, result = refund(job), None
+    for at in range(20):
+        try:
+            name, detail = steps.send(result)
+        except StopIteration:
+            return "finished"
+        if at == len(history):
+            when, answer = results.get(name, (0, "ok"))
+            if when > until:
+                return "waiting"
+            history.append((max(when, job.at), name, detail, answer))
+        job.at, was, old, result = history[at]
+        if (name, detail) != (was, old):
+            return f"stopped: the history has {was} {old!r}, and the code asked for {name} {detail!r}"
+    return "it never ends"
+
+
+def lives(start, amount, bank, approval=0):
+    """A new worker after every hour, and one that comes a week later."""
+    history, results = [], {"look_up": (start, amount), "approval": (approval, "yes"), "bank_report": (bank, "ok")}
+    for until in [*range(start, bank + 3), bank + 7 * 24 + 15]:
+        how = run(history, start, results, until)
+        if how.startswith("stopped"):
+            return how
+    return [f"{name} {detail}".strip() for _, name, detail, _ in history if name not in ("look_up", "bank_report")]
+
+
+check("$72, asked for at 9, and the bank reports at 18", lives(9, 72, 18), ["pay_today $72", "letter Sent on day 0."])
+check("$72, asked for at 14, and the bank reports the next day", lives(14, 72, 42), ["pay_tomorrow $72", "letter Sent on day 0."])
+check("$600, asked for at 9, and approved at 15", lives(9, 600, 42, 15), ["approval $600", "pay_tomorrow $600", "letter Sent on day 0."])
+check("$600, asked for at 15, and approved at 10 the next day", lives(15, 600, 42, 34), ["approval $600", "pay_today $600", "letter Sent on day 1."])
+check("$500 exactly, approved within the hour", lives(11, 500, 18, 11), ["approval $500", "pay_today $500", "letter Sent on day 0."])
+```
+hint: Which line runs just before the money is sent? That's where you want the time, both parts of it. If you read it any earlier, a slow manager makes it wrong. Any later, and the bank does.
+done: A safe clock isn't enough by itself. It gives the time of the last result, so it also matters where you ask.
+@ fill 20m | The check that stops
+Write `replay(workflow, history)`, the check that this whole chapter leans on. `workflow()` gives you a generator that yields the name of each step it wants. `history` is a list of `(name, result)`.
+
+Run the workflow from the top and hand it the recorded results, one by one.
+
+- When the history is used up, return the name of the next step that the code asks for. If the code has ended instead, return `None`.
+- If the code asks for another step than the one in the history, raise `NonDeterminism` with this text: `step 1: the history has refund, the code asked for email`. Steps count from 1.
+- If the code ends while there's still a step in the history, raise it with: `step 2: the history has email, the code had finished`.
+```
+class NonDeterminism(Exception):
+    pass
+
+
+def replay(workflow, history):
+-|    return None  # <- write this part
++|    job, result = workflow(), None
++|    for at in range(len(history) + 1):
++|        try:
++|            name = job.send(result)
++|        except StopIteration:
++|            name = None
++|        if at == len(history):
++|            return name
++|        was, result = history[at]
++|        if name is None:
++|            raise NonDeterminism(f"step {at + 1}: the history "
++|                f"has {was}, the code had finished")
++|        if name != was:
++|            raise NonDeterminism(f"step {at + 1}: the history "
++|                f"has {was}, the code asked for {name}")
+//////
+def refund():
+    order = yield "look_up"
+    paid = yield "refund"
+    if paid == "too much":
+        yield "manager"
+    yield "email"
+    return order
+
+
+def email_first():
+    yield "look_up"
+    yield "email"
+    yield "refund"
+
+
+def shorter():
+    yield "look_up"
+    yield "refund"
+
+
+def empty():
+    return
+    yield
+
+
+def attempt(workflow, *history):
+    try:
+        return replay(workflow, list(history))
+    except NonDeterminism as error:
+        return str(error)
+
+
+LOOKED, PAID, MAILED = ("look_up", {"price": 80}), ("refund", "ok"), ("email", None)
+check("a new job asks for", attempt(refund), "look_up")
+check("after one step it asks for", attempt(refund, LOOKED), "refund")
+check("after two", attempt(refund, LOOKED, PAID), "email")
+check("the code gets the recorded result, and takes the branch for it", attempt(refund, LOOKED, ("refund", "too much")), "manager")
+check("and goes on from there", attempt(refund, LOOKED, ("refund", "too much"), ("manager", "ok")), "email")
+check("a job that has ended", attempt(refund, LOOKED, PAID, MAILED), None)
+check("a workflow with no steps at all", attempt(empty), None)
+check("the code asks for another step", attempt(email_first, LOOKED, PAID), "step 2: the history has refund, the code asked for email")
+check("right at the start", attempt(refund, PAID, LOOKED), "step 1: the history has refund, the code asked for look_up")
+check("the last step in the history counts too", attempt(shorter, LOOKED, MAILED), "step 2: the history has email, the code asked for refund")
+check("the code has fewer steps than the history", attempt(shorter, LOOKED, PAID, MAILED), "step 3: the history has email, the code had finished")
+check("and none at all", attempt(empty, LOOKED), "step 1: the history has look_up, the code had finished")
+history = [LOOKED, PAID]
+replay(refund, history)
+check("the history is still as it was", history, [LOOKED, PAID])
+```
+hint: `job.send(result)` gives you the next name, and the first time you send `None`. It raises `StopIteration` when the code ends. Go round once more than there are steps in the history, because the last round is the one that finds out what comes next.
+done: Three ways to disagree: another step, no step, and the one that this check can't see, which is the same step with another amount.
+@ bug 30m | Fix the pull request
+This is the workflow from "Read this code". Fix all of it, with the two things that could have waited.
+
+The engine replays it from the top at every step, so each of these happens in every test: the hour changes, finance changes the fee, the model gives another answer, and sets come out in another order. The engine looks at names only, as Temporal does. The checks look at the details as well.
+
+What you can use, and what each one gives back:
+
+- `job.uuid4()`, an ID that's the same in each replay, `job.hour()`, the hour from the history, and `job.log(text)`, which keeps quiet in a replay
+- `yield "ask_model", message` gives the reason: `"broken"` or `"changed my mind"`
+- `yield "read_fee", ""` gives the fee today, in percent
+- `yield "bank_report", key` gives the amount that really arrived, as a number. The letter should say that one.
+- `yield "tell", team` tells one team. Each team in the list is told once, in any order that stays the same.
+
+The bank's rule is still about the moment when the money is sent.
+
+`clock`, `settings` and `model` are the machine's clock, the settings that finance can change, and the model. A workflow shouldn't touch any of them.
+```
+-|from uuid import uuid4
+-|
+-|
+def refund(job, order):
+-|    key = str(uuid4())
+-|    print("refund started:", order["id"])
+-|    reason = model.ask(order["message"])
+-|    fee = 0 if reason == "broken" else settings["fee"]
++|    key = job.uuid4()
++|    job.log(f"refund started: {order['id']}")
++|    reason = yield "ask_model", order["message"]
++|    fee = yield "read_fee", ""
++|    if reason == "broken":
++|        fee = 0
+    amount = order["price"] * (100 - fee) // 100
+-|    if clock.hour() < 12:
++|    if job.hour() < 12:
+        yield "pay_today", (key, amount)
+    else:
+        yield "pay_tomorrow", (key, amount)
+    if reason == "broken":
+-|        for team in set(order["teams"]):  # each one once
++|        for team in sorted(set(order["teams"])):
+            yield "tell", team
+-|    yield "bank_report", key
+-|    yield "letter", f"We have paid you ${amount}."
++|    paid = yield "bank_report", key
++|    yield "letter", f"We have paid you ${paid}."
+//////
+import contextlib
+import io
+import random
+import uuid
+import zlib
+
+
+class Team(str):
+    """Its hash changes from one process to the next, as it does for any string in Python. So sets change their order."""
+
+    process = 0
+    __eq__, __lt__ = str.__eq__, str.__lt__
+
+    def __hash__(self):
+        return zlib.crc32(f"{Team.process} {str(self)}".encode())
+
+
+class Machine:
+    at = 0
+
+    def hour(self):
+        return self.at % 24
+
+
+class Model:
+    def __init__(self, first):
+        self.answers, self.calls = [first, "broken" if first != "broken" else "changed my mind"], 0
+
+    def ask(self, message):
+        self.calls += 1
+        return self.answers[(self.calls - 1) % 2]
+
+
+class Job:
+    def __init__(self, id, start):
+        self.at, self.dice, self.replaying, self.lines = start, random.Random(id), True, []
+
+    def hour(self):
+        return self.at % 24
+
+    def uuid4(self):
+        return str(uuid.UUID(int=self.dice.getrandbits(128), version=4))
+
+    def log(self, text):
+        if not self.replaying:
+            self.lines.append(text)
+
+
+class Bank:
+    def __init__(self, keeps=0):
+        self.paid, self.keeps = {}, keeps
+
+    def pay(self, key, amount):
+        self.paid[key] = amount - self.keeps
+
+
+clock, settings, model = Machine(), {"fee": 10}, Model("broken")
+
+
+def life(history, id, order, bank, start):
+    """One worker's run, from the top to the next step that has no result yet. It does one new step at most."""
+    job, result, lines = Job(id, start), None, []
+    job.replaying, job.lines = bool(history), order["log"]
+    steps = refund(job, order)
+    for at in range(40):
+        try:
+            name, detail = steps.send(result)
+        except StopIteration:
+            return "finished"
+        if at < len(history):
+            job.at, was, _, result = history[at]
+            job.replaying = at + 1 < len(history)
+            if name != was:
+                return f"stopped: the history has {was}, and the code asked for {name}"
+            continue
+        if name == "ask_model":
+            result = model.ask(detail)
+        elif name == "read_fee":
+            result = settings["fee"]
+        elif name in ("pay_today", "pay_tomorrow"):
+            result = bank.pay(*detail) or "ok"
+        elif name == "bank_report":
+            result = bank.paid.get(detail)
+            if result is None:
+                return "waiting for a payment that the bank has never heard of"
+        else:
+            result = "ok"
+        history.append((clock.at, name, detail, result))
+        return "one step more"
+    return "it never ends"
+
+
+def details(history, id, order, start):
+    """What the engine doesn't look at: does a replay ask for the same steps with the same details?"""
+    job, result, different = Job(id, start), None, []
+    steps = refund(job, order)
+    for at, was, old, answer in history:
+        name, detail = steps.send(result)
+        job.at, result = at, answer
+        if (name, detail) != (was, old):
+            different.append(f"{was} {old!r} became {name} {detail!r}")
+    return different
+
+
+def whole_job(reason, price=80, start=9, teams=("warehouse", "quality"), id="refund-812", keeps=0):
+    global model
+    order = {"id": id[-3:], "message": "It rattles.", "price": price, "teams": [Team(t) for t in teams], "log": []}
+    history, bank, out = [], Bank(keeps), io.StringIO()
+    model, settings["fee"], how = Model(reason), 10, ""
+    with contextlib.redirect_stdout(out):
+        for n in range(40):
+            clock.at, settings["fee"], Team.process = start + 2 * n, 10 + n, n
+            how = life(history, id, order, bank, start)
+            if how != "one step more":
+                break
+        asked = model.calls
+        quiet = []
+        if how == "finished":
+            for n in range(6):
+                clock.at, settings["fee"], Team.process = 100 + 7 * n, 50 + n, 50 + n
+                quiet += details(history, id, order, start)
+    return {"how": how, "steps": [(name, detail) for _, name, detail, _ in history], "history": history, "asked": asked, "quiet": quiet, "log": order["log"], "out": out.getvalue(), "order": order}
+
+
+def fee_read(got):
+    return next((result for _, name, _, result in got["history"] if name == "read_fee"), 0)
+
+
+def said(got, name):
+    return [detail for step, detail in got["steps"] if step == name]
+
+
+got = whole_job("changed my mind")
+check("a customer who changed their mind: the job", got["how"], "finished")
+check("the model was asked this many times", got["asked"], 1)
+paid = [detail for step, detail in got["steps"] if step.startswith("pay_")]
+check("the bank was asked to pay once", len(paid), 1)
+check("the price less the fee that was read", paid[0][1], 80 * (100 - fee_read(got)) // 100)
+check("a replay asks for the same steps, with the same details", got["quiet"][:1], [])
+check("the letter", said(got, "letter"), [f"We have paid you ${paid[0][1]}."])
+check("the log has one line for this job", len(got["log"]), 1)
+check("and nothing goes straight to the screen", got["out"], "")
+check("no teams are told", said(got, "tell"), [])
+
+teams = ("warehouse", "quality", "carrier", "warehouse", "toys", "safety")
+got = whole_job("broken", teams=teams)
+check("a broken toy, and five teams to tell: the job", got["how"], "finished")
+paid = [detail for step, detail in got["steps"] if step.startswith("pay_")]
+check("there's no fee", paid[0][1], 80)
+check("each team is told once", sorted(map(str, said(got, "tell"))), sorted(set(teams)))
+check("a replay asks for the same steps, with the same details", got["quiet"][:1], [])
+
+got = whole_job("broken", keeps=2)
+check("the bank kept $2 for itself, so the letter says", said(got, "letter"), ["We have paid you $78."])
+
+for start in (10, 20):
+    got = whole_job("changed my mind", start=start)
+    hour = start
+    for at, name, _, _ in got["history"]:
+        if name.startswith("pay_"):
+            break
+        hour = at % 24
+    check(f"started at {start}, and the last result before the payment came at {hour}, so pay_today is", bool(said(got, "pay_today")), hour < 12)
+
+keys = {whole_job("broken", id=f"refund-{n}")["steps"][i][1][0] for n in (812, 813) for i, s in enumerate(whole_job("broken", id=f"refund-{n}")["steps"]) if s[0].startswith("pay_")}
+check("two refunds have two different keys", len(keys), 2)
+```
+hint: Go line by line and ask: if this ran again tonight, could it come out differently? If it's a clock, a random ID or a log line, the job has a safe one. If it's the outside world, `yield` it. Then look at the loop: a set has no order that you can count on, and `sorted` gives it one.
+done: Six changes, and one question found them all. The sum in the middle could stay as it was, because everything that goes into it is in the history now.
+@ fill local 15m | What does the real engine notice?
+This one is the real Temporal SDK. It doesn't need a server: its `Replayer` runs your workflow against a history, and the history is written out below the line.
+
+A refund has got as far as the bank's report. The history has `pay_today` with $72, and then `bank_report`. Then the code changes in eight ways, and the job is replayed. For each one, write `"passes"` or `"stops"` before you run it. The checks ask the real `Replayer`.
+```
+GUESSES = {
+-|    "pay_today gets $68, not $72": "",
+-|    "pay_tomorrow, not pay_today": "",
+-|    "bank_report comes first": "",
+-|    "bank_report is gone": "",
+-|    "a new step at the end": "",
+-|    "a new step in between the two": "",
+-|    "pay_today gets another time limit": "",
+-|    "a minute's sleep at the start": "",
++|    "pay_today gets $68, not $72": "passes",
++|    "pay_tomorrow, not pay_today": "stops",
++|    "bank_report comes first": "stops",
++|    "bank_report is gone": "stops",
++|    "a new step at the end": "passes",
++|    "a new step in between the two": "stops",
++|    "pay_today gets another time limit": "passes",
++|    "a minute's sleep at the start": "stops",
+}
+//////
+import asyncio
+import logging
+from datetime import timedelta
+
+from temporalio import workflow
+from temporalio.api.enums.v1 import EventType
+from temporalio.api.history.v1 import History
+from temporalio.client import WorkflowHistory
+from temporalio.converter import default
+from temporalio.worker import Replayer
+
+
+async def step(name, detail, minutes=1):
+    limit = timedelta(minutes=minutes)
+    await workflow.execute_activity(
+        name, detail, start_to_close_timeout=limit)
+
+
+@workflow.defn(name="Refund")
+class Refund:
+    @workflow.run
+    async def run(self, change: str) -> None:
+        name, amount, minutes = "pay_today", "$72", 1
+        if change.startswith("pay_tomorrow"):
+            name = "pay_tomorrow"
+        if "$68" in change:
+            amount = "$68"
+        if "time limit" in change:
+            minutes = 5
+
+        if "sleep" in change:
+            await workflow.sleep(60)
+        if "comes first" in change:
+            await step("bank_report", "812")
+        await step(name, amount, minutes)
+        if "in between" in change:
+            await step("tell_finance", "812")
+        if not change.startswith("bank_report"):
+            await step("bank_report", "812")
+        if "at the end" in change:
+            await step("tell_finance", "812")
+        await step("letter", "We have paid you.")
+
+
+def history(change):
+    """What Temporal would have written down."""
+    events = History().events
+    pack = default().payload_converter.to_payloads
+
+    def add(kind):
+        """Adds an event, and gives back its fields."""
+        e = events.add(event_id=len(events) + 1)
+        e.event_type = getattr(EventType, "EVENT_TYPE_" + kind)
+        e.event_time.FromJsonString("2026-12-01T09:00:00Z")
+        fields = getattr(e, kind.lower() + "_event_attributes")
+        fields.SetInParent()
+        return e.event_id, fields
+
+    def workflow_task(finished=True):
+        asked, e = add("WORKFLOW_TASK_SCHEDULED")
+        e.task_queue.name = "refunds"
+        began, e = add("WORKFLOW_TASK_STARTED")
+        e.scheduled_event_id = asked
+        if finished:
+            _, e = add("WORKFLOW_TASK_COMPLETED")
+            e.scheduled_event_id = asked
+            e.started_event_id = began
+            # New workers write this. Without it, the names
+            # aren't compared.
+            e.sdk_metadata.core_used_flags.append(1)
+
+    _, e = add("WORKFLOW_EXECUTION_STARTED")
+    e.workflow_type.name = "Refund"
+    e.task_queue.name = "refunds"
+    e.original_execution_run_id = "run-812"
+    e.input.payloads.extend(pack([change]))
+    workflow_task()
+    steps = [("pay_today", "$72"), ("bank_report", "812")]
+    for n, (name, detail) in enumerate(steps, 1):
+        asked, e = add("ACTIVITY_TASK_SCHEDULED")
+        e.activity_id, e.activity_type.name = str(n), name
+        e.task_queue.name = "refunds"
+        e.workflow_task_completed_event_id = asked - 1
+        e.input.payloads.extend(pack([detail]))
+        began, e = add("ACTIVITY_TASK_STARTED")
+        e.scheduled_event_id = asked
+        _, e = add("ACTIVITY_TASK_COMPLETED")
+        e.scheduled_event_id = asked
+        e.started_event_id = began
+        e.result.payloads.extend(pack(["ok"]))
+        workflow_task(finished=n == 1)
+    return WorkflowHistory("refund-812", events)
+
+
+async def ask(change):
+    replayer = Replayer(workflows=[Refund])
+    result = await replayer.replay_workflow(
+        history(change), raise_on_replay_failure=False)
+    error = result.replay_failure
+    if error is None:
+        return "passes"
+    if isinstance(error, workflow.NondeterminismError):
+        return "stops"
+    return f"something else went wrong: {error}"
+
+
+async def ask_all():
+    changes = ["nothing at all", *GUESSES]
+    return {change: await ask(change) for change in changes}
+
+
+if __name__ == "__main__":  # the sandbox imports it again
+    logging.disable()
+    real = asyncio.run(ask_all())
+    same = real.pop("nothing at all")
+    check("the code as it was", same, "passes")
+    check("all eight are still there", len(real), 8)
+    for change, what in real.items():
+        check(change, GUESSES[change], what)
+```
+hint: It compares the kind of step and its name, in order, as far as the history goes. It doesn't look at what goes into a step, or at anything that comes after the end of the history.
+done: Three of the eight pass, and the first is the dangerous one. The check protects the order of the steps, and what's in them is up to you.
+@ build 30m | Run it again in another world
+Build the test that would have caught both of this chapter's bugs. It takes a job that has finished, replays it in another world (a later hour, a new fee), and lists everything that comes out differently. It looks at the details too, which the engine doesn't.
+
+`differences(workflow, history, world)` returns a list of texts. `workflow(world)` gives you a generator that yields `(name, detail)`. `history` is a list of `(name, detail, result)`. Steps count from 1.
+
+- The same step with another detail: `step 3: letter was $72, now $68`. Hand over the recorded result and go on, because there may be more.
+- Another step: `step 1: pay_today became pay_tomorrow`. Stop there, because after that nothing can be compared.
+- The code ends too early: `step 3: letter is missing`. Stop there too.
+- The code wants more than the history has: `step 4: tell is new`. Stop there too.
+
+`failures(workflow, history, worlds)` gets a dict of worlds by name. It returns a dict with the same names, but only for the worlds in which something came out differently.
+```
+def differences(workflow, history, world):
+-|    return []  # <- write this part
++|    job, result, found = workflow(world), None, []
++|    for n, (was, old, recorded) in enumerate(history, 1):
++|        try:
++|            name, detail = job.send(result)
++|        except StopIteration:
++|            return [*found, f"step {n}: {was} is missing"]
++|        if name != was:
++|            return [*found, f"step {n}: {was} became {name}"]
++|        if detail != old:
++|            found.append(
++|                f"step {n}: {name} was {old}, now {detail}")
++|        result = recorded
++|    try:
++|        name, _ = job.send(result)
++|    except StopIteration:
++|        return found
++|    return [*found, f"step {len(history) + 1}: {name} is new"]
+
+
+def failures(workflow, history, worlds):
+-|    return {}  # <- and this one
++|    all_of_them = {
++|        name: differences(workflow, history, world)
++|        for name, world in worlds.items()
++|    }
++|    return {name: d for name, d in all_of_them.items() if d}
+//////
+def first(world):  # both bugs
+    amount = 80 * (100 - world["fee"]) // 100
+    yield ("pay_today" if world["hour"] < 12 else "pay_tomorrow"), f"${amount}"
+    yield "bank_report", ""
+    yield "letter", f"${amount}"
+
+
+def better(world):  # both fixed: the fee and the hour are steps
+    hour = yield "read_hour", ""
+    fee = yield "read_fee", ""
+    yield ("pay_today" if hour in range(12) else "pay_tomorrow"), f"${80 * (100 - (fee or 0)) // 100}"
+    paid = yield "bank_report", ""
+    yield "letter", paid
+
+
+def chatty(world):
+    yield "pay_today", "$72"
+    if world["hour"] > 12:
+        yield "tell", "finance"
+
+
+def short(world):
+    yield "pay_today", "$72"
+    if world["hour"] < 12:
+        yield "bank_report", ""
+        yield "letter", "$72"
+
+
+def mixed(world):  # a new detail, and then another step
+    yield "pay_today", f"${world['fee']}"
+    yield "bank_report", "" if world["hour"] < 12 else None
+    yield ("letter" if world["hour"] < 12 else "tell"), f"${world['fee']}"
+    yield "archive", ""
+
+
+def broken_off(world):
+    yield "pay_today", f"${world['fee']}"
+
+
+MORNING = {"hour": 9, "fee": 10}
+FIRST = [("pay_today", "$72", "ok"), ("bank_report", "", "$72"), ("letter", "$72", "ok")]
+BETTER = [("read_hour", "", 9), ("read_fee", "", 10), *FIRST]
+CHATTY = [("pay_today", "$72", "ok")]
+MIXED = [("pay_today", "$10", "ok"), ("bank_report", "", "ok"), ("letter", "$10", "ok"), ("archive", "", "ok")]
+
+check("the same world", differences(first, FIRST, MORNING), [])
+check("the afternoon", differences(first, FIRST, {"hour": 18, "fee": 10}), ["step 1: pay_today became pay_tomorrow"])
+check("a new fee", differences(first, FIRST, {"hour": 9, "fee": 15}), ["step 1: pay_today was $72, now $68", "step 3: letter was $72, now $68"])
+check("the better one, with both changed", differences(better, BETTER, {"hour": 18, "fee": 15}), [])
+check("the code wants more", differences(chatty, CHATTY, {"hour": 18, "fee": 10}), ["step 2: tell is new"])
+check("the code ends too early", differences(short, FIRST, {"hour": 18, "fee": 10}), ["step 2: bank_report is missing"])
+check("a new detail, and then another step", differences(mixed, MIXED, {"hour": 18, "fee": 15}), ["step 1: pay_today was $10, now $15", "step 2: bank_report was , now None", "step 3: letter became tell"])
+check("a new detail, and then the end", differences(broken_off, MIXED, {"hour": 9, "fee": 15}), ["step 1: pay_today was $10, now $15", "step 2: bank_report is missing"])
+check("a new detail, and then something new", differences(first, FIRST[:2], {"hour": 9, "fee": 15}), ["step 1: pay_today was $72, now $68", "step 3: letter is new"])
+worlds = {"as it was": MORNING, "the afternoon": {"hour": 18, "fee": 10}, "a new fee": {"hour": 9, "fee": 15}}
+check("in which worlds the first one fails", list(failures(first, FIRST, worlds)), ["the afternoon", "a new fee"])
+check("and what it says about them", failures(first, FIRST, worlds).get("the afternoon"), ["step 1: pay_today became pay_tomorrow"])
+check("the better one fails in", failures(better, BETTER, worlds), {})
+check("with no worlds at all", failures(first, FIRST, {}), {})
+```
+hint: It's exercise 31.3 with a list in place of an error. Compare the names first, and the details only when the names agree. After the loop, send the last result and see whether the code asks for more.
+done: One finished job and two or three other worlds, and you'd have known both bugs before they shipped. The engine's own check finds one of them, and only on the day that it happens.

@@ -328,12 +328,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 31. Same code, same decisions
 *Determinism: clocks, randomness and the outside world.*
-- **Opener:** A workflow checks `if datetime.now().hour < 12`. It ran in the morning, crashed, and is replayed in the afternoon. The code now asks for one thing, and the history has the result of another.
-- **Primitive:** Compare what the code asks for with what the history says, and stop loudly if they differ. A clock, random numbers and ids that come from the history.
-- **Sum:** A workflow that makes 8 coin-flip decisions outside its history replays the same way once in 256.
-- **Exercises:** 1. Swap one line for a safe clock. 2. Find three things in a workflow that won't replay. 3. Build the check that says "the history has *refund* here, and the code asked for *email*".
-- **Out loud:** What makes a workflow non-deterministic? Where does a model call go, and why?
-- **In the wild:** `workflow.now()` and `workflow.random()`, and a sandbox in Temporal's Python SDK that refuses the obvious mistakes.
+- **Opener:** A shop deploys a one-word fix at two in the afternoon. At six, 1,900 refunds should get their letters, and all of them stop, with 0 failed on the dashboard. A rollback changes nothing. At midnight they go on by themselves, because one line asks the machine's clock whether it's before noon.
+- **Primitive:** Compare the name of each step with the history, and stop loudly if they differ. A clock, random numbers and ids that come from the history. The model in a step. The hole: the names agree and the values don't, so say what a step gave back, and don't work it out again.
+- **Sum:** 475 refunds an hour are paid before noon, so 1,900 jobs wait for the bank's report. After one restart they all stop, and they start again by themselves at midnight. Later a return fee goes from 10% to 15% while jobs wait, and there's no error: 1,900 letters say $68 where $72 was paid, and the books are $7,600 out.
+- **Exercises:** 1. Set a test up so that it really replays. 2. Find the bug: two values that are read from the wrong clock. 3. Build the check that stops when the code asks for another step. 4. Fix the refund workflow from the review. 5. Guess what Temporal's own Replayer notices, and run it. 6. Build a test that runs finished jobs again with another clock and other settings.
+- **Out loud:** After a deploy, thousands of jobs say Running and nothing moves. What happened? Where does a model call go, and why? Why is the quiet bug worse than the loud one?
+- **In the wild:** Temporal compares an activity's name and not its arguments. `workflow.now()`, `workflow.random()`, the `Replayer`, and what the Python SDK's sandbox lets through. Restate, DBOS, AWS Lambda's durable functions, Azure Durable Functions and LangGraph's functional API.
 
 ### 32. A timeout isn't a no
 *Retries, backoff, idempotency and at-least-once.*
@@ -702,7 +702,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 28 | time travel, fork, subgraph |
 | 29 | contract test, durability mode, delta |
 | 30 | workflow, activity, event history, replay, durable execution |
-| 31 | determinism, non-determinism error |
+| 31 | determinism, non-determinism error, replay test |
 | 32 | idempotency key, exponential backoff, jitter, at-least-once |
 | 33 | schedule-to-start, start-to-close, schedule-to-close, heartbeat, cancellation |
 | 34 | durable timer, schedule, overlap policy |

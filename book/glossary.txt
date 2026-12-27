@@ -124,6 +124,7 @@
 30|durable execution|Running a job so that it carries on after the machine under it dies, because everything that it needs in order to go on has been written down.|durable execution
 31|determinism|Asking for the same steps in the same order, every time you're run with the same results. Without it, a replay would take a different turn from the one that was written down.|determinism,deterministic
 31|non-determinism error|What you get when a workflow is replayed and asks for something other than what was written down. The engine stops, because going on would mix up two different jobs.|non-determinism error,non-determinism errors
+31|replay test|Running new code against the histories of real jobs, before you ship it. If the code asks for other steps than the ones that were written down, the test fails, and no customer has noticed.|replay test,replay tests
 32|idempotency key|An ID that you send with a request, to make sure that sending it twice only counts once. If the first try did go through, the other side knows the ID, and gives you the first result again instead of charging the card twice.|idempotency key,idempotency keys,idempotent
 32|exponential backoff|Waiting longer after each failed try: 1 second, then 2, then 4. A service that's in trouble gets time to recover, and isn't hit harder.|exponential backoff,backoff
 32|jitter|A bit of chance added to a wait. Without it, a thousand programs that failed together all try again in the same second.|jitter
