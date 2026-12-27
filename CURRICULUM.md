@@ -286,12 +286,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 27. Stop and ask
 *Interrupts: waiting for a person, and what runs again.*
-- **Opener:** An approval step charges the card, asks "OK to ship?", and waits. The manager says yes on Thursday. The step runs again from its first line, and the card is charged again.
-- **Primitive:** Stop from the inside of a step, save, go to sleep, and wake with an answer, and a note of who gave it and what they were shown. The step runs again from its top, so nothing before the question may do harm twice.
-- **Sum:** One node charges a card, and then stops to ask three questions. Each answer runs the node again from the top: 4 charges.
-- **Exercises:** 1. Move one line so that the card is charged once. 2. Find the bug: two questions, and the answers are swapped. 3. Build `interrupt()` and `resume(value)` for your runner.
-- **Out loud:** How do you design an approval that may take three days? What has to be looked at again when the answer finally comes?
-- **In the wild:** `interrupt()` and `Command(resume=...)`. LangGraph's own docs warn that the whole node starts again, and say to check prices and stock afresh after a long wait.
+- **Opener:** An order agent charges the card, asks a person "OK to ship?", and waits. The charge has a key that makes a repeat harmless, as the documentation says. Monday to Thursday it works. The next Monday, 300 customers are charged a second time: $192,000.
+- **Primitive:** Stop from the inside of a step, save, end the program, and run the step again from its top when the answer comes. The hole: the key is forgotten after a day, and a person takes a weekend. Then: ask before you act, save what's above the question (`once`), tie a yes to what was shown (`ask`), let a question be answered once (`answer`), and give it an end.
+- **Sum:** Of the 1,500 orders a week that need a person's OK, the 300 from Friday are answered on Monday, up to 72 hours later. The payment service forgets the charge's key after 24, so when the step runs again it charges again: $192,000 every weekend, at $640 an order.
+- **Exercises:** 1. Choose how long a question may wait, between slow people and a hold that ends. 2. Find the bug: a yes goes to the wrong question. 3. Write `ask` and `answer`. 4. Fix the pull request that charges before it asks. 5. Build the timer that reminds, hands over and closes.
+- **Out loud:** How do you design an approval that may take three days? How do you know that the people who approve are looking?
+- **In the wild:** `interrupt()` and `Command(resume=...)`. LangGraph's own docs warn that the whole node starts again, and say to check prices and stock afresh after a long wait. Temporal, Step Functions, the OpenAI Agents SDK and the Claude Agent SDK each have their own way.
 
 ### 28. Fork the history
 *Time travel, forks and subgraphs.*

@@ -1440,6 +1440,66 @@
     "made": "5df8b554919ac7b3"
   },
   {
+    "id": "27.1",
+    "chapter": "27. Stop and ask",
+    "title": "How long may a question wait?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/27_stop_and_ask/1_how_long_may_a_question_wait.py",
+    "solution": "solutions/27_stop_and_ask/1_how_long_may_a_question_wait.py",
+    "hint": "The number has to be larger than the longest ordinary wait. What's the largest it can be, if six hours have to be left out of 114?",
+    "done": "A question gets its deadline from two sides: how long people really take, and how long the thing behind it stays valid. If those two overlap, asking is the wrong design.",
+    "made": "8139499620053ebe"
+  },
+  {
+    "id": "27.2",
+    "chapter": "27. Stop and ask",
+    "title": "The yes that went to the wrong question",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/27_stop_and_ask/2_the_yes_that_went_to_the_wrong_question.py",
+    "solution": "solutions/27_stop_and_ask/2_the_yes_that_went_to_the_wrong_question.py",
+    "hint": "Each answer already carries the question that it belongs to. Nothing looks at it yet.",
+    "done": "A place in a list is a poor name for a question, because the list can change while you wait. LangGraph matches by place too, so there every question should come in the same order each time, or have a node of its own.",
+    "made": "8a8e27ce98f2ae7b"
+  },
+  {
+    "id": "27.3",
+    "chapter": "27. Stop and ask",
+    "title": "Ask, and take the answer",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/27_stop_and_ask/3_ask_and_take_the_answer.py",
+    "solution": "solutions/27_stop_and_ask/3_ask_and_take_the_answer.py",
+    "hint": "Fetch the newest row first, with `ORDER BY id DESC LIMIT 1`, and go through the three cases in the order of the list. For `answer`, put the state in the `WHERE`, and `rowcount` tells you whether a row changed.",
+    "done": "`ask` ties a yes to what was on the screen, and `answer` lets each question be decided once. That's an approval that you could show to an auditor.",
+    "made": "c87b59331483cbbf"
+  },
+  {
+    "id": "27.4",
+    "chapter": "27. Stop and ask",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/27_stop_and_ask/4_fix_the_pull_request.py",
+    "solution": "solutions/27_stop_and_ask/4_fix_the_pull_request.py",
+    "hint": "Go in this order: read the email with `once`, then `ask` with the two numbers, then charge and ship, each inside `once` and each with its key. That gets you most of the way. For the new price that arrives after the charge, ask what you'd have to save so that `ask` isn't called again. `once` can save more than one thing at a time.",
+    "done": "The question is tied to the numbers, the numbers are saved with the answer, and everything that touches the world comes after. Read `work` once more from the top: every line of it may now run as often as it likes.",
+    "made": "e8b0ba387116cdbf"
+  },
+  {
+    "id": "27.5",
+    "chapter": "27. Stop and ask",
+    "title": "The question that got no answer",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/27_stop_and_ask/5_the_question_that_got_no_answer.py",
+    "solution": "solutions/27_stop_and_ask/5_the_question_that_got_no_answer.py",
+    "hint": "Work out the stage from the age alone, starting with the oldest. Then compare it with the stage that the question is in. If it isn't further along, there's nothing to do.",
+    "done": "The stage is worked out from the clock and not counted up one call at a time, so a timer that was down, or that ran twice, does no harm.",
+    "made": "b7c88155524e1be2"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

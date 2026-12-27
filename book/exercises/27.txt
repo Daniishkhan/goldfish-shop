@@ -1,0 +1,551 @@
+@ number 5m | How long may a question wait?
+The wholesaler now puts a hold on the card before it asks: the bank sets the money aside, and it's charged after the yes. A hold ends by itself, here after 114 hours. So a question has to be closed before that, and a yes that comes later doesn't count.
+
+Set `CLOSE_AFTER` so that every ordinary question still gets its answer, and there are at least six hours left to charge the card after the last possible yes.
+```
+-|CLOSE_AFTER = 24  # hours <- change this number
++|CLOSE_AFTER = 100  # hours <- change this number
+
+HOLD_ENDS = 114  # hours after the question
+
+answered_after = {
+    "asked on a Tuesday": 21,
+    "asked on a Friday": 69,
+    "asked before a long weekend": 93,
+}
+
+for when, hours in answered_after.items():
+    kept = hours <= CLOSE_AFTER
+    print(f"{when}: answered after {hours} hours,",
+          "in time" if kept else "TOO LATE")
+print("hours left to charge:", HOLD_ENDS - CLOSE_AFTER)
+//////
+late = [when for when, hours in answered_after.items() if hours > CLOSE_AFTER]
+check("answers that come too late", late, [])
+check("at least six hours are left to charge", HOLD_ENDS - CLOSE_AFTER >= 6, True)
+```
+hint: The number has to be larger than the longest ordinary wait. What's the largest it can be, if six hours have to be left out of 114?
+done: A question gets its deadline from two sides: how long people really take, and how long the thing behind it stays valid. If those two overlap, asking is the wrong design.
+@ bug 10m | The yes that went to the wrong question
+`run` hands out the answers by their place: the first question that's asked gets the first answer. That works as long as the step asks the same questions every time. This one doesn't. On Friday there weren't enough pumps, so it asked whether to send the order in two parts. By Monday the pumps have arrived, that question isn't asked any more, and its "yes" is taken for a yes to something else.
+
+`answers` has pairs of a question and its answer, in the order in which they were given. Change `run` so that a question only ever gets its own answer. A question always has the same words. Leave `ship_order` as it is, because the next step that's written will do the same.
+```
+class Pause(Exception):
+    """A question that has no answer yet."""
+
+
+def run(step, order, answers):
+-|    left = list(answers)
+-|
+    def interrupt(question):
+-|        if left:
+-|            asked, answer = left.pop(0)
+-|            return answer
++|        for asked, answer in answers:
++|            if asked == question:
++|                return answer
+        raise Pause(question)
+
+    try:
+        return step(order, interrupt)
+    except Pause as pause:
+        return f"waiting: {pause}"
+
+
+def ship_order(order, interrupt):
+    if order["in stock"] < order["pumps"]:
+        if interrupt("Send it in two parts?") == "no":
+            return "cancelled"
+    if interrupt(f"Ship to {order['country']}?") == "no":
+        return "cancelled"
+    return "shipped"
+//////
+friday = {"pumps": 40, "in stock": 10, "country": "Oman"}
+monday = {**friday, "in stock": 90}
+parts, ship = "Send it in two parts?", "Ship to Oman?"
+
+check("Friday, no answers yet", run(ship_order, friday, []), "waiting: Send it in two parts?")
+check("still short on Monday, one yes", run(ship_order, friday, [(parts, "yes")]), "waiting: Ship to Oman?")
+check("the pumps have arrived, and there's one yes, to the other question", run(ship_order, monday, [(parts, "yes")]), "waiting: Ship to Oman?")
+check("the pumps have arrived, and it was no to two parts", run(ship_order, monday, [(parts, "no")]), "waiting: Ship to Oman?")
+check("both answered", run(ship_order, monday, [(parts, "yes"), (ship, "yes")]), "shipped")
+check("both answered, and the second is no", run(ship_order, monday, [(parts, "yes"), (ship, "no")]), "cancelled")
+check("a yes to shipping to another country", run(ship_order, monday, [("Ship to Chad?", "yes")]), "waiting: Ship to Oman?")
+
+
+def refund(order, interrupt):
+    second = interrupt("Does finance agree?") if order["pumps"] > 20 else "not needed"
+    return interrupt("Refund it?"), second
+
+
+check("another step, answered the other way round", run(refund, friday, [("Refund it?", "yes"), ("Does finance agree?", "no")]), ("yes", "no"))
+check("and with only one of them answered", run(refund, friday, [("Refund it?", "yes")]), "waiting: Does finance agree?")
+```
+hint: Each answer already carries the question that it belongs to. Nothing looks at it yet.
+done: A place in a list is a poor name for a question, because the list can change while you wait. LangGraph matches by place too, so there every question should come in the same order each time, or have a node of its own.
+@ fill 20m | Ask, and take the answer
+Write the two functions that everything else in this chapter rests on. The table is `questions`, with the columns `id`, `job`, `shown`, `state`, `answer` and `who`. A new row's `id` is filled in for you, and its `state` starts as `waiting`.
+
+`ask(db, job, shown)` looks at the newest question of that job:
+
+- If it showed exactly the same thing and it's `answered`, return the answer.
+- If it showed the same thing and it's still `waiting`, raise `Pause(id)` with its `id`.
+- Otherwise there's something new to decide. Set any question of that job that's still `waiting` to `withdrawn`, add a new one, and raise `Pause(id)` with the new `id`.
+
+`shown` is a dict. Save it as `json.dumps(shown, sort_keys=True)`, so that the same things always make the same text.
+
+`answer(db, question, value, who)` saves the answer and who gave it, sets the state to `answered`, and returns `True`. If the question isn't `waiting` any more, it changes nothing and returns `False`. Two people can click in the same moment, so look and change in one query.
+```
+import json
+
+
+class Pause(Exception):
+    """A question that has no answer yet."""
+
+
+def ask(db, job, shown):
+-|    raise Pause(0)  # <- write this part
++|    text = json.dumps(shown, sort_keys=True)
++|    row = db.execute("""
++|        SELECT id, shown, state, answer FROM questions
++|        WHERE job = ? ORDER BY id DESC LIMIT 1
++|    """, (job,)).fetchone()
++|    if row and row[1] == text and row[2] == "answered":
++|        return row[3]
++|    if row and row[1] == text and row[2] == "waiting":
++|        raise Pause(row[0])
++|    db.execute("""
++|        UPDATE questions SET state = 'withdrawn'
++|        WHERE job = ? AND state = 'waiting'
++|    """, (job,))
++|    raise Pause(db.execute(
++|        "INSERT INTO questions (job, shown) VALUES (?, ?)",
++|        (job, text)).lastrowid)
+
+
+def answer(db, question, value, who):
+-|    return False  # <- write this part
++|    changed = db.execute("""
++|        UPDATE questions
++|        SET state = 'answered', answer = ?, who = ?
++|        WHERE id = ? AND state = 'waiting'
++|    """, (value, who, question)).rowcount
++|    return changed == 1
+//////
+import sqlite3
+
+
+class TwoPeople(sqlite3.Connection):
+    """If answer() looks before it changes, another person answers in between."""
+
+    question = None
+
+    def execute(self, sql, values=()):
+        cursor = super().execute(sql, values)
+        if self.question is None or sql.split()[0].upper() != "SELECT":
+            return cursor
+        rows, question, self.question = cursor.fetchall(), self.question, None
+        self.other = answer(self, question, "no", "ben")
+        return type("Rows", (), {"fetchone": lambda _: rows[0] if rows else None, "fetchall": lambda _: rows, "__iter__": lambda _: iter(rows)})()
+
+
+def table():
+    db = sqlite3.connect(":memory:", isolation_level=None, factory=TwoPeople)
+    db.execute("CREATE TABLE questions (id INTEGER PRIMARY KEY, job INT, shown TEXT, state TEXT DEFAULT 'waiting', answer TEXT, who TEXT)")
+    return db
+
+
+def asked(db, job, shown):
+    try:
+        return ask(db, job, shown)
+    except Pause as pause:
+        return ("question", pause.args[0] if pause.args else None)
+
+
+def rows(db, columns="id, state"):
+    return db.execute(f"SELECT {columns} FROM questions ORDER BY id").fetchall()
+
+
+db, few, many = table(), {"pumps": 40, "total": 640}, {"pumps": 400, "total": 6400}
+check("order 7 needs a yes", asked(db, 7, few), ("question", 1))
+check("order 8 needs one too", asked(db, 8, few), ("question", 2))
+check("the step runs again, and there's still only one question", (asked(db, 7, few), len(rows(db))), (("question", 1), 2))
+check("the same things in another order are the same question", asked(db, 7, {"total": 640, "pumps": 40}), ("question", 1))
+check("what was shown", json.loads(rows(db, "shown")[0][0] or "{}"), few)
+
+check("the customer wants 400 now", asked(db, 7, many), ("question", 3))
+check("the old question is withdrawn, and order 8's isn't", rows(db), [(1, "withdrawn"), (2, "waiting"), (3, "waiting")])
+check("a yes to the old question", answer(db, 1, "yes", "ana"), False)
+check("decides nothing", asked(db, 7, many), ("question", 3))
+check("a yes to the new one", answer(db, 3, "yes", "ana"), True)
+check("is returned", asked(db, 7, many), "yes")
+check("and again, if the step runs again", asked(db, 7, many), "yes")
+check("a second click", answer(db, 3, "no", "ben"), False)
+check("changes nothing", rows(db, "id, state, answer, who")[-1:], [(3, "answered", "yes", "ana")])
+check("order 8 is still waiting", asked(db, 8, few), ("question", 2))
+check("a question that doesn't exist", answer(db, 99, "yes", "ana"), False)
+
+check("the customer goes back to 40, so it's a new decision", asked(db, 7, few), ("question", 4))
+check("the yes to 400 stays in the records", rows(db, "id, state, answer")[2:3], [(3, "answered", "yes")])
+check("a no", answer(db, 4, "no", "ben"), True)
+check("is returned too", asked(db, 7, few), "no")
+check("and to 400 again: the yes from last time doesn't count", asked(db, 7, many), ("question", 5))
+
+db = table()
+asked(db, 7, few)
+db.question = 1
+mine = answer(db, 1, "yes", "ana")
+db.question = None
+other = getattr(db, "other", None)
+if other is None:
+    other = answer(db, 1, "no", "ben")
+check("two people click at the same moment, and only one of them counts", (mine, other).count(True), 1)
+```
+hint: Fetch the newest row first, with `ORDER BY id DESC LIMIT 1`, and go through the three cases in the order of the list. For `answer`, put the state in the `WHERE`, and `rowcount` tells you whether a row changed.
+done: `ask` ties a yes to what was on the screen, and `answer` lets each question be decided once. That's an approval that you could show to an auditor.
+@ bug 30m | Fix the pull request
+This is the code from "Read this code". `work` is run from the top each time that there's news about an order: when it comes in, when a person answers, when its details change, or when a worker died. It returns `"waiting"`, `"cancelled"` or `"shipped"`.
+
+The chapter's functions are ready to use, below the line: `once`, `ask` and `answer`. Read what each one says about itself first.
+
+- `model.read(email)` gives a dict with `pumps` and `summary`. It may give another number the next time.
+- `shop.price()` is today's price for one pump. `shop.charge(job, amount, key)` and `shop.ship(job, pumps, key)` remember a key for 24 hours, and no longer.
+- What a person is shown has to be a dict with exactly two things in it, `pumps` and `total`.
+- If the price changes while the question is waiting, ask again. Once `work` has accepted a yes, the deal is fixed: charge what the person saw, and don't ask again.
+- Charge first, and then ship. After a "no", nothing has been charged, and nothing needs paying back.
+- `on_click` gets a dict with `question`, `job`, `answer` and `who`. It returns `True` if the click counted, and `False` if it came too late.
+```
+def work(db, job, email, model, shop):
+-|    order = model.read(email)
+-|    total = order["pumps"] * shop.price()
+-|    # safe to run again, because it has a key
+-|    shop.charge(job, total, key=f"order-{job}")
+-|    row = db.execute(
+-|        """SELECT answer FROM questions
+-|           WHERE job = ?""", (job,)).fetchone()
+-|    if row is None:
+-|        db.execute(
+-|            """INSERT INTO questions (job, shown)
+-|               VALUES (?, ?)""", (job, order["summary"]))
+-|        return "waiting"
+-|    if row[0] is None:
+-|        return "waiting"
+-|    if row[0] == "no":
+-|        shop.refund(job, total)
+-|        return "cancelled"
+-|    pumps = order["pumps"]
+-|    shop.ship(job, pumps, key=f"order-{job}")
+-|    return "shipped"
++|    order = once(db, job, "read", lambda: model.read(email))
++|
++|    def decide():
++|        pumps = order["pumps"]
++|        deal = {"pumps": pumps, "total": pumps * shop.price()}
++|        return {**deal, "answer": ask(db, job, deal)}
++|
++|    try:
++|        deal = once(db, job, "deal", decide)
++|    except Pause:
++|        return "waiting"
++|    if deal["answer"] == "no":
++|        return "cancelled"
++|    pumps, total = deal["pumps"], deal["total"]
++|    key = f"order-{job}"
++|    once(db, job, "charge",
++|         lambda: shop.charge(job, total, key))
++|    once(db, job, "ship",
++|         lambda: shop.ship(job, pumps, key))
++|    return "shipped"
+
+
+def on_click(db, click):
+-|    db.execute(
+-|        "UPDATE questions SET answer = ? WHERE job = ?",
+-|        (click["answer"], click["job"]))
+-|    return True
++|    return answer(
++|        db, click["question"], click["answer"], click["who"])
+//////
+import json
+import sqlite3
+
+# ---- The chapter's functions ----
+
+
+class Pause(Exception):
+    """A question that has no answer yet."""
+
+
+def once(db, job, name, do):
+    """Runs do() and saves what it returns, under this name.
+
+    The next time, it gives back what was saved, and doesn't run it.
+    If do() raises anything, nothing is saved.
+    """
+    row = db.execute("SELECT value FROM results WHERE job = ? AND name = ?", (job, name)).fetchone()
+    if row:
+        return json.loads(row[0])
+    value = do()
+    db.execute("INSERT INTO results VALUES (?, ?, ?)", (job, name, json.dumps(value)))
+    return value
+
+
+def ask(db, job, shown):
+    """Gives the answer to a question that showed exactly this.
+
+    If there's no answer yet, it raises Pause. If the job's newest
+    question showed something else, it asks a new one first.
+    """
+    text = json.dumps(shown, sort_keys=True)
+    row = db.execute("SELECT id, shown, state, answer FROM questions WHERE job = ? ORDER BY id DESC LIMIT 1", (job,)).fetchone()
+    if row and row[1] == text and row[2] == "answered":
+        return row[3]
+    if row and row[1] == text and row[2] == "waiting":
+        raise Pause(row[0])
+    db.execute("UPDATE questions SET state = 'withdrawn' WHERE job = ? AND state = 'waiting'", (job,))
+    raise Pause(db.execute("INSERT INTO questions (job, shown) VALUES (?, ?)", (job, text)).lastrowid)
+
+
+def answer(db, question, value, who):
+    """Saves an answer, once. False means that the question is closed."""
+    return db.execute("UPDATE questions SET state = 'answered', answer = ?, who = ? WHERE id = ? AND state = 'waiting'", (value, who, question)).rowcount == 1
+
+
+# ---- A bad week ----
+class Died(BaseException):
+    """The worker's process is gone."""
+
+
+class Model:
+    def __init__(self, *readings):
+        self.readings, self.reads = readings, 0
+
+    def read(self, email):
+        pumps = self.readings[min(self.reads, len(self.readings) - 1)]
+        self.reads += 1
+        return {"pumps": pumps, "summary": "A repeat order from a good customer"}
+
+
+class Shop:
+    """Charges cards and ships pumps. It forgets a key after 24 hours."""
+
+    def __init__(self):
+        self.hour, self.cost, self.keys = 0, 16, {}
+        self.charged, self.shipped, self.refunded, self.dies = [], [], [], ""
+
+    def price(self):
+        return self.cost
+
+    def do(self, what, list_, thing, key):
+        if self.dies == "before " + what:
+            self.dies = ""
+            raise Died
+        if (what, key) not in self.keys or self.hour - self.keys[what, key] >= 24:
+            self.keys[what, key] = self.hour
+            list_.append(thing)
+        if self.dies == "after " + what:
+            self.dies = ""
+            raise Died
+
+    def charge(self, job, amount, key):
+        self.do("charge", self.charged, amount, key)
+
+    def ship(self, job, pumps, key):
+        self.do("ship", self.shipped, pumps, key)
+
+    def refund(self, job, amount):
+        self.refunded.append(amount)
+
+
+def start(*readings):
+    db = sqlite3.connect(":memory:", isolation_level=None)
+    db.execute("CREATE TABLE questions (id INTEGER PRIMARY KEY, job INT, shown TEXT, state TEXT DEFAULT 'waiting', answer TEXT, who TEXT)")
+    db.execute("CREATE TABLE results (job INT, name TEXT, value TEXT, PRIMARY KEY (job, name))")
+    return db, Model(*readings), Shop()
+
+
+def go(db, model, shop, after=0):
+    shop.hour += after
+    try:
+        return work(db, 5117, "Please send 40 of the P-400 pumps.", model, shop)
+    except Died:
+        return "died"
+    except Pause:
+        return "a Pause got out of work()"
+
+
+def newest(db):
+    row = db.execute("SELECT shown FROM questions ORDER BY id DESC LIMIT 1").fetchone()
+    try:
+        return json.loads(row[0])
+    except (TypeError, ValueError):
+        return row and row[0]
+
+
+def click(db, question, value="yes", who="ana"):
+    return on_click(db, {"question": question, "job": 5117, "answer": value, "who": who})
+
+
+db, model, shop = start(40)
+check("a new order", go(db, model, shop), "waiting")
+check("what the person is shown", newest(db), {"pumps": 40, "total": 640})
+check("nothing is charged before the answer", shop.charged, [])
+check("the worker is woken for nothing", go(db, model, shop, after=1), "waiting")
+check("and there's still one question", db.execute("SELECT COUNT(*) FROM questions").fetchone()[0], 1)
+check("a yes counts", click(db, 1), True)
+check("an ordinary night later", go(db, model, shop, after=20), "shipped")
+check("charged and shipped", (shop.charged, shop.shipped), ([640], [40]))
+check("who said yes", db.execute("SELECT who FROM questions").fetchone()[0], "ana")
+
+db, model, shop = start(40)
+go(db, model, shop)
+click(db, 1)
+go(db, model, shop, after=69)
+check("asked on Friday, answered on Monday: charged and shipped", (shop.charged, shop.shipped), ([640], [40]))
+
+db, model, shop = start(40, 400)
+go(db, model, shop)
+seen = newest(db)
+click(db, 1)
+go(db, model, shop, after=2)
+check("the model would read 400 the second time: the person saw, and we shipped", (seen and seen.get("pumps") if isinstance(seen, dict) else seen, shop.shipped), (40, [40]))
+check("it was only asked to read once", model.reads, 1)
+
+db, model, shop = start(40)
+go(db, model, shop)
+shop.cost = 20
+click(db, 1)
+check("the price went up before the yes: it's", go(db, model, shop, after=2), "waiting")
+check("with a new question", newest(db), {"pumps": 40, "total": 800})
+check("and nothing has been charged", shop.charged, [])
+check("another click on the old question", click(db, 1), False)
+check("decides nothing", (go(db, model, shop, after=1), shop.charged), ("waiting", []))
+check("a yes to the new one", click(db, 2), True)
+check("and it goes out, at the price that was shown", (go(db, model, shop, after=1), shop.charged), ("shipped", [800]))
+
+db, model, shop = start(40)
+go(db, model, shop)
+check("a no", click(db, 1, "no", "ben"), True)
+check("and then a yes from another person, too late", click(db, 1, "yes", "ana"), False)
+check("the order is", go(db, model, shop, after=2), "cancelled")
+check("nothing was charged, and nothing paid back", (shop.charged, shop.refunded, shop.shipped), ([], [], []))
+check("the records say", db.execute("SELECT answer, who FROM questions").fetchall(), [("no", "ben")])
+
+db, model, shop = start(40)
+go(db, model, shop)
+click(db, 1)
+shop.dies = "after charge"
+check("the worker dies just after the charge", go(db, model, shop, after=2), "died")
+check("a minute later, the next one finishes the job", go(db, model, shop), "shipped")
+check("charged and shipped", (shop.charged, shop.shipped), ([640], [40]))
+
+db, model, shop = start(40)
+go(db, model, shop)
+click(db, 1)
+shop.dies = "before charge"
+check("the worker dies after the yes, just before the charge", go(db, model, shop, after=2), "died")
+check("nothing has been shipped without being charged", shop.shipped, [])
+shop.cost = 20
+check("a minute later, with a new price", go(db, model, shop), "shipped")
+check("charged what the person saw, and shipped", (shop.charged, shop.shipped), ([640], [40]))
+
+db, model, shop = start(40)
+go(db, model, shop)
+click(db, 1)
+shop.dies = "before ship"
+check("the warehouse is down when it's time to ship", go(db, model, shop, after=2), "died")
+shop.cost = 20
+check("it's back after the weekend, and there's a new price", go(db, model, shop, after=69), "shipped")
+check("charged and shipped", (shop.charged, shop.shipped), ([640], [40]))
+check("and the person was asked only once", db.execute("SELECT COUNT(*) FROM questions").fetchone()[0], 1)
+
+db, model, shop = start(40)
+go(db, model, shop)
+click(db, 1)
+shop.dies = "after ship"
+go(db, model, shop, after=2)
+go(db, model, shop)
+check("the worker dies just after shipping: charged and shipped", (shop.charged, shop.shipped), ([640], [40]))
+shop.cost = 20
+check("a week later there's more news about the order, and it's still", go(db, model, shop, after=170), "shipped")
+check("charged and shipped", (shop.charged, shop.shipped), ([640], [40]))
+```
+hint: Go in this order: read the email with `once`, then `ask` with the two numbers, then charge and ship, each inside `once` and each with its key. That gets you most of the way. For the new price that arrives after the charge, ask what you'd have to save so that `ask` isn't called again. `once` can save more than one thing at a time.
+done: The question is tied to the numbers, the numbers are saved with the answer, and everything that touches the world comes after. Read `work` once more from the top: every line of it may now run as often as it likes.
+@ build 25m | The question that got no answer
+A question that waits for ever is a lost order. Write `tend(questions, now, backups, send)`, which a timer calls every hour.
+
+Each question is a dict with an `id`, a `state`, a `stage`, an `approver` and `asked_at`, in hours. A new one is in stage `"asked"`. Only questions whose `state` is `"waiting"` matter. Look at how old each of them is, and bring it to the stage where it belongs:
+
+- From 24 hours: `"reminded"`. Send its approver `"reminder"`.
+- From 48 hours: `"moved"`. The approver becomes `backups[approver]`, or `"duty manager"` if there isn't one. Send the new approver `"please decide"`.
+- From 100 hours: `"closed"`. The `state` becomes `"expired"`, and the approver stays who it is. Send `"sales"` the message `"no answer"`.
+
+A stage happens once, however often `tend` is called. And if the timer was down for a day or two, go straight to the right stage, and don't send the messages that were missed.
+
+`send(to, id, text)` sends one message. Change the dicts in place. `tend` returns nothing.
+```
+def tend(questions, now, backups, send):
+-|    pass  # <- write this part
++|    order = ["asked", "reminded", "moved", "closed"]
++|    for q in questions:
++|        if q["state"] != "waiting":
++|            continue
++|        age = now - q["asked_at"]
++|        stage = ("closed" if age >= 100 else
++|                 "moved" if age >= 48 else
++|                 "reminded" if age >= 24 else "asked")
++|        if order.index(stage) <= order.index(q["stage"]):
++|            continue
++|        q["stage"] = stage
++|        if stage == "reminded":
++|            send(q["approver"], q["id"], "reminder")
++|        elif stage == "moved":
++|            q["approver"] = backups.get(
++|                q["approver"], "duty manager")
++|            send(q["approver"], q["id"], "please decide")
++|        else:
++|            q["state"] = "expired"
++|            send("sales", q["id"], "no answer")
+//////
+def question(id, asked_at=0, approver="ana", state="waiting", stage="asked"):
+    return {"id": id, "state": state, "stage": stage, "approver": approver, "asked_at": asked_at}
+
+
+def watch(questions, hours, backups):
+    """Calls tend at each of these hours, and says what was sent when."""
+    sent = []
+    for now in hours:
+        tend(questions, now, backups, lambda to, id, text: sent.append((now, to, id, text)))
+    return sent
+
+
+backups = {"ana": "ben", "ben": "carla"}
+one = [question(1)]
+check("the first day", watch(one, range(0, 24), backups), [])
+check("it's still", one, [question(1)])
+check("the second day", watch(one, range(24, 48), backups), [(24, "ana", 1, "reminder")])
+check("from 48 hours to 99", watch(one, range(48, 100), backups), [(48, "ben", 1, "please decide")])
+check("Ben has it now", (one[0]["approver"], one[0]["state"]), ("ben", "waiting"))
+check("from 100 hours", watch(one, range(100, 200), backups), [(100, "sales", 1, "no answer")])
+check("it ends as", one, [question(1, approver="ben", state="expired", stage="closed")])
+
+late = [question(1, asked_at=10)]
+check("the timer was down until hour 60, and the question is 50 hours old", watch(late, [60, 61, 62], backups), [(60, "ben", 1, "please decide")])
+late = [question(1, asked_at=10)]
+check("the timer was down for a week", watch(late, [200, 201], backups), [(200, "sales", 1, "no answer")])
+check("and the question is", late, [question(1, asked_at=10, state="expired", stage="closed")])
+
+several = [question(1, 30), question(2, 0, "carla"), question(3, 0, state="answered"), question(4, 28, "ben"), question(5, 0, state="withdrawn")]
+check("several at once, and only the ones that wait", watch(several, [53], backups), [(53, "duty manager", 2, "please decide"), (53, "ben", 4, "reminder")])
+check("nothing happens to the others", [several[0], several[2], several[4]], [question(1, 30), question(3, 0, state="answered"), question(5, 0, state="withdrawn")])
+several[3]["state"] = "answered"
+check("one was answered, and the first is due", watch(several, [54, 55], backups), [(54, "ana", 1, "reminder")])
+
+moved = [question(1)]
+watch(moved, [24], {"ana": "ben"})
+check("the backup is looked up when it's needed, and not before", watch(moved, [48], {"ana": "dana"}), [(48, "dana", 1, "please decide")])
+```
+hint: Work out the stage from the age alone, starting with the oldest. Then compare it with the stage that the question is in. If it isn't further along, there's nothing to do.
+done: The stage is worked out from the clock and not counted up one call at a time, so a timer that was down, or that ran twice, does no harm.

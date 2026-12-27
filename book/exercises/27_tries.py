@@ -1,0 +1,100 @@
+"""Answers to chapter 27's exercises, wrong ones and unusual ones. uv run python tools/try_answers.py 27 tries them all."""
+
+# ---- Exercise 1
+for n in (0, 24, 69, 92, 109, 114, 168):
+    wrong(1, f"closes after {n}", ("CLOSE_AFTER = 100", f"CLOSE_AFTER = {n}"))
+for n in (93, 108):
+    right(1, f"closes after {n}", ("CLOSE_AFTER = 100", f"CLOSE_AFTER = {n}"))
+
+# ---- Exercise 2
+LOOK = """        for asked, answer in answers:
+            if asked == question:
+                return answer
+"""
+wrong(2, "takes the last answer", (LOOK, "        if answers:\n            return answers[-1][1]\n"))
+wrong(2, "takes the first answer, always", (LOOK, "        if answers:\n            return answers[0][1]\n"))
+wrong(2, "only looks at the first", (LOOK, "        if answers and answers[0][0] == question:\n            return answers[0][1]\n"))
+wrong(2, "only looks at the last", (LOOK, "        if answers and answers[-1][0] == question:\n            return answers[-1][1]\n"))
+wrong(2, "returns the question", ("return answer\n", "return asked\n"))
+wrong(2, "never finds one", ("asked == question", "asked is None"))
+wrong(2, "matches the first word", ("asked == question", "asked.split()[0] == question.split()[0]"))
+wrong(2, "a yes to anything will do", ("asked == question", 'answer == "yes"'))
+wrong(2, "no answer means no", ("        raise Pause(question)", '        return "no"'))
+wrong(2, "goes on by place, and skips the ones that don't fit", ("    def interrupt(question):\n" + LOOK, "    left = list(answers)\n\n    def interrupt(question):\n        while left:\n            asked, answer = left.pop(0)\n            if asked == question:\n                return answer\n"))
+wrong(2, "hands out each answer once, by place, if it fits", ("    def interrupt(question):\n" + LOOK, "    left = list(answers)\n\n    def interrupt(question):\n        if left and left[0][0] == question:\n            return left.pop(0)[1]\n"))
+wrong(2, "changes the step in place of run", ("    def interrupt(question):\n" + LOOK, "    left = list(answers)\n\n    def interrupt(question):\n        if left:\n            return left.pop(0)[1]\n"), ('    if order["in stock"] < order["pumps"]:\n        if interrupt("Send it in two parts?") == "no":\n            return "cancelled"\n', '    if interrupt("Send it in two parts?") == "no":\n        return "cancelled"\n'))
+right(2, "a dict", (LOOK, "        if question in dict(answers):\n            return dict(answers)[question]\n"))
+right(2, "next()", (LOOK, "        got = next((a for q, a in answers if q == question), None)\n        if got is not None:\n            return got\n"))
+right(2, "a list", (LOOK, "        mine = [a for q, a in answers if q == question]\n        if mine:\n            return mine[-1]\n"))
+
+# ---- Exercise 3
+wrong(3, "ask: any answered question of the job will do", ("ORDER BY id DESC LIMIT 1", "AND state = 'answered' ORDER BY id DESC LIMIT 1"))
+wrong(3, "ask: the oldest question", ("ORDER BY id DESC LIMIT 1", "ORDER BY id LIMIT 1"))
+wrong(3, "ask: looks for the same text, however old", ('WHERE job = ? ORDER BY id DESC LIMIT 1\n    """, (job,)', 'WHERE job = ? AND shown = ? ORDER BY id DESC LIMIT 1\n    """, (job, text)'))
+wrong(3, "ask: doesn't compare before it returns", ('row[1] == text and row[2] == "answered"', 'row[2] == "answered"'))
+wrong(3, "ask: doesn't compare before it waits", ('row[1] == text and row[2] == "waiting"', 'row[2] == "waiting"'))
+wrong(3, "ask: a new question every time", ('    if row and row[1] == text and row[2] == "waiting":\n        raise Pause(row[0])\n', ""))
+wrong(3, "ask: withdraws nothing", ("SET state = 'withdrawn'", "SET state = state"))
+wrong(3, "ask: withdraws every job's questions", ("WHERE job = ? AND state = 'waiting'\n    \"\"\", (job,))", "WHERE state = 'waiting'\n    \"\"\")"))
+wrong(3, "ask: withdraws answered ones too", ("WHERE job = ? AND state = 'waiting'\n    \"\"\", (job,))", "WHERE job = ?\n    \"\"\", (job,))"))
+wrong(3, "ask: withdraws the new one", ("    raise Pause(db.execute(\n        \"INSERT INTO questions (job, shown) VALUES (?, ?)\",\n        (job, text)).lastrowid)", "    new = db.execute(\n        \"INSERT INTO questions (job, shown) VALUES (?, ?)\",\n        (job, text)).lastrowid\n    db.execute(\"UPDATE questions SET state = 'withdrawn' WHERE job = ? AND state = 'waiting'\", (job,))\n    raise Pause(new)"))
+wrong(3, "ask: keys aren't sorted", (", sort_keys=True", ""))
+wrong(3, "ask: forgets the job", ("WHERE job = ? ORDER BY id DESC LIMIT 1\n    \"\"\", (job,)", "ORDER BY id DESC LIMIT 1\n    \"\"\""))
+wrong(3, "ask: raises without the id", ("raise Pause(row[0])", "raise Pause()"))
+wrong(3, "ask: changes the old question in place", ("    db.execute(\"\"\"\n        UPDATE questions SET state = 'withdrawn'", "    if row:\n        db.execute(\"UPDATE questions SET shown = ?, state = 'waiting' WHERE id = ?\", (text, row[0]))\n        raise Pause(row[0])\n    db.execute(\"\"\"\n        UPDATE questions SET state = 'withdrawn'"))
+wrong(3, "answer: whatever the state", ("WHERE id = ? AND state = 'waiting'", "WHERE id = ?"))
+wrong(3, "answer: if there's no answer yet", ("WHERE id = ? AND state = 'waiting'", "WHERE id = ? AND answer IS NULL"))
+wrong(3, "answer: doesn't say who", ("answer = ?, who = ?", "answer = ?, who = NULL"), ("(value, who, question)", "(value, question)"))
+wrong(3, "answer: always True", ("return changed == 1", "return True"))
+wrong(3, "answer: the state stays", ("SET state = 'answered', answer", "SET answer"))
+wrong(3, "answer: looks first, and then changes", ("    changed = db.execute(\"\"\"\n        UPDATE questions\n", "    if db.execute(\"SELECT state FROM questions WHERE id = ?\", (question,)).fetchone() != (\"waiting\",):\n        return False\n    changed = db.execute(\"\"\"\n        UPDATE questions\n"), ("WHERE id = ? AND state = 'waiting'", "WHERE id = ?"))
+right(3, "answer: looks first, and changes with the state in the WHERE", ("    changed = db.execute(\"\"\"\n        UPDATE questions\n", "    if db.execute(\"SELECT state FROM questions WHERE id = ?\", (question,)).fetchone() != (\"waiting\",):\n        return False\n    changed = db.execute(\"\"\"\n        UPDATE questions\n"))
+right(3, "answer: RETURNING", ("WHERE id = ? AND state = 'waiting'\n    \"\"\", (value, who, question)).rowcount\n    return changed == 1", "WHERE id = ? AND state = 'waiting' RETURNING id\n    \"\"\", (value, who, question)).fetchone()\n    return changed is not None"))
+right(3, "ask: compares dicts", ("row[1] == text and row[2] == \"answered\"", "json.loads(row[1]) == shown and row[2] == \"answered\""))
+right(3, "ask: withdraws by id", ("    db.execute(\"\"\"\n        UPDATE questions SET state = 'withdrawn'\n        WHERE job = ? AND state = 'waiting'\n    \"\"\", (job,))", "    if row and row[2] == 'waiting':\n        db.execute(\"update questions set state = 'withdrawn' where id = ?\", (row[0],))"))
+
+# ---- Exercise 4: each fault of the pull request, put back by itself
+CHARGE = '    once(db, job, "charge",\n         lambda: shop.charge(job, total, key))\n'
+wrong(4, "charges first, with a key", ("    try:\n        deal = once", '    first = order["pumps"] * shop.price()\n    shop.charge(job, first, f"order-{job}")\n    try:\n        deal = once'), (CHARGE, ""))
+wrong(4, "charges first, once", ("    try:\n        deal = once", '    first = order["pumps"] * shop.price()\n    once(db, job, "charge", lambda: shop.charge(job, first, f"order-{job}"))\n    try:\n        deal = once'), (CHARGE, ""))
+wrong(4, "reads the email every time", ('once(db, job, "read", lambda: model.read(email))', "model.read(email)"))
+wrong(4, "shows the model's summary", ("ask(db, job, deal)", 'ask(db, job, order["summary"])'))
+wrong(4, "shows only the pumps", ("ask(db, job, deal)", 'ask(db, job, {"pumps": pumps})'))
+wrong(4, "shows the summary as well", ("ask(db, job, deal)", 'ask(db, job, {**deal, "summary": order["summary"]})'))
+wrong(4, "the price is saved with the reading", ('lambda: model.read(email))', 'lambda: {**model.read(email), "price": shop.price()})'), ("pumps * shop.price()", 'pumps * order["price"]'))
+wrong(4, "asks again on every run", ('deal = once(db, job, "deal", decide)', "deal = decide()"))
+wrong(4, "charges today's price, and not the one in the deal", ('deal["pumps"], deal["total"]', 'deal["pumps"], deal["pumps"] * shop.price()'))
+wrong(4, "no once around the charge", ('    once(db, job, "charge",\n         lambda: shop.charge(job, total, key))', "    shop.charge(job, total, key)"))
+wrong(4, "no once around the shipping", ('    once(db, job, "ship",\n         lambda: shop.ship(job, pumps, key))', "    shop.ship(job, pumps, key)"))
+wrong(4, "no key that lasts", ('f"order-{job}"', 'f"order-{job}-{model.reads}-{id(object())}-{__import__(\'random\').random()}"'))
+wrong(4, "ships first", (CHARGE, ""), ("    return \"shipped\"\n", CHARGE + "    return \"shipped\"\n"))
+wrong(4, "charges before it looks at the answer", ('    if deal["answer"] == "no":\n        return "cancelled"\n', ""), ('    return "shipped"\n', '    if deal["answer"] == "no":\n        shop.refund(job, total)\n        return "cancelled"\n    return "shipped"\n'))
+wrong(4, "a no is ignored", ('    if deal["answer"] == "no":\n        return "cancelled"\n', ""))
+wrong(4, "lets the Pause out", ("    except Pause:\n        return \"waiting\"", "    except ZeroDivisionError:\n        return \"waiting\""))
+wrong(4, "a click goes to the job's newest question", ('db, click["question"], click["answer"], click["who"])', 'db, db.execute("SELECT MAX(id) FROM questions WHERE job = ?", (click["job"],)).fetchone()[0],\n        click["answer"], click["who"])'))
+wrong(4, "a click writes over an earlier one", ('    return answer(\n        db, click["question"], click["answer"], click["who"])', '    db.execute("UPDATE questions SET state = \'answered\', answer = ?, who = ? WHERE id = ?", (click["answer"], click["who"], click["question"]))\n    return True'))
+wrong(4, "forgets who", ('click["who"]', "None"))
+wrong(4, "says True whatever happened", ('    return answer(\n        db, click["question"], click["answer"], click["who"])', '    answer(\n        db, click["question"], click["answer"], click["who"])\n    return True'))
+right(4, "looks for the saved deal first", ('        deal = once(db, job, "deal", decide)', '        saved = db.execute("SELECT value FROM results WHERE job = ? AND name = \'deal\'", (job,)).fetchone()\n        deal = json.loads(saved[0]) if saved else once(db, job, "deal", decide)'))
+right(4, "separate keys", ("shop.charge(job, total, key)", 'shop.charge(job, total, key + "-charge")'), ("shop.ship(job, pumps, key)", 'shop.ship(job, pumps, key + "-ship")'))
+right(4, "the charge and the shipping in one try", ('        return "waiting"\n    if deal["answer"] == "no":', '        return "waiting"\n    if deal["answer"] != "yes":'))
+
+# ---- Exercise 5
+ORDER = "        if order.index(stage) <= order.index(q[\"stage\"]):\n            continue\n"
+wrong(5, "a message every hour", (ORDER, ""))
+wrong(5, "looks at every question, whatever its state", ('        if q["state"] != "waiting":\n            continue\n', ""))
+wrong(5, "one stage at a time", ('        q["stage"] = stage\n', '        stage = order[order.index(q["stage"]) + 1]\n        q["stage"] = stage\n'))
+wrong(5, "stops at the first that isn't waiting", ('"waiting":\n            continue', '"waiting":\n            break'))
+wrong(5, "stops at the first that isn't due", ('q["stage"]):\n            continue', 'q["stage"]):\n            break'))
+wrong(5, "forgets asked_at", ('now - q["asked_at"]', "now"))
+wrong(5, "after 24 hours, and not from", ("age >= 24", "age > 24"))
+wrong(5, "after 48 hours, and not from", ("age >= 48", "age > 48"))
+wrong(5, "after 100 hours, and not from", ("age >= 100", "age > 100"))
+wrong(5, "no duty manager", ('backups.get(\n                q["approver"], "duty manager")', 'backups.get(\n                q["approver"], q["approver"])'))
+wrong(5, "writes to the old approver", ('            q["approver"] = backups.get(\n                q["approver"], "duty manager")\n            send(q["approver"], q["id"], "please decide")', '            send(q["approver"], q["id"], "please decide")\n            q["approver"] = backups.get(\n                q["approver"], "duty manager")'))
+wrong(5, "the state doesn't change", ('            q["state"] = "expired"\n', ""))
+wrong(5, "the stage isn't saved when it closes", ('        q["stage"] = stage\n', '        if stage != "closed":\n            q["stage"] = stage\n'))
+wrong(5, "the clock starts again when it's moved", ('            send(q["approver"], q["id"], "please decide")', '            q["asked_at"] = now\n            send(q["approver"], q["id"], "please decide")'))
+wrong(5, "only at the exact hour", ('"closed" if age >= 100', '"closed" if age == 100'), ('"moved" if age >= 48', '"moved" if age == 48'), ('"reminded" if age >= 24', '"reminded" if age == 24'))
+right(5, "numbers for stages", ('stage) <= order.index(q["stage"])', 'stage) < 1 + order.index(q["stage"])'))
+right(5, "compares by name", (ORDER, '        if stage == q["stage"] or stage == "asked":\n            continue\n'))
