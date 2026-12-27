@@ -1140,6 +1140,66 @@
     "made": "153ca74eee8938a5"
   },
   {
+    "id": "20.1",
+    "chapter": "20. Keep the exception with its rule",
+    "title": "How much overlap?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/20_keep_the_exception_with_its_rule/1_how_much_overlap.py",
+    "solution": "solutions/20_keep_the_exception_with_its_rule/1_how_much_overlap.py",
+    "hint": "Look at the longest of the three. A sentence of 20 words needed an overlap of 19.",
+    "done": "Overlap has to be as long as the longest thing that belongs together, less one word. You can only choose it if you know that length, and a rule whose exception is a page further down has none that helps.",
+    "made": "2c2844c7e7e07ccf"
+  },
+  {
+    "id": "20.2",
+    "chapter": "20. Keep the exception with its rule",
+    "title": "The longest page wins every search",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/20_keep_the_exception_with_its_rule/2_the_longest_page_wins_every_search.py",
+    "solution": "solutions/20_keep_the_exception_with_its_rule/2_the_longest_page_wins_every_search.py",
+    "hint": "`length` ends up below the line, so a page with a large one gets a lower score. Work it out for a page that's twice as long as the average. Is it more than 1, or less?",
+    "done": "A page's length belongs below the line, so that more words mean less credit for each. If the longest page wins every search, or the shortest one does, look there first.",
+    "made": "77eba1c1619e002f"
+  },
+  {
+    "id": "20.3",
+    "chapter": "20. Keep the exception with its rule",
+    "title": "An index and BM25",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/20_keep_the_exception_with_its_rule/3_an_index_and_bm25.py",
+    "solution": "solutions/20_keep_the_exception_with_its_rule/3_an_index_and_bm25.py",
+    "hint": "`build` is two loops, one inside the other: over the pieces, and over the words in each. `search` is two loops as well: over the question's words, and over `index.get(word, {})`. The average length comes before both, and an empty collection has none.",
+    "done": "An index, a weight for rare words and two brakes, in about 25 lines. If an interviewer asks why there's a 1 inside the logarithm, say what happens to a word that's in more than half of the pieces.",
+    "made": "1b60f8417323f9da"
+  },
+  {
+    "id": "20.4",
+    "chapter": "20. Keep the exception with its rule",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/20_keep_the_exception_with_its_rule/4_fix_the_pull_request.py",
+    "solution": "solutions/20_keep_the_exception_with_its_rule/4_fix_the_pull_request.py",
+    "hint": "Store three things for each paragraph: the document, its headings and the text. Then `add` is \"everything from other documents, plus the new ones\". In `find`, first throw out what scored 0 and take the best `k`. Only then turn each one into its section, and `dict.fromkeys` removes the ones that you have already.",
+    "done": "Search small, send large, and say where it's from. Most of those faults give an answer that looks fine, so a pilot with 40 documents doesn't find them.",
+    "made": "020ecd27c4b4de71"
+  },
+  {
+    "id": "20.5",
+    "chapter": "20. Keep the exception with its rule",
+    "title": "Cut a real document",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/20_keep_the_exception_with_its_rule/5_cut_a_real_document.py",
+    "solution": "solutions/20_keep_the_exception_with_its_rule/5_cut_a_real_document.py",
+    "hint": "Go through the lines one at a time, and keep the block that you're in and the headings above it. A heading or a blank line closes the block, but a blank line doesn't close one that ends with a colon. For the headings, remember the level with each title. Cutting long blocks is a function of its own.",
+    "done": "The headings tell the model what a piece is about, the colon keeps a list with its meaning, and no sentence is ever cut. What's left is a table, and it needs the same care: repeat the column names in each row.",
+    "made": "38dabdaa9025e156"
+  },
+  {
     "id": "22.1",
     "chapter": "22. Assume the input is hostile",
     "title": "How much may it pay without asking?",

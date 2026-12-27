@@ -212,14 +212,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Out loud:** Give a support assistant with 2 million customers a memory: how would you build it? A customer asks to be forgotten: what do you have to delete?
 - **In the wild:** LangGraph keeps a conversation's checkpoints apart from its long-term store, and by its docs reading a note renews it. Claude's memory tool works on plain files that your own code keeps.
 
-### 20. Chunks and keywords
-*Retrieval I: chunking and BM25.*
-- **Opener:** The policy says "Refunds are available within 30 days, except for annual plans". The splitter cut it at the comma. The assistant now promises refunds on annual plans, and quotes the policy.
-- **Primitive:** Splitting where the document itself has joints. An inverted index, and BM25 by hand: rare words count for more, and long pages for less.
-- **Sum:** Split a document every 200 words without looking, and a 20-word sentence is cut in two 9.5% of the time.
-- **Exercises:** 1. Change the overlap until no sentence is cut. 2. Find the bug: the longest page wins every search. 3. Build BM25 in 30 lines.
-- **Out loud:** How do you choose a chunk size? When does keyword search beat embeddings?
-- **In the wild:** BM25 is what Lucene, Elasticsearch and OpenSearch use unless you tell them otherwise.
+### 20. Keep the exception with its rule
+*Retrieval I: chunking, an inverted index and BM25.*
+- **Opener:** A phone company's assistant answers customers from 8,000 policy documents, and shows the sentence that each answer comes from. In its first month it promises a refund to 412 customers who can't have one, and every quote is real. The policy goes on: "except for annual plans".
+- **Primitive:** Splitting where the document itself has joints, with the headings kept on each piece. An inverted index, and BM25 by hand: rare words count for more, repeats and long pages for less. The hole: a piece that's easy to find is too small to answer from, so search paragraphs and send the whole section. A check for what a quote leaves out, and marked sentences that say whether all that was needed arrived.
+- **Sum:** Cut documents every 200 words without looking, and a 20-word sentence is cut in two 9.5% of the time: 1,140 of 12,000 exceptions. Another 4,000 have a paragraph of their own, 90 words from the start of the rule to the end of the exception, and the blind cut parts 1,780 of those. Cut at paragraphs, and none of the first kind are parted and all of the second: 4,000 instead of 2,920.
+- **Exercises:** 1. Change the overlap until no rule loses its exception, without storing too much. 2. Find the bug: the longest page wins every search. 3. Build the index and BM25 from memory. 4. Fix the pull request from the review. 5. Build `cut(text, most)`, which keeps headings, lists and whole sentences together.
+- **Out loud:** How do you choose a chunk size? The answer quoted the policy word for word, and it was wrong: how can that be?
+- **In the wild:** BM25 is what Lucene, Elasticsearch and OpenSearch use unless you tell them otherwise, and SQLite has it built in. Postgres's own ranking doesn't know which words are rare. Published tests disagree about the best size of a chunk.
 - **Paper:** *The Probabilistic Relevance Framework: BM25 and Beyond* (Robertson and Zaragoza, 2009): why the formula looks like that. *(Proposed: not in either plan.)*
 
 ### 21. Two rankings beat one
@@ -685,7 +685,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 17 | prefix, cache hit rate, cache breakpoint |
 | 18 | offloading, compaction, pinned fact |
 | 19 | working memory, thread state, long-term memory |
-| 20 | chunking, inverted index, BM25 |
+| 20 | chunking, overlap, inverted index, BM25 |
 | 21 | hybrid search, reciprocal rank fusion, reranker, MRR, NDCG |
 | 22 | prompt injection, permission gate, workspace, sandbox, audit log |
 | 23 | update, reducer |

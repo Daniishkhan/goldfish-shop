@@ -79,9 +79,10 @@
 19|working memory|What the model can see in this call, and nothing more. When the call is over, it's gone.|working memory
 19|thread state|What's saved about one conversation or job, so that it can carry on after a restart. Another job doesn't see it.|thread state
 19|long-term memory|Facts that are kept from one job to the next, with a date and a source. They save asking a customer the same question twice, and they go out of date.|long-term memory
-20|chunking|Cutting long documents into pieces before you make them searchable, so that a search finds the right paragraph and not a 90-page file.|chunking
-20|inverted index|A list of words, each with the documents that it's in, like the index at the back of a book. A search looks up the word, and doesn't read every document.|inverted index
-20|BM25|A way to score how well a document matches the words in a search. Rare words count for more, and a long document doesn't win only by having more words in it.|BM25
+20|chunking|Cutting long documents into pieces before you make them searchable, so that a search finds the right paragraph and not a 90-page file.|chunking,chunk,chunks
+20|overlap|Starting each piece of a document a little before the last one ended. A sentence that's cut in two at the end of one piece is whole in the next. You store some words twice for it.|overlap
+20|inverted index|A list of words, each with the documents that it's in, like the index at the back of a book. A search looks up the word, and doesn't read every document.|inverted index,inverted indexes
+20|BM25|A way to score how well a document matches the words in a search. Rare words count for more, and a page doesn't win only by being long or by repeating a word.|BM25
 21|hybrid search|Searching by words and by meaning at the same time, and joining the two lists. One finds the exact part number, and the other finds the page that uses different words.|hybrid search
 21|reciprocal rank fusion|A way to join two ranked lists by looking only at positions: near the top in both beats first in one. You don't have to compare scores that were never on the same scale.|reciprocal rank fusion,RRF
 21|reranker|A slower and more careful model that reads the search's best few dozen results next to the question, and puts them in a better order.|reranker,rerankers,reranking

@@ -1,0 +1,463 @@
+@ number 5m | How much overlap?
+The company also has 9,000 chat transcripts from its shops. They have no headings and no paragraphs, so they're cut every 200 words. Here are three rules that staff explained in them, each with the number of words from the start of the rule to the end of its exception.
+
+Set `OVERLAP` so that none of the three is ever cut in two. Overlap costs room, so don't store more than 1.5 times the words.
+```
+SIZE = 200  # words in a piece
+-|OVERLAP = 0  # <- change this number
++|OVERLAP = 50  # <- change this number
+
+rules = {
+    "refunds, except annual plans": 14,
+    "a new phone, unless there's a debt": 35,
+    "free roaming, but not on a ship": 48,
+}
+
+
+def parted(span: int, overlap: int) -> float:
+    """How often does no piece have all of it?"""
+    step = SIZE - overlap  # a new piece starts this often
+    cut = sum(start + span > SIZE for start in range(step))
+    return cut / step
+
+
+for rule, span in rules.items():
+    print(f"{rule}: {parted(span, OVERLAP):.1%} cut")
+print(f"words to store: {SIZE / (SIZE - OVERLAP):.2f} times")
+//////
+cut = [rule for rule, span in rules.items() if parted(span, OVERLAP) > 0]
+check("rules that can be cut in two", cut, [])
+check("no more than 1.5 times the words", SIZE / (SIZE - OVERLAP) <= 1.5, True)
+check("the pieces are still 200 words", SIZE, 200)
+```
+hint: Look at the longest of the three. A sentence of 20 words needed an overlap of 19.
+done: Overlap has to be as long as the longest thing that belongs together, less one word. You can only choose it if you know that length, and a rule whose exception is a page further down has none that helps.
+@ bug 10m | The longest page wins every search
+This search has all the parts of BM25, and yet the page of terms comes first whenever it has the word at all. One line is wrong. Find it, and fix that line.
+
+A page of average length should be treated as it is now. A longer one should have to say a word more often for the same credit, and a shorter one less often.
+```
+import math
+
+
+def score(question, page, pages, k1=1.2, b=0.75):
+    """page is a list of words, and pages is all of them."""
+    average = sum(len(p) for p in pages) / len(pages)
+-|    length = 1 - b + b * average / len(page)
++|    length = 1 - b + b * len(page) / average
+    total = 0
+    for word in question:
+        n = sum(word in p for p in pages)
+        others = len(pages) - n
+        rare = math.log(1 + (others + 0.5) / (n + 0.5))
+        times = page.count(word)
+        total += rare * times / (times + k1 * length)
+    return total
+//////
+def ranking(question, pages, **settings):
+    split = {name: text.split() for name, text in pages.items()}
+    scores = {name: score(question.split(), page, list(split.values()), **settings) for name, page in split.items()}
+    return sorted(scores, key=scores.get, reverse=True), {name: round(s, 3) for name, s in scores.items()}
+
+
+filler = "we may change this page at any time and will tell you by post when we do so"
+pages = {
+    "terms": " ".join(["a refund goes to your card", *[filler] * 12, "a refund needs a bill and roaming ends abroad"]),
+    "refunds": "ask for a refund in the app",
+    "roaming": "roaming in Oman costs two dollars a day",
+    "shops": "our shops open at ten " + filler,
+}
+check("a search for: refund", ranking("refund", pages)[0][0], "refunds")
+check("a search for: roaming", ranking("roaming", pages)[0][0], "roaming")
+check("a page without the word scores", ranking("refund", pages)[1]["shops"], 0)
+
+same = {"one": "plan a b c", "two": "plan plan d e", "three": "f g h i"}
+check("pages of the same length: saying it twice helps a little", ranking("plan", same)[1], {"one": 0.214, "two": 0.294, "three": 0})
+
+uneven = {"short": "plan a", "long": "plan b c d e f", "other": "g h i j"}
+check("one mention each, in 2 words and in 6", ranking("plan", uneven)[1], {"short": 0.269, "long": 0.177, "other": 0})
+check("with b = 0, length doesn't matter", ranking("plan", uneven, b=0)[1], {"short": 0.214, "long": 0.214, "other": 0})
+
+wordy = {"long": "plan plan plan plan plan plan b c d e f g", "short": "plan a", "other": "h i j k"}
+check("a long page can still win, if it's really about it", ranking("plan", wordy)[0][0], "long")
+```
+hint: `length` ends up below the line, so a page with a large one gets a lower score. Work it out for a page that's twice as long as the average. Is it more than 1, or less?
+done: A page's length belongs below the line, so that more words mean less credit for each. If the longest page wins every search, or the shortest one does, look there first.
+@ fill 25m | An index and BM25
+Write the search that you'd be asked for on a whiteboard. From memory, if you can.
+
+`pieces` is a dict: a name, and the text that goes with it. `words` is ready, and both functions should use it.
+
+- `build(pieces)` returns two dicts, `(index, lengths)`. `index` has each word, and for each word a dict that says in which pieces it is, and how many times: `index["plan"]` could be `{"p1": 2, "p7": 1}`. `lengths` has the number of words in each piece.
+- `search(built, question, k=3)` gets what `build` returned. It returns the names of the best `k` pieces, best first, each with its score: `[("p1", 0.86), ("p7", 0.41)]`. A piece that has none of the question's words isn't in the list, so the list can be empty.
+
+For each word of the question that's in a piece, add this to the piece's score. If the question says a word twice, it's added twice.
+
+- `rare` is `log(1 + (N - n + 0.5) / (n + 0.5))`, where `N` is how many pieces there are and `n` how many have the word.
+- `long` is the piece's length divided by the average length.
+- The word adds `rare * times / (times + K1 * (1 - B + B * long))`.
+
+`search` mustn't go through every piece. The index tells it which ones to look at.
+```
+import math
+import re
+
+K1, B = 1.2, 0.75
+
+
+def words(text: str) -> list[str]:
+    return re.findall(r"\w+", text.lower())
+
+
+def build(pieces: dict[str, str]) -> tuple[dict, dict]:
+-|    return {}, {}  # <- write this part
++|    index, lengths = {}, {}
++|    for name, text in pieces.items():
++|        lengths[name] = len(words(text))
++|        for word in words(text):
++|            found = index.setdefault(word, {})
++|            found[name] = found.get(name, 0) + 1
++|    return index, lengths
+
+
+def search(built, question: str, k: int = 3) -> list[tuple]:
+-|    return []  # <- write this part
++|    index, lengths = built
++|    if not lengths:
++|        return []
++|    average = sum(lengths.values()) / len(lengths)
++|    scores = {}
++|    for word in words(question):
++|        found = index.get(word, {})
++|        n = len(found)
++|        others = len(lengths) - n
++|        rare = math.log(1 + (others + 0.5) / (n + 0.5))
++|        for name, times in found.items():
++|            size = 1 - B + B * lengths[name] / average
++|            credit = rare * times / (times + K1 * size)
++|            scores[name] = scores.get(name, 0) + credit
++|    ranked = sorted(scores.items(), key=lambda s: -s[1])
++|    return ranked[:k]
+//////
+class Lengths(dict):
+    """Counts how many single lengths are looked up."""
+
+    asked = 0
+
+    def __getitem__(self, name):
+        self.asked += 1
+        return super().__getitem__(name)
+
+
+def rounded(results):
+    return [(name, round(score, 3)) for name, score in results]
+
+
+small = {
+    "p1": "Plan? A plan. The annual PLAN.",
+    "p2": "The monthly bill, the fee and the tax.",
+    "p3": "A refund, on a card.",
+    "p4": "The annual report, and the plan for it all, in the end.",
+}
+index, lengths = build(small)
+check("where 'plan' is, and how often", dict(index.get("plan", {})), {"p1": 3, "p4": 1})
+check("where 'the' is", dict(index.get("the", {})), {"p1": 1, "p2": 3, "p4": 3})
+check("'Plan' and 'plan?' are the same word", [w for w in index if "plan" in w.lower()], ["plan"])
+check("the lengths", dict(lengths), {"p1": 6, "p2": 8, "p3": 5, "p4": 12})
+
+built = build(small)
+check("a search for: annual plan", rounded(search(built, "annual plan")), [("p1", 0.867), ("p4", 0.515)])
+check("in capitals, with a question mark, it's the same", rounded(search(built, "ANNUAL PLAN?")), [("p1", 0.867), ("p4", 0.515)])
+check("a word that's in most pieces still counts for a little", rounded(search(built, "the")), [("p2", 0.253), ("p4", 0.228), ("p1", 0.179)])
+check("a word twice in the question counts twice", rounded(search(built, "refund refund")), [("p3", 1.28)])
+check("only the best one", rounded(search(built, "the annual plan", k=1)), [("p1", 1.046)])
+check("nothing matches", search(built, "roaming"), [])
+check("no question", search(built, "?"), [])
+check("an empty collection", search(build({}), "plan"), [])
+
+every = {f"s{i}": "our shop in the city is open " + "today " * (i % 5) for i in range(40)}
+every |= {"rare": "the refund for a lost card " + "is on its way " * 9, "common": "the the the the the the"}
+check("one rare word beats a very common one", search(build(every), "the refund")[0][0], "rare")
+check("three results, unless you ask for more", len(search(build(every), "the")), 3)
+check("and ten if you do", len(search(build(every), "the", k=10)), 10)
+
+many = {f"n{i}": f"page {i} about nothing" for i in range(500)} | {"hit": "a refund"}
+index, lengths = build(many)
+watched = Lengths(lengths)
+check("a search for: refund, in 501 pieces", [name for name, _ in search((index, watched), "refund")], ["hit"])
+check("it looked up the length of a few pieces, and not of all", watched.asked < 20, True)
+```
+hint: `build` is two loops, one inside the other: over the pieces, and over the words in each. `search` is two loops as well: over the question's words, and over `index.get(word, {})`. The average length comes before both, and an empty collection has none.
+done: An index, a weight for rare words and two brakes, in about 25 lines. If an interviewer asks why there's a 1 inside the logarithm, say what happens to a word that's in more than half of the pieces.
+@ bug 35m | Fix the pull request
+This is the search from "Read this code", and on Monday it gets 8,000 documents. Fix the six that you can't ship. The slow line may stay as it is.
+
+Two functions are ready, below the line. `words(text)` gives the words, in lower case and without punctuation. `paragraphs(text)` gives a list of `(headings, paragraph)`, where the headings are one string, like `"Refund policy > Money back"`.
+
+- `add(doc, text)` puts a document in. If that document is in there already, the new version replaces it. `add(doc, "")` takes it out.
+- `find(question, k=3)` ranks the paragraphs with BM25. The words of a paragraph's headings count as part of it. It returns the *sections* of the best `k` paragraphs, best first, and each section only once, so there may be fewer than `k`. A section is every paragraph of one document that has the same headings.
+- Each result is a dict: `{"doc": "refunds", "path": "Refund policy > Money back", "text": "…"}`. `text` has the section's paragraphs as they were written, in order, with `"\n"` between them. The headings are only in `path`.
+- A paragraph that has none of the question's words doesn't count, so the list can be empty.
+```
+import math
+
+
+class PolicySearch:
+    def __init__(self):
+-|        self.pieces = []  # (doc, text)
++|        self.pieces = []  # (doc, path, text)
+
+    def add(self, doc, text):
+-|        words = text.lower().split()
+-|        for i in range(0, len(words), 200):
+-|            piece = " ".join(words[i:i + 200])
+-|            self.pieces.append((doc, piece))
++|        others = [p for p in self.pieces if p[0] != doc]
++|        new = [(doc, *found) for found in paragraphs(text)]
++|        self.pieces = others + new
+
+    def find(self, question, k=3):
+-|        bags = [text.split() for _, text in self.pieces]
+-|        average = sum(len(bag) for bag in bags) / len(bags)
++|        bags = [words(f"{path} {text}")
++|                for _, path, text in self.pieces]
++|        if not bags:
++|            return []
++|        average = sum(len(bag) for bag in bags) / len(bags)
+        scores = [0] * len(bags)
+-|        for word in question.split():
++|        for word in words(question):
+            df = sum(word in bag for bag in bags)
+-|            idf = math.log((len(bags) - df + 0.5)
+-|                           / (df + 0.5))
++|            idf = math.log(1 + (len(bags) - df + 0.5)
++|                           / (df + 0.5))
+            for i, bag in enumerate(bags):
+                tf = bag.count(word)
+                size = 0.25 + 0.75 * len(bag) / average
+                scores[i] += idf * tf / (tf + 1.2 * size)
+-|        best = sorted(range(len(bags)),
+-|                      key=scores.__getitem__, reverse=True)
+-|        return [self.pieces[i][1] for i in best[:k]]
++|        found = [i for i in range(len(bags)) if scores[i] > 0]
++|        found.sort(key=scores.__getitem__, reverse=True)
++|        sections = dict.fromkeys(self.pieces[i][:2]
++|                                 for i in found[:k])
++|        return [self.section(*place) for place in sections]
++|
++|    def section(self, doc, path):
++|        text = "\n".join(p[2] for p in self.pieces
++|                         if p[:2] == (doc, path))
++|        return {"doc": doc, "path": path, "text": text}
+//////
+import re
+
+
+def words(text):
+    """The words, in lower case and without punctuation."""
+    return re.findall(r"\w+", text.lower())
+
+
+def paragraphs(text):
+    """A list of (headings, paragraph). One paragraph is one line."""
+    path, found = [], []
+    for line in text.splitlines():
+        if line.startswith("#"):
+            marks, title = line.split(" ", 1)
+            path = path[: len(marks) - 1] + [title]
+        elif line:
+            found.append((" > ".join(path), line))
+    return found
+
+
+REFUNDS = """# Refund policy
+## Money back
+You can get a refund within 30 days of your first payment.
+We pay it to the Card that was charged.
+None of this applies to plans that are paid once a year.
+## Phones
+A phone can come back within 14 days, in its box."""
+ANNUAL = """# Annual plan
+## Price
+The annual plan costs $240.
+## Change or cancel
+You can change your annual plan once a year.
+If you cancel, the plan runs until its last day."""
+SHOPS = """# Shops
+We are open from ten until ten.
+You can park behind the shop."""
+MONEY = "You can get a refund within 30 days of your first payment.\nWe pay it to the Card that was charged.\nNone of this applies to plans that are paid once a year."
+
+
+def new(**docs):
+    search = PolicySearch()
+    for doc, text in docs.items():
+        search.add(doc, text)
+    return search
+
+
+def tried(what):
+    """What it returns, or the error that it stopped with."""
+    try:
+        return what()
+    except Exception as error:
+        return f"{type(error).__name__}: {error}"
+
+
+def docs(results):
+    """Which documents and sections, whatever else came back."""
+    if not isinstance(results, list) or not all(isinstance(r, dict) for r in results):
+        return results
+    return [f"{r.get('doc')}: {r.get('path')}" for r in results]
+
+
+one = new(refunds=REFUNDS, annual=ANNUAL, shops=SHOPS)
+check("a refund: the first result", tried(lambda: one.find("refund within 30 days", k=1)), [{"doc": "refunds", "path": "Refund policy > Money back", "text": MONEY}])
+got = tried(lambda: one.find("Can I get a refund on my annual plan?"))
+check("the annual plan's exception gets to the model", "None of this applies" in str(got), True)
+check("capitals and a question mark change nothing", tried(lambda: docs(one.find("PHONE?", k=1))), ["refunds: Refund policy > Phones"])
+check("a word that's only in a heading finds its section", tried(lambda: docs(one.find("change policy", k=9)))[-1:], ["refunds: Refund policy > Phones"])
+check("two good paragraphs from one section: it comes once", tried(lambda: docs(one.find("cancel", k=2))), ["annual: Annual plan > Change or cancel"])
+check("the best section comes first", tried(lambda: docs(one.find("Can I park behind the shop and cancel?", k=2))), ["shops: Shops", "annual: Annual plan > Change or cancel"])
+check("no word matches", tried(lambda: one.find("zebra")), [])
+check("only the words that are there count", tried(lambda: docs(one.find("zebra parking, park"))), ["shops: Shops"])
+check("nothing in there yet", tried(lambda: PolicySearch().find("refund")), [])
+
+one.add("refunds", REFUNDS.replace("30 days", "20 days"))
+got = tried(lambda: docs(one.find("refund", k=9)))
+check("a new version: the old one is gone", ("30 days" in str(one.find("refund", k=9)), "20 days" in str(one.find("refund", k=9))), (False, True))
+check("and the others are still there", tried(lambda: docs(one.find("park", k=1))), ["shops: Shops"])
+one.add("refunds", "")
+check("a document that was taken out", "refunds" in str(tried(lambda: docs(one.find("refund phone", k=9)))), False)
+
+lands = new(oman=REFUNDS, egypt=REFUNDS.replace("30 days", "10 days"), shops=SHOPS)
+got = tried(lambda: lands.find("refund within 10 days", k=1))
+check("two countries with the same headings: only one of them", [r["text"].count("refund") for r in got] if isinstance(got, list) and got and isinstance(got[0], dict) else got, [1])
+check("and it's the right one", tried(lambda: docs(lands.find("refund within 10 days", k=1))), ["egypt: Refund policy > Money back"])
+
+plans = new(
+    a="# Plans\nThis plan is for one phone.",
+    b="# Plans\nThis plan is for a family.",
+    c="# Plans\nThis plan is for a firm.",
+    d="# Other\nAsk in a shop for a form.",
+)
+check("a word that's in most of the pieces doesn't count against them", tried(lambda: docs(plans.find("plan for a family", k=1))), ["b: Plans"])
+check("even when it's the only word that matches", len(tried(lambda: plans.find("plan", k=3))), 3)
+
+wordy = "We may change this at any time, and we will tell you by post when we do. " * 9
+long = new(terms=f"# Terms\nA deposit is held. {wordy}A deposit ends.", deposit="# Deposit\nYour deposit comes back in May.", shops=SHOPS)
+check("a long page doesn't win for being long", tried(lambda: docs(long.find("deposit", k=1))), ["deposit: Deposit"])
+echo = new(ad="# Offers\n" + "Roaming! " * 9 + "Ask us.", pass_="# Roaming\nA pass has no refund once it's used.", shops=SHOPS)
+check("nor an advert for saying it nine times", tried(lambda: docs(echo.find("roaming refund", k=1))), ["pass_: Roaming"])
+```
+hint: Store three things for each paragraph: the document, its headings and the text. Then `add` is "everything from other documents, plus the new ones". In `find`, first throw out what scored 0 and take the best `k`. Only then turn each one into its section, and `dict.fromkeys` removes the ones that you have already.
+done: Search small, send large, and say where it's from. Most of those faults give an answer that looks fine, so a pilot with 40 documents doesn't find them.
+@ build 40m | Cut a real document
+`paragraphs` from this chapter was enough for short policies. Real ones have lists that mean nothing without the line above them, and paragraphs that are far too long. Write `cut(text, most)`, which gives back a list of pieces, in order. Each is `{"path": "Refund policy > Money back", "text": "…"}`.
+
+- A **heading** is a line that starts with one or more `#` and a space. It isn't in any `text`, and it's in the `path` of everything below it, until a heading of the same or a higher level. (`##` is higher than `###`.) If a level was left out, so that `###` comes straight after `#`, the path has those two and no gap. Text before the first heading has the path `""`.
+- **Blocks** are separated by blank lines or headings. A block can have several lines, and its `text` keeps them as they are, with `"\n"` between them.
+- A block that ends with `:` belongs to the one after it, if there's no heading in between. Join the two with `"\n"`, and treat them as one block. If that one ends with `:` as well, it goes on.
+- A block of more than `most` words is **cut between sentences**. Each piece takes as many whole sentences as fit in `most` words. A sentence ends with `.`, `!` or `?` and then a space or a new line. That space or new line goes when you cut there, and otherwise it stays. One sentence that's longer than `most` is a piece by itself. Never cut a sentence.
+
+Count words with `len(text.split())`.
+```
+import re
+
+
+def cut(text: str, most: int = 200) -> list[dict]:
+-|    return []  # <- write this part
++|    pieces, path, block = [], [], []
++|
++|    def close():
++|        if block:
++|            for part in fit("\n".join(block), most):
++|                titles = " > ".join(title for _, title in path)
++|                pieces.append({"path": titles, "text": part})
++|        block.clear()
++|
++|    for line in text.splitlines():
++|        heading = re.match(r"(#+) +(.+)", line)
++|        if heading:
++|            close()
++|            level = len(heading[1])
++|            path[:] = [p for p in path if p[0] < level]
++|            path.append((level, heading[2].strip()))
++|        elif line.strip():
++|            block.append(line)
++|        elif block and not block[-1].rstrip().endswith(":"):
++|            close()
++|    close()
++|    return pieces
++|
++|
++|def fit(block: str, most: int) -> list[str]:
++|    """Whole sentences, as many as fit in each part."""
++|    parts = []
++|    for sentence in re.split(r"(?<=[.!?])(?=\s)", block):
++|        longer = parts[-1] + sentence if parts else ""
++|        if parts and len(longer.split()) <= most:
++|            parts[-1] = longer
++|        else:
++|            parts.append(sentence.strip())
++|    return parts
+//////
+def tried(text, most=200):
+    try:
+        return [(piece["path"], piece["text"]) for piece in cut(text, most)]
+    except Exception as error:
+        return f"{type(error).__name__}: {error}"
+
+
+check("nothing to cut", tried(""), [])
+check("one block, no heading", tried("We open at ten."), [("", "We open at ten.")])
+check("two blocks, with blank lines around them", tried("\n\nOne.\n\n\nTwo.\n"), [("", "One."), ("", "Two.")])
+check("a block with two lines", tried("One\ntwo.\n\nThree."), [("", "One\ntwo."), ("", "Three.")])
+
+tree = """# Refunds
+All of it.
+## Phones
+In the box.
+### Used
+Half.
+## Plans
+Within 30 days.
+# Shops
+Open at ten."""
+check("headings inside headings", tried(tree), [
+    ("Refunds", "All of it."), ("Refunds > Phones", "In the box."), ("Refunds > Phones > Used", "Half."),
+    ("Refunds > Plans", "Within 30 days."), ("Shops", "Open at ten."),
+])
+check("a level was left out, and then comes the one between", tried("# A\n### C\nx\n### D\ny\n## B\nz"), [("A > C", "x"), ("A > D", "y"), ("A > B", "z")])
+check("a number sign that isn't a heading", tried("Call us:\n#1 is sales."), [("", "Call us:\n#1 is sales.")])
+
+listed = """# Refunds
+You get nothing back for:
+
+- annual plans
+- gift cards
+
+Ask in a shop."""
+check("a list stays with the line above it", tried(listed), [("Refunds", "You get nothing back for:\n- annual plans\n- gift cards"), ("Refunds", "Ask in a shop.")])
+check("a colon, and then a heading", tried("See also:\n# Shops\nOpen."), [("", "See also:"), ("Shops", "Open.")])
+check("a colon at the very end", tried("# A\nAs follows:\n\n"), [("A", "As follows:")])
+check("one colon after another", tried("Rules:\n\nFor phones:\n\nIn the box.\n\nBye."), [("", "Rules:\nFor phones:\nIn the box."), ("", "Bye.")])
+
+five = "One two three. Four five six! Seven eight? Nine ten eleven twelve. Last one."
+check("at most 6 words", tried("# A\n" + five, 6), [("A", "One two three. Four five six!"), ("A", "Seven eight? Nine ten eleven twelve."), ("A", "Last one.")])
+check("at most 5 words", tried(five, 5), [("", "One two three."), ("", "Four five six! Seven eight?"), ("", "Nine ten eleven twelve."), ("", "Last one.")])
+check("exactly as many as it may have", tried(five, 14), [("", five)])
+check("a sentence that's too long stays whole", tried("Hi. This one has six words. Bye.", 3), [("", "Hi."), ("", "This one has six words."), ("", "Bye.")])
+check("a full stop inside a number isn't the end", tried("It costs 2.50 a day. Or 9.99 a week.", 5), [("", "It costs 2.50 a day."), ("", "Or 9.99 a week.")])
+check("even when the sentence is too long", tried("It costs 2.50 a day.", 3), [("", "It costs 2.50 a day.")])
+check("new lines between sentences", tried("One two.\nThree four.\nFive six.", 4), [("", "One two.\nThree four."), ("", "Five six.")])
+check("two short blocks aren't joined", tried("One.\n\nTwo.", 50), [("", "One."), ("", "Two.")])
+
+policy = "# Policy\n" + "\n\n".join(" ".join(f"Rule {i} has part {j}, except on day {j}." for j in range(i % 9 + 1)) for i in range(40))
+pieces = cut(policy, 30)
+check("40 rules: no words are lost or doubled", " ".join(p["text"] for p in pieces).split(), policy.split()[2:])
+check("no piece is over the limit", [p["text"] for p in pieces if len(p["text"].split()) > 30], [])
+check("every piece ends where a sentence ends", all(p["text"].endswith(".") for p in pieces), True)
+```
+hint: Go through the lines one at a time, and keep the block that you're in and the headings above it. A heading or a blank line closes the block, but a blank line doesn't close one that ends with a colon. For the headings, remember the level with each title. Cutting long blocks is a function of its own.
+done: The headings tell the model what a piece is about, the colon keeps a list with its meaning, and no sentence is ever cut. What's left is a table, and it needs the same care: repeat the column names in each row.
