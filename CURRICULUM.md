@@ -478,12 +478,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 45. Ship it, and take it back
 *Containers, releases, rollbacks and tenants.*
-- **Opener:** A one-word change to a prompt goes to everyone at noon. By three, refunds have doubled. There's no way to roll back, because the prompt was edited in a web console and nobody kept the old one.
-- **Primitive:** A container, a pipeline and one real deployment, for `tiny-shop`. A version is code, prompt, model, tools and settings together. A small group first, the same people each time. Going back without breaking the runs that are asleep. One customer's data kept from another's, and data that mustn't leave the country.
-- **Sum:** Failures go from 2% to 4%. To be fairly sure you've seen it takes about 1,139 runs. If 1% of your 5,000 runs a day get the new version, that's 23 days.
-- **Exercises:** 1. Change the size of the first group. 2. Find the bug: a customer gets a different version on each visit. 3. Build `version_for(customer, rollout)`.
-- **Out loud:** How do you release a new prompt? A provider retires your model next month: what's your plan?
-- **In the wild:** Pinned model names, feature flags, and Worker Versioning with a ramp. Row-level security for tenants.
+- **Opener:** At noon, a one-word change to a prompt goes to the customers of 400 shops. By three, refunds have doubled, and the team goes back to the old version in under a minute. Over the next five days, the version that they took back pays twice as many refunds as before.
+- **Primitive:** A release: image, prompt, model, tools and settings under one name, never edited. A small group first, the same people each time. The release is written on each run, so going back is two decisions: what the next run gets, and what happens to the ones that are asleep. Then what can't be taken back: one customer's data kept from another's by the database, and data that mustn't leave the country. A container, a pipeline and a deployment to Cloud Run.
+- **Sum:** From noon to three, 1,800 runs start on a release that refunds 60% where the old one refunds 30%. By three, 600 of them have been decided, and 180 of the refunds are too many. The team goes back, and the 1,200 that are asleep still finish on the new one: 360 more.
+- **Exercises:** 1. Choose the size of the first group. 2. Find the bugs: a customer gets a different version on each visit. 3. Fill in `take_back`, which moves the sleeping runs or holds them. 4. Fix the pull request from the review. 5. Build `verdict`, which says stop, wait or wider.
+- **Out loud:** We run a support agent for 400 shops, and change its prompt every week: how do you release a change, and how do you take it back? A provider retires your model next month: what's your plan?
+- **In the wild:** Temporal's Worker Versioning leaves pinned runs on the bad version until you move them, and LangGraph runs every thread on the newest code. Cloud Run, Argo Rollouts and Unleash choose who goes first, and know nothing of runs. Row-level security in Postgres.
 
 ## Part 7. Evals
 
@@ -737,7 +737,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 42 | event stream, cursor, heartbeat event |
 | 43 | trace, span, percentile, cost per success |
 | 44 | model gateway, circuit breaker, hedged request, continuous batching, quantization |
-| 45 | release bundle, canary rollout, tenant isolation |
+| 45 | release bundle, container image, canary rollout, row-level security, tenant isolation |
 | 46 | task, trial, grader, pass@k, pass^k |
 | 47 | confidence interval, statistical power, paired comparison, bootstrap |
 | 48 | model judge, position bias, rubric, calibration, false alarm, false pass, Cohen's kappa, faithfulness |

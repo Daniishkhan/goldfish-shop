@@ -2676,6 +2676,66 @@
     "made": "5eb8ab39f6117c88"
   },
   {
+    "id": "45.1",
+    "chapter": "45. Ship it, and take it back",
+    "title": "How big is the first group?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/45_ship_it_and_take_it_back/1_how_big_is_the_first_group.py",
+    "solution": "solutions/45_ship_it_and_take_it_back/1_how_big_is_the_first_group.py",
+    "hint": "Work out the two limits: how many runs a day do you need, and how many are you allowed? Then turn both into a share of 5,000.",
+    "done": "Now look at the last line that's printed, and change the share again. The extra mistakes stay at 23. A bigger group costs you the same number of them, only sooner.",
+    "made": "6838bb3a3ddb2b48"
+  },
+  {
+    "id": "45.2",
+    "chapter": "45. Ship it, and take it back",
+    "title": "A different version on every visit",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/45_ship_it_and_take_it_back/2_a_different_version_on_every_visit.py",
+    "solution": "solutions/45_ship_it_and_take_it_back/2_a_different_version_on_every_visit.py",
+    "hint": "What goes into the key decides what can change the answer. So what has to be in it, and what mustn't? For a number that's the same on every server, look at `hashlib`.",
+    "done": "The customer and the release's name go into the key, and the share stays out. Then a bigger share only ever adds people.",
+    "made": "aa5dd7f2963777f0"
+  },
+  {
+    "id": "45.3",
+    "chapter": "45. Ship it, and take it back",
+    "title": "Take it back from the runs that are asleep",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/45_ship_it_and_take_it_back/3_take_it_back_from_the_runs_that_are_asleep.py",
+    "solution": "solutions/45_ship_it_and_take_it_back/3_take_it_back_from_the_runs_that_are_asleep.py",
+    "hint": "Start with the difference between the two bundles, over the names from both. Then go through the runs once, and ask three things: is it on `bad`, is it done, is it asleep?",
+    "done": "Going back is two decisions. One is a number that you set to 0. The other is this function.",
+    "made": "4de40b93a2c9cfa9"
+  },
+  {
+    "id": "45.4",
+    "chapter": "45. Ship it, and take it back",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/45_ship_it_and_take_it_back/4_fix_the_pull_request.py",
+    "solution": "solutions/45_ship_it_and_take_it_back/4_fix_the_pull_request.py",
+    "hint": "Start with `start`, and write the release on the run. Then `wake` never has to choose: it reads `run[\"release\"]`. Keep that name in a variable, because `take_back` can change the run while the model is thinking.",
+    "done": "The run knows its release, so you can finish it, move it or find it again. And the last look comes right before the money goes out.",
+    "made": "9e1bd02b2220160b"
+  },
+  {
+    "id": "45.5",
+    "chapter": "45. Ship it, and take it back",
+    "title": "Stop, wait or wider?",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/45_ship_it_and_take_it_back/5_stop_wait_or_wider.py",
+    "solution": "solutions/45_ship_it_and_take_it_back/5_stop_wait_or_wider.py",
+    "hint": "Collect the results of each side first, with the same three conditions for both. Then ask the questions in this order: is it clearly worse, have we seen enough, has the slowest run had time?",
+    "done": "\"Nothing is wrong yet\" and \"we've seen enough\" are two different answers. A dashboard shows both in green.",
+    "made": "2335cbe3793b0670"
+  },
+  {
     "id": "48.1",
     "chapter": "48. Grade the grader",
     "title": "A pile that a rubber stamp can't pass",

@@ -175,8 +175,10 @@
 44|hedged request|A second copy of a slow request, sent somewhere else, and you take whichever comes back first. It cuts the longest waits, and costs a little extra.|hedged request,hedged requests
 44|continuous batching|Letting new requests join a running model as soon as one finishes, and not waiting for the whole group. The hardware stays busy, and short answers aren't held up by long ones.|continuous batching
 44|quantization|Storing a model's numbers less precisely, so that it takes less memory and often runs faster. The answers may get a little worse, so you measure.|quantization
-45|release bundle|The prompt, the model, the tools and the settings that were tested together, under one version number. You release all of them or go back on all of them.|release bundle,release bundles
-45|canary rollout|Giving a new version to a small share of the traffic first, and watching it. If it's bad, a few customers notice and not all of them.|canary rollout,canary
+45|release bundle|The code, the prompt, the model, the tools and the settings that were tested together, under one name. You release all of them or go back on all of them, so nobody has to guess which mix a customer got.|release bundle,release bundles
+45|container image|One file with your program in it, together with the right Python and every library that it needs. It runs the same on your laptop and on a server, so "it worked on my machine" stops being a surprise.|container image,container images
+45|canary rollout|Giving a new version to a small share of the customers first, and watching it. If it's bad, a few of them notice and not all.|canary rollout,canary
+45|row-level security|A rule on a database table that says which rows a connection may see. If a query forgets to ask for one customer's rows, the database still doesn't hand out the others.|row-level security
 45|tenant isolation|Making sure that one customer can never see, change or slow down what belongs to another, even when they share the same servers.|tenant isolation
 46|task|In an eval, one job to try, together with a way to tell whether it came out right.|eval task,eval tasks
 46|trial|One try at an eval task. The same agent can pass now and fail in a minute, so you give each task several.|trial,trials

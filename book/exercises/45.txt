@@ -1,0 +1,480 @@
+@ number 5m | How big is the first group?
+The agent gets 5,000 complaints a day. The old release makes a mistake in 2% of them, and you want to know whether the new one makes it in 4%. That takes 1,139 finished runs. (In this exercise, a run finishes on the day it starts.)
+
+Set `SHARE` so that you'd know within five days, and so that a release that turns out to be dreadful reaches at most 250 customers on its first day.
+```
+-|SHARE = 1  # <- change this number (out of 100)
++|SHARE = 5  # <- change this number (out of 100)
+
+A_DAY = 5_000
+NEEDED = 1_139
+
+reached = A_DAY * SHARE / 100
+days = NEEDED / reached
+print(f"{reached:.0f} customers a day get the new release")
+print(f"you'd know after {days:.1f} days")
+print(f"extra mistakes by then: {reached * days * 0.02:.0f}")
+//////
+check("you'd know within five days", days <= 5, True)
+check("at most 250 customers on the first day", reached <= 250, True)
+```
+hint: Work out the two limits: how many runs a day do you need, and how many are you allowed? Then turn both into a share of 5,000.
+done: Now look at the last line that's printed, and change the share again. The extra mistakes stay at 23. A bigger group costs you the same number of them, only sooner.
+@ bug 15m | A different version on every visit
+A customer should get the same release each time they write. With this function they don't. It passed its tests on a laptop, where only one server was running.
+
+There are two bugs. Python's own `hash()` gives a different number for the same text each time that a program starts, so two servers don't agree. And when the share goes up from 10 to 50, some of the first group are sent back to the old release.
+
+Fix both. Each release should still pick a group of its own, so that it isn't always the same customers who go first. Shares are whole numbers from 0 to 100.
+```
++|import hashlib
++|
++|
+def version_for(customer: str, rollout: dict) -> str:
+-|    key = f"{customer}:{rollout['new']}:{rollout['share']}"
+-|    bucket = hash(key) % 100
++|    key = f"{customer}:{rollout['new']}"
++|    digest = hashlib.sha256(key.encode()).hexdigest()
++|    bucket = int(digest, 16) % 100
+    if bucket < rollout["share"]:
+        return rollout["new"]
+    return rollout["old"]
+//////
+server = 1
+
+
+def hash(thing):
+    """Python's own hash(), on a server that has just started. Its numbers are different each time."""
+    text = f"server {server}: {thing!r}"
+    number = 0
+    for letter in text:
+        number = (number * 1_000_003 + ord(letter)) % 2_305_843_009_213_693_951
+    return number
+
+
+people = [f"customer-{n}@example.com" for n in range(5_000)]
+
+
+def group(share, new="v42"):
+    rollout = {"old": "v41", "new": new, "share": share}
+    return {person for person in people if version_for(person, rollout) == new}
+
+
+first = group(10)
+server = 2
+check("customers who get another release from the second server", len(first ^ group(10)), 0)
+check("about one in ten is in the first group", 400 <= len(first) <= 600, True)
+check("customers who lose the new release when the share goes to 11", len(first - group(11)), 0)
+check("and when it goes to 50", len(first - group(50)), 0)
+check("about half are in it then", 2_300 <= len(group(50)) <= 2_700, True)
+check("nobody at 0, and everybody at 100", (len(group(0)), len(group(100))), (0, 5_000))
+again = len(first & group(10, "v43"))
+check("v43 goes to other people first, so few are in both groups", again <= 100, True)
+check("anything that isn't new is old", version_for("customer-1@example.com", {"old": "v7", "new": "v8", "share": 0}), "v7")
+```
+hint: What goes into the key decides what can change the answer. So what has to be in it, and what mustn't? For a number that's the same on every server, look at `hashlib`.
+done: The customer and the release's name go into the key, and the share stays out. Then a bigger share only ever adds people.
+@ fill 20m | Take it back from the runs that are asleep
+Write what the team in the opening story didn't have. `runs` is a list like `{"id": 7, "release": "v42", "state": "asleep"}`, and a run's state is `asleep`, `held` or `done`. `releases` has the bundle for each name, and `stopped` is a set of names.
+
+`take_back(runs, releases, stopped, bad, good)` does this:
+
+- It adds `bad` to `stopped`.
+- Each `asleep` run on `bad` moves to `good`, if the prompt is all that differs between the two bundles. The run then also gets `"was": bad`, so that you can find it later.
+- If anything else differs, those runs stay on `bad`, and their state becomes `held`. A part that only one of the bundles has is a difference too.
+- It leaves every other run alone.
+- It returns a dict with three lists of ids, in the order of `runs`: `moved`, `held`, and `check`, for the runs that were already done on `bad`. A person has to look at those.
+
+`may_pay(answered_by, stopped)` says whether a refund may still go out, when `answered_by` is the release that decided on it.
+```
+def take_back(runs, releases, stopped, bad, good):
+-|    return {}  # <- write this part
++|    stopped.add(bad)
++|    a, b = releases[bad], releases[good]
++|    parts = set(a) | set(b)
++|    differ = {p for p in parts if a.get(p) != b.get(p)}
++|    report = {"moved": [], "held": [], "check": []}
++|    for run in runs:
++|        if run["release"] != bad:
++|            continue
++|        if run["state"] == "done":
++|            report["check"].append(run["id"])
++|        elif run["state"] == "asleep":
++|            if differ <= {"prompt"}:
++|                run["release"], run["was"] = good, bad
++|                report["moved"].append(run["id"])
++|            else:
++|                run["state"] = "held"
++|                report["held"].append(run["id"])
++|    return report
+
+
+def may_pay(answered_by, stopped):
+-|    return True  # <- write this part
++|    return answered_by not in stopped
+//////
+import copy
+
+BUNDLE = {"image": "sha256:9f2c", "model": "big-model-2026-10", "tools": ["find_order", "refund"], "prompt": "a broken product"}
+releases = {
+    "v40": {**BUNDLE, "image": "sha256:77aa"},
+    "v41": BUNDLE,
+    "v42": {**BUNDLE, "prompt": "a damaged product"},
+    "v43": {**BUNDLE, "prompt": "a damaged product", "tools": ["find_order", "refund", "find_photos"]},
+    "v44": {**BUNDLE, "prompt": "a damaged product", "max_steps": 30},
+}
+kept = copy.deepcopy(releases)
+
+
+def some_runs(bad):
+    return [
+        {"id": 5, "release": bad, "state": "asleep"},
+        {"id": 2, "release": "v41", "state": "asleep"},
+        {"id": 9, "release": bad, "state": "done"},
+        {"id": 1, "release": bad, "state": "asleep"},
+        {"id": 7, "release": "v41", "state": "done"},
+        {"id": 4, "release": "v40", "state": "asleep"},
+        {"id": 3, "release": bad, "state": "held"},
+    ]
+
+
+def find(runs, id):
+    return next(run for run in runs if run["id"] == id)
+
+
+runs, stopped = some_runs("v42"), {"v17"}
+report = take_back(runs, releases, stopped, "v42", "v41")
+check("only the prompt differs", report, {"moved": [5, 1], "held": [], "check": [9]})
+check("the bad release is stopped, and so is the one from last month", stopped, {"v17", "v42"})
+check("a run that was asleep", find(runs, 1), {"id": 1, "release": "v41", "state": "asleep", "was": "v42"})
+check("a finished run keeps the name of the release that did it", find(runs, 9), {"id": 9, "release": "v42", "state": "done"})
+check("a run on another release", find(runs, 4), {"id": 4, "release": "v40", "state": "asleep"})
+check("a run that a person is holding already", find(runs, 3), {"id": 3, "release": "v42", "state": "held"})
+
+runs, stopped = some_runs("v43"), set()
+report = take_back(runs, releases, stopped, "v43", "v41")
+check("a tool differs as well", report, {"moved": [], "held": [5, 1], "check": [9]})
+check("so a run that was asleep waits for a person", find(runs, 5), {"id": 5, "release": "v43", "state": "held"})
+check("a run on the good release is still asleep", find(runs, 2), {"id": 2, "release": "v41", "state": "asleep"})
+
+report = take_back(some_runs("v44"), releases, set(), "v44", "v41")
+check("the bad one has a part that the good one doesn't", report.get("held"), [5, 1])
+report = take_back(some_runs("v41"), releases, set(), "v41", "v44")
+check("and the other way round", report.get("held"), [5, 2, 1])
+check("the bundles are as they were", releases, kept)
+
+check("may v41 pay?", may_pay("v41", {"v42"}), True)
+check("may v42?", may_pay("v42", {"v17", "v42"}), False)
+```
+hint: Start with the difference between the two bundles, over the names from both. Then go through the runs once, and ask three things: is it on `bad`, is it done, is it asleep?
+done: Going back is two decisions. One is a number that you set to 0. The other is this function.
+@ bug 30m | Fix the pull request
+This is the code from "Read this code". It gets a release to a small group and takes it back, and the checks below are a bad afternoon.
+
+Two of the chapter's functions are ready to use, below the line. `version_for(customer, rollout)` picks a release, the same one every time. `take_back(store, bad, good)` stops a release and moves or holds its sleeping runs.
+
+This is what the store can do:
+
+- `store.rollout()` gives you `{"old": "v41", "new": "v42", "share": 10}`, and `store.set_rollout(share=0)` changes it.
+- `store.add_run(customer, shop, number, release=name)` writes the release on the run. Later you find it in `run["release"]`.
+- `store.find_orders(shop=..., number=...)` gives you a list. Two shops can both have an order 1042.
+- `store.stopped()` is the set of releases that were taken back.
+- `store.runs` has every run, and `store.alarms()` whatever is wrong at the moment.
+
+A run finishes on the release that it started with. If that release is stopped while the model is thinking, don't pay. Leave the run as `take_back` left it, and it will be woken again. A run that's `held` isn't woken: `wake` does nothing with it.
+
+`widen` may only double the share once there are 40 finished runs on the new release. Releases are never deleted.
+```
+-|import random
+-|
+-|orders = {}  # so that we ask the database once
+-|
+-|
+-|def pick(rollout):
+-|    lucky = random.randrange(100) < rollout["share"]
+-|    return rollout["new"] if lucky else rollout["old"]
++|NEEDED = 40  # finished runs on the new release
+
+
+def start(store, customer, shop, number):
+-|    name = pick(store.rollout())  # asks the database
+-|    run = store.add_run(customer, shop, number)
++|    name = version_for(customer, store.rollout())
++|    run = store.add_run(customer, shop, number, release=name)
+    store.ask_for_photo(run, store.releases[name])
+    return run
+
+
+def wake(store, run, photo):
+-|    name = pick(store.rollout())  # the share may have moved
+-|    number = run["number"]
+-|    if number not in orders:
+-|        orders[number] = store.find_orders(number=number)[0]
+-|    order = orders[number]
++|    if run["state"] != "asleep":
++|        return
++|    name = run["release"]
++|    order = store.find_orders(
++|        shop=run["shop"], number=run["number"])[0]
+    release = store.releases[name]
+    answer = store.ask_model(release, run, order, photo)
++|    if name in store.stopped():
++|        return  # take_back has moved it, or it's held
+    if answer == "refund":
+        store.pay(run, order["amount"])
+    run["state"], run["answer"] = "done", answer
+
+
+def go_back(store):
+    rollout = store.rollout()
+    store.set_rollout(share=0)
+-|    del store.releases[rollout["new"]]  # safer
++|    take_back(store, rollout["new"], rollout["old"])
+
+
+def widen(store):
+    """Runs every hour, until everyone has it."""
+    share = store.rollout()["share"]
+-|    if not store.alarms():
++|    new = store.rollout()["new"]
++|    done = [run for run in store.runs
++|            if run["release"] == new and run["state"] == "done"]
++|    if not store.alarms() and len(done) >= NEEDED:
+        store.set_rollout(share=min(100, share * 2))
+//////
+import hashlib
+
+# ---- The chapter's functions ----
+
+
+def version_for(customer, rollout):
+    """The same customer gets the same release, on every server."""
+    digest = hashlib.sha256(f"{rollout['new']}:{customer}".encode()).hexdigest()
+    new = int(digest, 16) % 100 < rollout["share"]
+    return rollout["new"] if new else rollout["old"]
+
+
+def take_back(store, bad, good):
+    """Stops a release, and moves or holds the runs that are asleep on it."""
+    store.stop(bad)
+    a, b = store.releases[bad], store.releases[good]
+    differ = {part for part in set(a) | set(b) if a.get(part) != b.get(part)}
+    for run in store.runs:
+        if run["release"] == bad and run["state"] == "asleep":
+            if differ <= {"prompt"}:
+                run["release"], run["was"] = good, bad
+            else:
+                run["state"] = "held"
+
+
+# ---- A bad afternoon ----
+class Store:
+    def __init__(self, share=0, tools=("find_order", "refund")):
+        bundle = {"image": "sha256:9f2c", "tools": ("find_order", "refund"), "prompt": "a broken product"}
+        self.releases = {"v41": bundle, "v42": {**bundle, "prompt": "a damaged product", "tools": tools}}
+        self._rollout = {"old": "v41", "new": "v42", "share": share}
+        self._stopped, self.runs, self.paid, self.asked, self.trouble = set(), [], [], [], []
+        self.meanwhile = lambda: None
+        self.orders = [
+            {"shop": "garden", "number": 1042, "amount": 900},
+            {"shop": "shoes", "number": 1042, "amount": 60},
+            {"shop": "shoes", "number": 1043, "amount": 75},
+        ]
+
+    def rollout(self):
+        return dict(self._rollout)
+
+    def set_rollout(self, **changes):
+        self._rollout.update(changes)
+
+    def stop(self, name):
+        self._stopped.add(name)
+
+    def stopped(self):
+        return set(self._stopped)
+
+    def alarms(self):
+        return list(self.trouble)
+
+    def add_run(self, customer, shop, number, release=None):
+        run = {"id": len(self.runs) + 1, "customer": customer, "shop": shop, "number": number, "release": release, "state": "asleep"}
+        self.runs.append(run)
+        return run
+
+    def ask_for_photo(self, run, release):
+        self.asked.append((run["id"], release["prompt"]))
+
+    def find_orders(self, shop=None, number=None):
+        return [o for o in self.orders if shop in (None, o["shop"]) and number in (None, o["number"])]
+
+    def ask_model(self, release, run, order, photo):
+        """A stand-in. "Damaged" covers a dented box, and "broken" doesn't."""
+        self.meanwhile()
+        self.answered = release["prompt"]
+        covers = {"a broken product": ["cracked screen"], "a damaged product": ["cracked screen", "dented box"]}
+        return "refund" if photo in covers[release["prompt"]] else "no refund"
+
+    def pay(self, run, amount):
+        self.paid.append((run["id"], amount))
+
+
+people = [f"customer-{n}" for n in range(300)]
+
+store = Store(share=50)
+seen = {person: {start(store, person, "shoes", 1042)["release"] for _ in range(4)} for person in people}
+check("customers who got two releases in four visits", sum(len(names) > 1 for names in seen.values()), 0)
+check("each run has the name of its release on it", {run["release"] for run in store.runs}, {"v41", "v42"})
+wrong_words = [id for id, words in store.asked if words != store.releases.get(store.runs[id - 1]["release"], {}).get("prompt")]
+check("runs whose first message came from another release", len(wrong_words), 0)
+
+store = Store(share=100)
+run = start(store, "ada", "shoes", 1043)
+store.set_rollout(share=0)
+wake(store, run, "cracked screen")
+check("the share changed while it was asleep: it finishes on", store.answered, "a damaged product")
+store = Store(share=0)
+run = start(store, "ada", "shoes", 1043)
+store.set_rollout(share=100)
+wake(store, run, "dented box")
+check("and an old run isn't answered by the new release", (store.answered, store.paid), ("a broken product", []))
+check("it's done", (run["state"], run.get("answer")), ("done", "no refund"))
+
+store = Store()
+first, second = start(store, "ada", "garden", 1042), start(store, "bob", "shoes", 1042)
+wake(store, first, "cracked screen")
+wake(store, second, "cracked screen")
+check("two shops, and both have an order 1042: we paid", store.paid, [(1, 900), (2, 60)])
+store = Store()
+wake(store, start(store, "bob", "shoes", 1042), "cracked screen")
+check("the shoe shop's customer comes first: we paid", store.paid, [(1, 60)])
+
+store = Store(share=100)
+asleep = [start(store, person, "shoes", 1042) for person in people[:20]]
+wake(store, asleep[0], "dented box")
+go_back(store)
+check("after going back, the share is", store.rollout()["share"], 0)
+check("the releases are all still there", sorted(store.releases), ["v41", "v42"])
+for run in asleep[1:]:
+    wake(store, run, "dented box")
+check("20 runs slept through it, and one had been paid: refunds for dented boxes", len(store.paid), 1)
+check("the others are finished", {run["state"] for run in asleep}, {"done"})
+check("the paid one still says who did it", asleep[0]["release"], "v42")
+
+store = Store(share=100, tools=("find_order", "refund", "find_photos"))
+run = start(store, "ada", "shoes", 1042)
+go_back(store)
+wake(store, run, "cracked screen")
+check("a tool changed too, so the run is held, and nothing is paid", (run["state"], store.paid), ("held", []))
+
+store = Store()
+run = start(store, "ada", "shoes", 1042)
+run["state"] = "held"  # by a person, for a reason of their own
+wake(store, run, "cracked screen")
+check("a run that a person is holding: it's still, and we paid", (run["state"], store.paid), ("held", []))
+
+for tools, state in ((("find_order", "refund"), "asleep"), (("refund",), "held")):
+    store = Store(share=100, tools=tools)
+    run = start(store, "ada", "shoes", 1042)
+    store.meanwhile = lambda: go_back(store) if not store.stopped() else None
+    wake(store, run, "dented box")
+    check(f"we go back while the model is thinking: the run is {state}, and we paid", (run["state"], store.paid), (state, []))
+store = Store(share=100)
+run = start(store, "ada", "shoes", 1042)
+store.meanwhile = lambda: go_back(store) if not store.stopped() else None
+wake(store, run, "wrong colour")
+check("the same, and its answer was no: that doesn't count either", run["state"], "asleep")
+wake(store, run, "dented box")
+check("woken again, it gets its answer from", (store.answered, run["state"]), ("a broken product", "done"))
+
+store = Store(share=10)
+widen(store)
+check("no alarms, and nobody has finished: the share is", store.rollout()["share"], 10)
+for n in range(39):
+    store.add_run(f"c{n}", "shoes", 1042, release="v42")["state"] = "done"
+for n in range(60):
+    store.add_run(f"d{n}", "shoes", 1042, release="v41")["state"] = "done"
+    store.add_run(f"e{n}", "shoes", 1042, release="v42")
+widen(store)
+check("39 have finished on the new one, and 60 on the old one", store.rollout()["share"], 10)
+store.runs[-1]["state"] = "done"
+store.trouble.append("refunds are up")
+widen(store)
+check("40, and an alarm", store.rollout()["share"], 10)
+store.trouble.clear()
+widen(store)
+check("40, and no alarm", store.rollout()["share"], 20)
+store.set_rollout(share=80)
+widen(store)
+check("it never goes past", store.rollout()["share"], 100)
+```
+hint: Start with `start`, and write the release on the run. Then `wake` never has to choose: it reads `run["release"]`. Keep that name in a variable, because `take_back` can change the run while the model is thinking.
+done: The run knows its release, so you can finish it, move it or find it again. And the last look comes right before the money goes out.
+@ build 30m | Stop, wait or wider?
+Write the function that decides about the first group, so that it doesn't depend on who's looking at the dashboard. Each run looks like `{"release": "v42", "started": 12, "finished": 13, "bad": True}`. The times are in hours, and `finished` is `None` while the run is asleep.
+
+`verdict(runs, old, new, began, now, needed, slowest)` returns `"stop"`, `"wait"` or `"wider"`.
+
+- Only count runs that have finished, and that started at `began` or later. That goes for both releases, so that they're compared over the same hours.
+- `"stop"`: each side has at least 40 of those, and the share that's bad on the new release is higher than on the old one by more than 3 standard errors. With `n` and `m` runs, and `p` for the share that's bad in both together, the standard error (about how far apart two equal releases land by luck) is the square root of `p * (1 - p) * (1 / n + 1 / m)`.
+- `"wider"`: it isn't `"stop"`, at least `needed` runs have finished on the new release, and at least `slowest` hours have passed since `began`.
+- `"wait"`: anything else.
+```
++|import math
++|
++|
+def verdict(runs, old, new, began, now, needed, slowest):
+-|    return "wait"  # <- write this part
++|    def results(release):
++|        return [run["bad"] for run in runs
++|                if run["release"] == release
++|                and run["finished"] is not None
++|                and run["started"] >= began]
++|
++|    a, b = results(new), results(old)
++|    n, m = len(a), len(b)
++|    if n >= 40 and m >= 40:
++|        p = (sum(a) + sum(b)) / (n + m)
++|        error = math.sqrt(p * (1 - p) * (1 / n + 1 / m))
++|        if sum(a) / n - sum(b) / m > 3 * error:
++|            return "stop"
++|    if n >= needed and now - began >= slowest:
++|        return "wider"
++|    return "wait"
+//////
+def some(release, count, bad, started=12, finished=13):
+    """So many runs, of which the first few are bad."""
+    return [{"release": release, "started": started, "finished": finished, "bad": n < bad} for n in range(count)]
+
+
+def ask(runs, now=14, needed=1139, slowest=120):
+    return verdict(runs, "v41", "v42", began=12, now=now, needed=needed, slowest=slowest)
+
+
+check("the opening story, with a small group, at two o'clock", ask(some("v42", 40, 24) + some("v41", 360, 108)), "stop")
+check("nothing has finished yet", ask([]), "wait")
+check("only the new one has finished runs", ask(some("v42", 60, 40)), "wait")
+check("39 runs are too few, however bad they look", ask(some("v42", 39, 39) + some("v41", 360, 108)), "wait")
+check("and so are 39 on the old one", ask(some("v42", 360, 300) + some("v41", 39, 0)), "wait")
+check("a bit worse, but it could be luck", ask(some("v42", 40, 18) + some("v41", 360, 108)), "wait")
+check("much better isn't a reason to stop", ask(some("v42", 400, 40) + some("v41", 400, 200)), "wait")
+check("nothing is bad on either side", ask(some("v42", 50, 0) + some("v41", 50, 0)), "wait")
+
+lucky = some("v41", 4000, 0, started=3, finished=4)
+check("this morning's runs were easy, and they don't count", ask(lucky + some("v42", 100, 32) + some("v41", 100, 30)), "wait")
+hard = some("v41", 4000, 3600, started=3, finished=4)
+check("or hard, and they don't count either", ask(hard + some("v42", 100, 70) + some("v41", 100, 30)), "stop")
+check("a run that started before we began isn't counted for the new one", ask(some("v42", 400, 400, started=11) + some("v41", 400, 100)), "wait")
+asleep = some("v42", 3000, 0, finished=None)
+check("runs that are asleep don't water it down", ask(asleep + some("v42", 40, 24) + some("v41", 360, 108)), "stop")
+check("and they don't count as finished", ask(asleep + some("v42", 100, 2) + some("v41", 900, 18), now=300), "wait")
+
+fine = some("v42", 1139, 23) + some("v41", 9000, 180)
+check("enough runs, but the slow ones haven't had time", ask(fine, now=131), "wait")
+check("five days, and enough runs", ask(fine, now=132), "wider")
+check("one run too few", ask(fine[1:], now=200), "wait")
+check("a small group is enough for this team", ask(some("v42", 200, 4) + some("v41", 900, 18), now=140, needed=200), "wider")
+check("a quiet fault, and enough runs to see it", ask(some("v42", 1139, 57) + some("v41", 9000, 180), now=500), "stop")
+check("a third release has nothing to do with it", ask(some("v42", 40, 13) + some("v41", 360, 108) + some("v40", 900, 0)), "wait")
+```
+hint: Collect the results of each side first, with the same three conditions for both. Then ask the questions in this order: is it clearly worse, have we seen enough, has the slowest run had time?
+done: "Nothing is wrong yet" and "we've seen enough" are two different answers. A dashboard shows both in green.
