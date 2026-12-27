@@ -456,14 +456,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Out loud:** The browser reloads during a ten-minute job: what does the user see? Where do the tokens go while nobody's listening?
 - **In the wild:** `Last-Event-ID` in server-sent events. LangGraph's streaming modes. Workflow Streams in Temporal's Python SDK.
 
-### 43. Cost per success
+### 43. Divide by the jobs that worked
 *Traces, percentiles, and what to put on the dashboard.*
-- **Opener:** The team moves to a cheaper agent, and the cost per run falls by a third. The monthly bill for finished work goes up, because the cheap one fails half the time and every failure is run again.
-- **Primitive:** Spans inside spans, one trace for a run even when it sleeps for three days, percentiles, and money divided by jobs that worked.
-- **Sum:** Agent A costs 10 cents a run and works half the time. Agent B costs 15 and works 90%. For each job that's done: 20 cents against 17. The cheap one costs more.
-- **Exercises:** 1. Pick the percentile that shows the trouble. 2. Find the span that never ends. 3. Build `cost_per_success(runs)`, sorted by customer.
+- **Opener:** A freight company's agent fills in 2,000 customs declarations a day. The team moves it to a cheaper model: a run costs a third less, none ends with an error, and the bill falls by 23%. Six weeks later the customs desk asks for five more clerks, and a declaration costs four times as much as before.
+- **Primitive:** Spans inside a trace, written when the work starts. One trace for a job, however many runs it takes and however long it sleeps. Percentiles, for the job and not for the run. An outcome that comes from outside. All the money, people included, divided by the jobs that worked.
+- **Sum:** A new model costs 10 cents a run and not 15, and on one job in ten, nine tries in ten fail. Per job that worked, that's 13 cents against 16. Pay the clerks who finish the rest, at $7.50 each, and it's 67 against 16. The cheap one costs four times as much.
+- **Exercises:** 1. Pick the percentile that sees the trouble. 2. Find the span that never ends. 3. Work out each span's own time. 4. Fix the pull request: a record and a dashboard that look good on a bad day. 5. Build `by_customer(runs, outcomes, clerk_cents)`, with the worst customers first.
 - **Out loud:** What do you put on the first dashboard? A customer says "it was slow yesterday": what do you do next?
-- **In the wild:** OpenTelemetry, with its conventions for model calls. LangSmith, Langfuse and others draw the tree for you.
+- **In the wild:** OpenTelemetry, with its conventions for model calls. LangSmith, Langfuse and others draw the tree for you, and leave the outcome to you.
 - **Paper:** *The Tail at Scale* (Dean and Barroso, 2013): ask 100 machines that are each slow once in a hundred, and 63% of requests are slow. *(Proposed: not in either plan.)*
 
 ### 44. The model gateway

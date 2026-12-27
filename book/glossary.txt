@@ -169,7 +169,7 @@
 43|trace|The record of one job from start to finish: each call, how long it took, and what it cost. When a customer says "it was slow on Tuesday", you can see where.|trace,traces
 43|span|One piece of a trace, with a start and an end, such as a single model call. Spans sit inside each other, so you can see which part took the time.|span,spans
 43|percentile|A way to say how bad the slow ones are. If the 95th percentile is 8 seconds, then 95 requests in 100 took less, and 5 took longer. An average hides those 5.|percentile,percentiles
-43|cost per success|Everything you spent, failed tries included, divided by the jobs that came out right. It shows when the cheap model is the expensive one.|cost per success
+43|cost per success|Everything you spent, with the failed tries and the people who finished what was left, divided by the jobs that came out right. It shows when the cheap model is the expensive one.|cost per success
 44|model gateway|One service that all your model calls go through. Keys, limits, prices and what to do when a provider is down are in one place, and not in every team's code.|model gateway,model gateways
 44|circuit breaker|A switch that stops sending requests to a service that keeps failing, and tries again after a while. Your users don't wait for a timeout each time.|circuit breaker,circuit breakers
 44|hedged request|A second copy of a slow request, sent somewhere else, and you take whichever comes back first. It cuts the longest waits, and costs a little extra.|hedged request,hedged requests

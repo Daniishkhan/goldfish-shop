@@ -2496,6 +2496,66 @@
     "made": "0ea1f09337c50e8a"
   },
   {
+    "id": "43.1",
+    "chapter": "43. Divide by the jobs that worked",
+    "title": "The percentile that sees it",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/43_divide_by_the_jobs_that_worked/1_the_percentile_that_sees_it.py",
+    "solution": "solutions/43_divide_by_the_jobs_that_worked/1_the_percentile_that_sees_it.py",
+    "hint": "What share of the jobs is slow on each day? The percentile has to leave more than the first share above it, and less than the second.",
+    "done": "A percentile sees trouble only when there's more of it than what's left above. p95 looks past 4 slow jobs in 200 and stops at 14. The average would have been over ten minutes on both days.",
+    "made": "47c57c7f664047c4"
+  },
+  {
+    "id": "43.2",
+    "chapter": "43. Divide by the jobs that worked",
+    "title": "The span that never ends",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/43_divide_by_the_jobs_that_worked/2_the_span_that_never_ends.py",
+    "solution": "solutions/43_divide_by_the_jobs_that_worked/2_the_span_that_never_ends.py",
+    "hint": "Move one line up, above the `yield`. For the rest, put the `yield` inside `try`, with an `except` that notes the error and raises it again, and a `finally`.",
+    "done": "The row is there before anything can go wrong. If the process is killed, `finally` doesn't run, and then the missing end is what tells you.",
+    "made": "f95434fd2e12166c"
+  },
+  {
+    "id": "43.3",
+    "chapter": "43. Divide by the jobs that worked",
+    "title": "Where did the time go?",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/43_divide_by_the_jobs_that_worked/3_where_did_the_time_go.py",
+    "solution": "solutions/43_divide_by_the_jobs_that_worked/3_where_did_the_time_go.py",
+    "hint": "Sort the spans inside by when they start, and walk through them. Remember until when you've already counted, so that the next one only adds what comes after that.",
+    "done": "Sort by own time, and the slow part is on top. A run with a lot of time of its own is usually waiting for something that has no span yet.",
+    "made": "1af473c220ce7a3b"
+  },
+  {
+    "id": "43.4",
+    "chapter": "43. Divide by the jobs that worked",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/43_divide_by_the_jobs_that_worked/4_fix_the_pull_request.py",
+    "solution": "solutions/43_divide_by_the_jobs_that_worked/4_fix_the_pull_request.py",
+    "hint": "Two halves. In `run_job`, `INSERT` before the agent starts and `UPDATE` after it's done, whether or not there was an error. In `dashboard`, go through the runs once to get each job's first start and the total money, and then through the outcomes.",
+    "done": "What you record comes first. With a row for each try, the job's own ID and an outcome from outside, every number on the dashboard is a query that you can still change next month.",
+    "made": "e736f0ba7fa882e6"
+  },
+  {
+    "id": "43.5",
+    "chapter": "43. Divide by the jobs that worked",
+    "title": "Cost per success, customer by customer",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/43_divide_by_the_jobs_that_worked/5_cost_per_success_customer_by_customer.py",
+    "solution": "solutions/43_divide_by_the_jobs_that_worked/5_cost_per_success_customer_by_customer.py",
+    "hint": "Use the pair of customer and job as the key everywhere. Collect three things first: each customer's jobs, each customer's money, and the last outcome of each pair. Then do the dividing.",
+    "done": "The customers at the top of this list are the ones to talk about. For each of them you can now say whether it's the model, the kind of job or the clerk that costs the money.",
+    "made": "dffaf8e9e9769d4b"
+  },
+  {
     "id": "48.1",
     "chapter": "48. Grade the grader",
     "title": "A pile that a rubber stamp can't pass",

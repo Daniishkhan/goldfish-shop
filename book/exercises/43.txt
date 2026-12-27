@@ -1,0 +1,445 @@
+@ number 5m | The percentile that sees it
+Two days of 200 declarations each. On an ordinary day, 4 of them wait for a clerk until the next morning. That's normal. On a bad day it's 14.
+
+The alert goes off when the percentile is over ten minutes. With the 50th, it never does. Set `PERCENTILE` so that it goes off on the bad day and stays quiet on the ordinary one.
+```
+import math
+
+-|PERCENTILE = 50  # <- change this number
++|PERCENTILE = 95  # <- change this number
+
+QUICK, CLERK = 30, 20 * 3600  # seconds
+ordinary = [QUICK] * 196 + [CLERK] * 4
+bad = [QUICK] * 186 + [CLERK] * 14
+
+
+def percentile(times: list[int], p: float) -> int:
+    in_order = sorted(times)
+    return in_order[math.ceil(p / 100 * len(in_order)) - 1]
+
+
+for name, day in {"ordinary": ordinary, "bad": bad}.items():
+    print(f"{name}: average {sum(day) / len(day):,.0f}s,",
+          f"p{PERCENTILE} {percentile(day, PERCENTILE):,}s")
+//////
+def alert(day):
+    return percentile(day, PERCENTILE) > 600
+
+
+check("it's a percentile", 0 < PERCENTILE <= 100, True)
+check("the alert goes off on the bad day", alert(bad), True)
+check("and stays quiet on the ordinary one", alert(ordinary), False)
+```
+hint: What share of the jobs is slow on each day? The percentile has to leave more than the first share above it, and less than the second.
+done: A percentile sees trouble only when there's more of it than what's left above. p95 looks past 4 slow jobs in 200 and stops at 14. The average would have been over ten minutes on both days.
+@ bug 10m | The span that never ends
+This `span` writes its row when the work is over. So a run that's still going isn't in `rows`, and neither is one that ended with an error.
+
+Change it so that:
+
+- the row is in `rows` before the work starts, with `ended` still `None`
+- `ended` gets the time when the work is over, also after an error
+- after an error, `error` is the name of its type, like `"ValueError"`, and the error still reaches the code outside
+```
+from contextlib import contextmanager
+
+
+@contextmanager
+def span(rows, name, clock):
+    row = {"name": name, "started": clock.now(), "ended": None,
+           "cents": 0, "error": None}
+-|    yield row
+-|    row["ended"] = clock.now()
+-|    rows.append(row)
++|    rows.append(row)
++|    try:
++|        yield row
++|    except Exception as error:
++|        row["error"] = type(error).__name__
++|        raise
++|    finally:
++|        row["ended"] = clock.now()
+//////
+class Clock:
+    t = 100
+
+    def now(self):
+        return self.t
+
+
+def attempt(error=None, seconds=30):
+    """One run with one model call in it. Gives the rows, what was in them during the call, and what came out."""
+    rows, clock, out = [], Clock(), None
+    try:
+        with span(rows, "run", clock):
+            with span(rows, "model", clock) as call:
+                during = [dict(r) for r in rows]
+                clock.t += seconds
+                call["cents"] = 4
+                if error:
+                    raise error
+            clock.t += 5
+    except Exception as problem:
+        out = problem
+    return rows, during, out
+
+
+rows, during, out = attempt()
+check("while the model is working, the rows are", [r["name"] for r in during], ["run", "model"])
+check("and none of them has ended", [r["ended"] for r in during], [None, None])
+check("no error was invented", (out, [r["error"] for r in rows]), (None, [None, None]))
+check("each piece is there once", [r["name"] for r in rows], ["run", "model"])
+check("the call ended after 30 seconds, and the run 5 later", [r["ended"] for r in rows], [135, 130])
+check("what the call cost is still on it", rows[1]["cents"], 4)
+
+for problem, seconds in ((ValueError("the papers won't open"), 12), (TimeoutError(), 47)):
+    kind = type(problem).__name__
+    rows, during, out = attempt(problem, seconds)
+    check(f"a {kind}: the code outside gets it", out is problem, True)
+    check("the rows are", [(r["name"], r["error"]) for r in rows], [("run", kind), ("model", kind)])
+    check("they ended when it happened", [r["ended"] for r in rows], [100 + seconds] * 2)
+    check("and the call still cost", rows[1]["cents"], 4)
+```
+hint: Move one line up, above the `yield`. For the rest, put the `yield` inside `try`, with an `except` that notes the error and raises it again, and a `finally`.
+done: The row is there before anything can go wrong. If the process is killed, `finally` doesn't run, and then the missing end is what tells you.
+@ fill 20m | Where did the time go?
+"It was slow yesterday." You've opened the trace, and the run took two minutes. But a run is only as slow as what's in it. For each span you want its **own time**: how long it took, without the time when one of the spans directly inside it was working.
+
+Each span is a dict: `{"id": 2, "inside": 1, "name": "model", "start": 3, "end": 12}`. `inside` is the ID of the span around it, or `None`.
+
+Write `own_time(spans, now)`. It returns a dict with the own time of each span, by ID.
+
+- Two spans inside the same one can run at the same moment. Count that time once.
+- A span that hasn't ended has an `end` of `None`. Take `now` for it.
+- The spans can come in any order.
+```
+def own_time(spans: list[dict], now: int) -> dict[int, int]:
+-|    return {}  # <- write this part
++|    def end(span):
++|        return now if span["end"] is None else span["end"]
++|
++|    own = {}
++|    for span in spans:
++|        inside = [s for s in spans if s["inside"] == span["id"]]
++|        left, busy_until = end(span) - span["start"], 0
++|        for s in sorted(inside, key=lambda s: s["start"]):
++|            begins = max(s["start"], busy_until)
++|            left -= max(0, end(s) - begins)
++|            busy_until = max(busy_until, end(s))
++|        own[span["id"]] = left
++|    return own
+//////
+def spans(*rows):
+    return [dict(zip(("id", "inside", "name", "start", "end"), row)) for row in rows]
+
+
+one = spans((1, None, "run", 0, 30), (2, 1, "read", 0, 3), (3, 1, "model", 3, 24), (4, 1, "send", 25, 30))
+check("one after another", own_time(one, now=99), {1: 1, 2: 3, 3: 21, 4: 5})
+check("a span with nothing inside", own_time(spans((7, None, "model", 40, 52)), now=99), {7: 12})
+check("no spans", own_time([], now=99), {})
+
+deep = spans((1, None, "run", 100, 160), (2, 1, "agent", 110, 155), (3, 2, "model", 112, 150))
+check("three deep: only what's directly inside is taken away", own_time(deep, now=999), {1: 15, 2: 7, 3: 38})
+
+both = spans((1, None, "run", 0, 50), (2, 1, "search A", 5, 30), (3, 1, "search B", 10, 40))
+check("two that overlap", own_time(both, now=99), {1: 15, 2: 25, 3: 30})
+within = spans((1, None, "run", 0, 50), (2, 1, "long", 5, 45), (3, 1, "short", 10, 20), (4, 1, "short", 30, 35))
+untouched = [dict(s) for s in within]
+check("two short ones during a long one", own_time(within, now=99), {1: 10, 2: 40, 3: 10, 4: 5})
+same = spans((1, None, "run", 0, 20), (2, 1, "a", 0, 20), (3, 1, "b", 0, 20))
+check("two at exactly the same time", own_time(same, now=99), {1: 0, 2: 20, 3: 20})
+check("in another order", own_time(within[::-1], now=99), {1: 10, 2: 40, 3: 10, 4: 5})
+
+going = spans((1, None, "run", 0, None), (2, 1, "read", 0, 4), (3, 1, "model", 6, None))
+check("it hasn't ended, and it's 60 now", own_time(going, now=60), {1: 2, 2: 4, 3: 54})
+check("and at 90", own_time(going, now=90), {1: 2, 2: 4, 3: 84})
+
+two = spans((1, None, "run", 0, 10), (2, None, "run", 100, 130), (3, 2, "model", 105, 125))
+check("two runs in one trace", own_time(two, now=999), {1: 10, 2: 10, 3: 20})
+check("the spans are as they were", within, untouched)
+```
+hint: Sort the spans inside by when they start, and walk through them. Remember until when you've already counted, so that the next one only adds what comes after that.
+done: Sort by own time, and the slow part is on top. A run with a lot of time of its own is usually waiting for something that has no span yet.
+@ bug 30m | Fix the pull request
+This is the record from "Read this code". Make it tell the truth on a bad day.
+
+`run_job` does one try. The table `runs` has `id`, `trace`, `started`, `ended`, `cents`, `error` and `papers`.
+
+- The row is there, with the job's own ID (`job["id"]`) as its `trace`, before the agent starts.
+- When the agent is done, `ended` and `cents` are filled in, also after an error. `agent.spent` is what the last run cost, whether or not it worked.
+- After an error, `error` says something about it, and `run_job` returns `None`, as it does now. Otherwise `error` stays empty.
+- `papers` is up to you.
+
+`dashboard(db, now)` returns a dict. The table `outcomes` has one row for each finished job: `job`, `how` (`"accepted"` or `"clerk"`) and `at`, the time.
+
+- `jobs`: how many different jobs have been started
+- `accepted`, `clerk` and `open`: how many ended in each way, and how many haven't ended
+- `p95`: of the seconds from the start of a job's first run to its outcome. For an open job, up to `now`. `None` if there are no jobs
+- `cents`: all the money, for each finished job. That's every run, and `CLERK` cents for each job that a clerk finished, divided by the accepted jobs and the clerk's together. `None` if nothing is finished. A run that's still open has no `cents` yet, so it counts as 0
+```
+-|import uuid
+-|
+-|
+def run_job(db, job, agent, clock):
+-|    trace = str(uuid.uuid4())
+-|    started = clock.now()
+-|    try:
+-|        answer = agent.run(job)
+-|    except Exception as error:
+-|        print("failed:", job["id"], error)
+-|        return None
+-|    db.execute(
+-|        """INSERT INTO runs
+-|             (trace, started, ended, cents, papers)
+-|           VALUES (?, ?, ?, ?, ?)""",
+-|        (trace, started, clock.now(), agent.spent,
+-|         job["papers"]))
+-|    return answer
++|    run = db.execute(
++|        """INSERT INTO runs (trace, started, papers)
++|           VALUES (?, ?, ?) RETURNING id""",
++|        (job["id"], clock.now(), job["papers"])
++|    ).fetchone()[0]
++|    answer = problem = None
++|    try:
++|        answer = agent.run(job)
++|    except Exception as error:
++|        problem = repr(error)
++|    db.execute(
++|        """UPDATE runs SET ended = ?, cents = ?, error = ?
++|           WHERE id = ?""",
++|        (clock.now(), agent.spent, problem, run))
++|    return answer
+
+
+def dashboard(db, now):
+-|    rows = db.execute("""
+-|        SELECT ended - started, cents, error FROM runs
+-|    """).fetchall()
+-|    seconds = [r[0] for r in rows]
+-|    total = sum(r[1] for r in rows)
+-|    worked = [r for r in rows if r[2] is None]
+-|    return {
+-|        "jobs": len(rows),
+-|        "p95": percentile(seconds, 95),
+-|        "cents": total / len(worked),
+-|    }
++|    first, cents = {}, 0
++|    for job, started, spent in db.execute(
++|            "SELECT trace, started, cents FROM runs"):
++|        first[job] = min(started, first.get(job, started))
++|        cents += spent or 0
++|    how, at = {}, {}
++|    for job, what, when in db.execute(
++|            "SELECT job, how, at FROM outcomes"):
++|        how[job], at[job] = what, when
++|    ways = list(how.values())
++|    clerk, done = ways.count("clerk"), len(ways)
++|    cents += clerk * CLERK
++|    waits = [at.get(job, now) - first[job] for job in first]
++|    return {
++|        "jobs": len(first),
++|        "accepted": ways.count("accepted"),
++|        "clerk": clerk,
++|        "open": len(first) - done,
++|        "p95": percentile(waits, 95) if waits else None,
++|        "cents": cents / done if done else None,
++|    }
+//////
+import math
+import sqlite3
+
+CLERK = 750  # cents for one declaration
+
+
+def percentile(times, p):
+    in_order = sorted(times)
+    return in_order[math.ceil(p / 100 * len(in_order)) - 1]
+
+
+# ---- A bad day ----
+class Killed(BaseException):
+    """The worker's process is gone."""
+
+
+class Clock:
+    t = 0
+
+    def now(self):
+        return self.t
+
+
+class Tables:
+    """The database. After the process has been killed, nothing that it does arrives here."""
+
+    def __init__(self):
+        self.db = sqlite3.connect(":memory:", isolation_level=None)
+        self.db.execute("CREATE TABLE runs (id INTEGER PRIMARY KEY, trace TEXT, started INTEGER, ended INTEGER, cents INTEGER, error TEXT, papers TEXT)")
+        self.db.execute("CREATE TABLE outcomes (job TEXT, how TEXT, at INTEGER)")
+        self.gone = False
+
+    def execute(self, sql, values=()):
+        if self.gone:
+            raise Killed
+        return self.db.execute(sql, values)
+
+    def commit(self):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+
+class Agent:
+    """Each run takes some seconds, costs some cents, and may go wrong."""
+
+    def __init__(self, db, clock):
+        self.db, self.clock, self.spent = db, clock, 0
+
+    def plan(self, seconds=30, cents=10, error=None):
+        self.seconds, self.cents, self.error = seconds, cents, error
+        return self
+
+    def run(self, job):
+        self.during = self.db.db.execute("SELECT trace, started, ended FROM runs ORDER BY id").fetchall()
+        self.spent = 0
+        self.clock.t += self.seconds
+        self.spent = self.cents
+        if self.error:
+            self.db.gone = isinstance(self.error, Killed)
+            raise self.error
+        return "a form"
+
+
+def rows(db, columns):
+    return db.db.execute(f"SELECT {columns} FROM runs ORDER BY id").fetchall()
+
+
+db, clock = Tables(), Clock()
+agent, job = Agent(db, clock), {"id": "D-5514", "kind": "mixed", "papers": "40 lamps"}
+clock.t = 100
+check("a run gives back the agent's answer", run_job(db, job, agent.plan(seconds=30, cents=10), clock), "a form")
+check("while the agent works, the row says", agent.during, [("D-5514", 100, None)])
+check("and afterwards", rows(db, "trace, started, ended, cents, error"), [("D-5514", 100, 130, 10, None)])
+check("no outcome yet: nothing is finished", dashboard(db, now=160), {"jobs": 1, "accepted": 0, "clerk": 0, "open": 1, "p95": 60, "cents": None})
+
+clock.t = 250
+check("a run with an error gives None", run_job(db, job, agent.plan(seconds=12, cents=7, error=ValueError("the papers won't open")), clock), None)
+check("its row has an end and its cost", rows(db, "trace, started, ended, cents")[1:], [("D-5514", 250, 262, 7)])
+check("and it says that there was an error", bool(rows(db, "error")[1][0]), True)
+
+clock.t = 400
+try:
+    run_job(db, job, agent.plan(seconds=9, cents=5, error=Killed()), clock)
+except Killed:
+    pass
+db.gone = False
+check("a killed worker leaves a row without an end", rows(db, "trace, started, ended")[2:], [("D-5514", 400, None)])
+check("three tries are one job", dashboard(db, now=500), {"jobs": 1, "accepted": 0, "clerk": 0, "open": 1, "p95": 400, "cents": None})
+db.execute("INSERT INTO outcomes VALUES ('D-5514', 'clerk', 72100)")
+check("a clerk finishes it the next day", dashboard(db, now=90_000), {"jobs": 1, "accepted": 0, "clerk": 1, "open": 0, "p95": 72_000, "cents": 767.0})
+
+
+def day(accepted, clerk, waiting):
+    """Runs of 20 seconds and 10 cents, one job every 100 seconds. The clerk's jobs and the open ones had three."""
+    db, clock = Tables(), Clock()
+    agent = Agent(db, clock).plan(seconds=20, cents=10)
+    ways = ["accepted"] * accepted + ["clerk"] * clerk + [None] * waiting
+    for i, way in enumerate(ways):
+        clock.t = i * 100
+        for _ in range(1 if way == "accepted" else 3):
+            run_job(db, {"id": f"D-{i}", "kind": "simple", "papers": "40 lamps"}, agent, clock)
+        if way:
+            db.execute("INSERT INTO outcomes VALUES (?, ?, ?)", (f"D-{i}", way, i * 100 + (50 if way == "accepted" else 70_000)))
+    return dashboard(db, now=len(ways) * 100 + 5_000)
+
+
+check("a day with 18 accepted, and 2 for a clerk", day(18, 2, 0), {"jobs": 20, "accepted": 18, "clerk": 2, "open": 0, "p95": 70_000, "cents": (18 * 10 + 6 * 10 + 1_500) / 20})
+check("the same, with 5 that are still open", day(18, 0, 5), {"jobs": 23, "accepted": 18, "clerk": 0, "open": 5, "p95": 5_400, "cents": (18 * 10 + 15 * 10) / 18})
+check("a day on which nothing was accepted", day(0, 3, 1), {"jobs": 4, "accepted": 0, "clerk": 3, "open": 1, "p95": 70_000, "cents": (120 + 2_250) / 3})
+check("before the first job", dashboard(Tables(), now=5), {"jobs": 0, "accepted": 0, "clerk": 0, "open": 0, "p95": None, "cents": None})
+```
+hint: Two halves. In `run_job`, `INSERT` before the agent starts and `UPDATE` after it's done, whether or not there was an error. In `dashboard`, go through the runs once to get each job's first start and the total money, and then through the outcomes.
+done: What you record comes first. With a row for each try, the job's own ID and an outcome from outside, every number on the dashboard is a query that you can still change next month.
+@ build 45m | Cost per success, customer by customer
+Finance wants to know what a finished job costs for each customer. Write `by_customer(runs, outcomes, clerk_cents)`.
+
+A run looks like this: `{"customer": "Acme", "job": 7, "cents": 10}`. An outcome looks like this: `{"customer": "Acme", "job": 7, "how": "accepted"}`. They come in the order in which they happened.
+
+- Job numbers are the customers' own, so two customers can both have a job 7.
+- `how` is `"accepted"`, `"clerk"` or `"wrong"`. A job can have more than one outcome: customs accepts it in January, and an auditor finds a mistake in March. The last one counts.
+- A job has worked if its last outcome is `"accepted"` or `"clerk"`.
+- The money is everything: all runs, whatever came of them, and `clerk_cents` for each time that a clerk did a job, even if it turned out wrong later.
+
+Return a list with one dict for each customer who has a run: `customer`, `jobs` (how many different ones were started), `worked`, and `cents` for each job that worked, rounded to 1 place. If none worked, `cents` is `None`.
+
+Put the customers whose money bought nothing first (`cents` is `None`), and then the dearest first. If two are equal, go by name.
+```
+def by_customer(runs: list[dict], outcomes: list[dict],
+                clerk_cents: int) -> list[dict]:
+-|    return []  # <- write this part
++|    jobs, money, last = {}, {}, {}
++|    for run in runs:
++|        who = run["customer"]
++|        jobs.setdefault(who, set()).add(run["job"])
++|        money[who] = money.get(who, 0) + run["cents"]
++|    for outcome in outcomes:
++|        who, how = outcome["customer"], outcome["how"]
++|        last[who, outcome["job"]] = how
++|        if how == "clerk":
++|            money[who] = money.get(who, 0) + clerk_cents
++|
++|    report = []
++|    for who, theirs in jobs.items():
++|        ends = [last.get((who, job)) for job in theirs]
++|        worked = sum(e in ("accepted", "clerk") for e in ends)
++|        each = round(money[who] / worked, 1) if worked else None
++|        report.append({"customer": who, "jobs": len(theirs),
++|                       "worked": worked, "cents": each})
++|
++|    def order(row):
++|        nothing = row["cents"] is None
++|        dearest = -(row["cents"] or 0)
++|        return (not nothing, dearest, row["customer"])
++|
++|    return sorted(report, key=order)
+//////
+def run(customer, job, cents=10):
+    return {"customer": customer, "job": job, "cents": cents}
+
+
+def end(customer, job, how="accepted"):
+    return {"customer": customer, "job": job, "how": how}
+
+
+def line(customer, jobs, worked, cents):
+    return {"customer": customer, "jobs": jobs, "worked": worked, "cents": cents}
+
+
+check("no runs", by_customer([], [], 750), [])
+check("one job, one run", by_customer([run("Acme", 7)], [end("Acme", 7)], 750), [line("Acme", 1, 1, 10.0)])
+check("three tries, and then it worked", by_customer([run("Acme", 7), run("Acme", 7, 12), run("Acme", 7)], [end("Acme", 7)], 750), [line("Acme", 1, 1, 32.0)])
+check("a job without an outcome still cost money", by_customer([run("Acme", 7), run("Acme", 8, 5)], [end("Acme", 7)], 750), [line("Acme", 2, 1, 15.0)])
+check("a clerk's job has worked, and the clerk is paid", by_customer([run("Acme", 7)] * 3 + [run("Acme", 8)], [end("Acme", 7, "clerk"), end("Acme", 8)], 600), [line("Acme", 2, 2, 320.0)])
+check("rounded to one place", by_customer([run("Acme", n) for n in (1, 2, 3, 4)], [end("Acme", n) for n in (1, 2, 3)], 750), [line("Acme", 4, 3, 13.3)])
+
+runs = [run("Acme", 7), run("Birch", 7, 30), run("Birch", 8, 30)]
+check("two customers with a job 7", by_customer(runs, [end("Acme", 7), end("Birch", 8)], 750), [line("Birch", 2, 1, 60.0), line("Acme", 1, 1, 10.0)])
+check("a customer with no outcomes at all comes first", by_customer(runs, [end("Birch", 7), end("Birch", 8)], 750), [line("Acme", 1, 0, None), line("Birch", 2, 2, 30.0)])
+
+late = [end("Acme", 7), end("Acme", 8), end("Acme", 7, "wrong")]
+check("accepted in January, and wrong in March", by_customer([run("Acme", 7), run("Acme", 8)], late, 750), [line("Acme", 2, 1, 20.0)])
+check("and then a clerk puts it right", by_customer([run("Acme", 7), run("Acme", 8)], late + [end("Acme", 7, "clerk")], 750), [line("Acme", 2, 2, 385.0)])
+check("a clerk did it, and it was wrong", by_customer([run("Acme", 7), run("Acme", 8)], [end("Acme", 8), end("Acme", 7, "clerk"), end("Acme", 7, "wrong")], 750), [line("Acme", 2, 1, 770.0)])
+check("a clerk did it twice", by_customer([run("Acme", 7)], [end("Acme", 7, "clerk"), end("Acme", 7, "wrong"), end("Acme", 7, "clerk")], 750), [line("Acme", 1, 1, 1510.0)])
+
+many = [run("Dune", 1, 40), run("Cedar", 1, 90), run("Elm", 1, 5), run("Birch", 1, 40), run("Acme", 1, 3), run("Fern", 1, 8)]
+worked = [end(name, 1) for name in ("Dune", "Cedar", "Birch", "Acme")]
+check("the order", [row["customer"] for row in by_customer(many, worked, 750)], ["Elm", "Fern", "Cedar", "Birch", "Dune", "Acme"])
+check("a customer whose jobs cost nothing isn't one whose money bought nothing", by_customer([run("Acme", 1, 0), run("Birch", 1, 4)], [end("Acme", 1), end("Birch", 1)], 750), [line("Birch", 1, 1, 4.0), line("Acme", 1, 1, 0.0)])
+```
+hint: Use the pair of customer and job as the key everywhere. Collect three things first: each customer's jobs, each customer's money, and the last outcome of each pair. Then do the dividing.
+done: The customers at the top of this list are the ones to talk about. For each of them you can now say whether it's the model, the kind of job or the clerk that costs the money.
