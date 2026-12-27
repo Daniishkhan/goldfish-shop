@@ -449,12 +449,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 42. Reconnect without losing events
 *Streaming out of a durable run.*
-- **Opener:** A user watches an agent work, and their train goes into a tunnel. When the page reconnects, it either starts again from nothing or skips three steps, one of which was asking for approval.
-- **Primitive:** Numbered events, kept somewhere. "I've seen up to 14" as the way to pick it up again. Progress from a slow tool. An approval that turns up in the middle of the stream.
-- **Sum:** If a connection drops once in 100 minutes on average, 70% of two-hour runs lose their viewer at least once.
-- **Exercises:** 1. Change how many events are kept. 2. Find the bug: after a retry, the same words appear twice. 3. Build `events_after(run, n)`, and a client that never misses one.
-- **Out loud:** The browser reloads during a ten-minute job: what does the user see? Where do the tokens go while nobody's listening?
-- **In the wild:** `Last-Event-ID` in server-sent events. LangGraph's streaming modes. Workflow Streams in Temporal's Python SDK.
+- **Opener:** A bank's agent works for two hours, and its page survives tunnels and reloads, because every event has a number and the page asks for whatever came after the last one it saw. Of 400 runs a week, eight stop at a question that the page never showed. The question is in the database, as number 14. The page has 13 and 15.
+- **Primitive:** An event stream: saved first, numbered in the order that it becomes visible, and read from a cursor. A heartbeat event that tells a quiet job from a dead connection. How the run stands, for whoever is too far behind, and for everything that must not be missed.
+- **Sum:** In each run an event is saved every 2.5 seconds, and saving a question takes 50 milliseconds longer. So 2% of the questions are overtaken and never seen: 8 a week out of 400. Of all 1,152,000 events that's 0.0007%, so the dashboard says 99.999%.
+- **Exercises:** 1. Change how many events are kept. 2. Find the bug: after a retry, the same words appear twice. 3. Fill in `save_event` and `events_after`. 4. Fix the pull request from the review. 5. Build a page that never misses one.
+- **Out loud:** The browser reloads in the middle of a two-hour run: what does the user see? Where do the tokens go while no page is open? A sequence gives you numbers in order: why isn't that enough?
+- **In the wild:** `Last-Event-ID` in server-sent events, and in LangSmith's Agent Server. Workflow Streams in Temporal's Python SDK. The event history of Claude's Managed Agents. `starting_after` in OpenAI's background responses.
 
 ### 43. Divide by the jobs that worked
 *Traces, percentiles, and what to put on the dashboard.*

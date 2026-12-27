@@ -2496,6 +2496,66 @@
     "made": "0ea1f09337c50e8a"
   },
   {
+    "id": "42.1",
+    "chapter": "42. Reconnect without losing events",
+    "title": "How far back?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/42_reconnect_without_losing_events/1_how_far_back.py",
+    "solution": "solutions/42_reconnect_without_losing_events/1_how_far_back.py",
+    "hint": "Lunch is 45 minutes, at 24 events a minute. The night doesn't have to fit.",
+    "done": "Keep enough for the absences that you expect, and have an answer for the longer ones. No number is big enough for every phone in every drawer.",
+    "made": "be931b34662bf613"
+  },
+  {
+    "id": "42.2",
+    "chapter": "42. Reconnect without losing events",
+    "title": "The same words, twice",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/42_reconnect_without_losing_events/2_the_same_words_twice.py",
+    "solution": "solutions/42_reconnect_without_losing_events/2_the_same_words_twice.py",
+    "hint": "There are three cases: the event's attempt is lower than the page's, the same, or higher. Only one of them adds to what's there.",
+    "done": "A stream shows every try, and the page has to know which one counts. The number of the attempt says so.",
+    "made": "f902b9045cad7ca1"
+  },
+  {
+    "id": "42.3",
+    "chapter": "42. Reconnect without losing events",
+    "title": "Save one, and send what's missing",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/42_reconnect_without_losing_events/3_save_one_and_send_whats_missing.py",
+    "solution": "solutions/42_reconnect_without_losing_events/3_save_one_and_send_whats_missing.py",
+    "hint": "`UPDATE … RETURNING` changes `last` and tells you what it is now, in one query. For the second function, ask how many events there ought to be after `n`, and count what you got.",
+    "done": "One number for each run, taken and saved together. It has no holes, so whoever reads it can tell when something's missing.",
+    "made": "f504df06a1fd8f11"
+  },
+  {
+    "id": "42.4",
+    "chapter": "42. Reconnect without losing events",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/42_reconnect_without_losing_events/4_fix_the_pull_request.py",
+    "solution": "solutions/42_reconnect_without_losing_events/4_fix_the_pull_request.py",
+    "hint": "Start with `publish`: save first, take the number from the transaction, and tell last. In `watch`, listen before you look. Then it's one loop: look in the table, give what's there, wait. What comes out of `waiting.get` is only a reason to look again.",
+    "done": "Everything that a page gets now comes out of the table, on one path. The wake-up only makes it quicker, so nothing depends on it.",
+    "made": "fac3c40ec0698879"
+  },
+  {
+    "id": "42.5",
+    "chapter": "42. Reconnect without losing events",
+    "title": "A page that never misses one",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/42_reconnect_without_losing_events/5_a_page_that_never_misses_one.py",
+    "solution": "solutions/42_reconnect_without_losing_events/5_a_page_that_never_misses_one.py",
+    "hint": "Every message is a sign of life, so note the time first. Then take the two kinds that don't follow the numbers, `ping` and `state`. What's left has a number, and there are three cases: seen already, the next one, and too far ahead.",
+    "done": "The page doesn't trust the network, and it doesn't have to. It knows which number comes next, and it asks again when it gets another one.",
+    "made": "5b6ea3e48d7f12b7"
+  },
+  {
     "id": "43.1",
     "chapter": "43. Divide by the jobs that worked",
     "title": "The percentile that sees it",

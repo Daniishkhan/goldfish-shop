@@ -163,9 +163,9 @@
 41|token bucket|A way to limit how fast requests go out. A bucket fills at a steady rate, and each request takes some out of it. Short bursts are fine, but the average stays under the limit.|token bucket,token buckets
 41|back-pressure|Telling whoever sends you work to slow down when you can't keep up. Otherwise the list of waiting jobs grows until everything in it is late.|back-pressure
 41|fair queuing|Taking jobs from each customer in turn. One customer with a thousand jobs can't keep everyone else waiting.|fair queuing
-42|event stream|A numbered list of everything that a job reports while it runs. It's saved first and then sent, so a browser that lost its connection can ask for what it missed.|event stream,event streams
-42|cursor|The number of the last message that you've seen. When you come back you send it, and you get only what came after.|stream cursor,resume cursor
-42|heartbeat event|An empty message, sent every few seconds when there's nothing to report. It keeps the connection from being closed for being quiet, and shows that the other side is alive.|heartbeat event,heartbeat events
+42|event stream|A numbered list of everything that a job reports while it runs. Each event is saved first and then sent, so a page that lost its connection can ask for what it missed.|event stream,event streams
+42|cursor|The number of the last message that you've seen. When you come back you send it, and you get only what came after.|cursor,cursors
+42|heartbeat event|An empty message, sent every few seconds when there's nothing to report. It keeps the connection from being closed for being quiet, and shows the page that the other side is still there.|heartbeat event,heartbeat events
 43|trace|The record of one job from start to finish: each call, how long it took, and what it cost. When a customer says "it was slow on Tuesday", you can see where.|trace,traces
 43|span|One piece of a trace, with a start and an end, such as a single model call. Spans sit inside each other, so you can see which part took the time.|span,spans
 43|percentile|A way to say how bad the slow ones are. If the 95th percentile is 8 seconds, then 95 requests in 100 took less, and 5 took longer. An average hides those 5.|percentile,percentiles

@@ -1,0 +1,642 @@
+@ number 5m | How far back?
+A run lasts for days, and its helpers save 24 events a minute. The table keeps the newest `KEEP` events of each run and deletes the older ones. A page that comes back gets the events that it missed, if they're all still there. If not, it gets the state of the run, and the list of what happened in between is gone.
+
+Set `KEEP` so that the tunnel and the lunch break get their events. Keep at most 2,000, because the table is on an expensive disk.
+```
+-|KEEP = 100  # <- change this number
++|KEEP = 1200  # <- change this number
+
+EVENTS_A_MINUTE = 24
+away = {"a tunnel": 4, "lunch": 45, "the night": 9 * 60}
+
+got = {}
+for name, minutes in away.items():
+    missed = minutes * EVENTS_A_MINUTE
+    got[name] = "events" if missed <= KEEP else "state"
+    print(f"{name}: missed {missed:,}, gets the {got[name]}")
+//////
+check("after a tunnel, the page gets", got["a tunnel"], "events")
+check("after lunch, it gets", got["lunch"], "events")
+check("the table keeps 2,000 at most", KEEP <= 2000, True)
+check("after a night, it gets", got["the night"], "state")
+```
+hint: Lunch is 45 minutes, at 24 events a minute. The night doesn't have to fit.
+done: Keep enough for the absences that you expect, and have an answer for the longer ones. No number is big enough for every phone in every drawer.
+@ bug 10m | The same words, twice
+The agent writes its report as a step called `report`, and the words are saved as events. The worker died halfway, so the step was run again, and the page shows both tries, one after the other.
+
+Every event says which `step` it belongs to and which `attempt` that was. `add` puts one event on the page, where `page[step]` holds the text of that step and the attempt that it came from. Change `add` so that:
+
+- words from a newer attempt replace what the older one wrote
+- words from an older attempt that turn up late are ignored. (That worker wasn't dead, only slow.)
+- other steps aren't touched
+```
+def add(page: dict, event: dict) -> None:
+    step, attempt = event["step"], event["attempt"]
+-|    old = page.get(step, {"attempt": attempt, "text": ""})
+-|    page[step] = {"attempt": attempt,
+-|                  "text": old["text"] + event["text"]}
++|    old = page.get(step, {"attempt": attempt, "text": ""})
++|    if attempt < old["attempt"]:
++|        return
++|    if attempt > old["attempt"]:
++|        old = {"text": ""}
++|    page[step] = {"attempt": attempt,
++|                  "text": old["text"] + event["text"]}
+//////
+def show(*events):
+    page = {}
+    for step, attempt, text in events:
+        add(page, {"step": step, "attempt": attempt, "text": text})
+    return page
+
+
+R, S = "report", "summary"
+check("one try", show((R, 1, "It owes "), (R, 1, "$30 million.")),
+      {R: {"attempt": 1, "text": "It owes $30 million."}})
+check("the second try replaces the first",
+      show((R, 1, "The company "), (R, 1, "owes $3"), (R, 2, "It owes "), (R, 2, "$30 million.")),
+      {R: {"attempt": 2, "text": "It owes $30 million."}})
+check("late words from the first try",
+      show((R, 1, "The company "), (R, 2, "It owes "), (R, 1, "owes $3"), (R, 2, "$30 million.")),
+      {R: {"attempt": 2, "text": "It owes $30 million."}})
+check("a third try, after a second that said nothing",
+      show((R, 1, "The company "), (R, 3, "It owes "), (R, 3, "$30 million."), (R, 1, " x")),
+      {R: {"attempt": 3, "text": "It owes $30 million."}})
+check("another step keeps its words",
+      show((S, 1, "Lend. "), (R, 1, "The company "), (R, 2, "It owes "), (S, 1, "But ask.")),
+      {S: {"attempt": 1, "text": "Lend. But ask."}, R: {"attempt": 2, "text": "It owes "}})
+check("the same words twice in one try are meant that way",
+      show((R, 1, "very "), (R, 1, "very "), (R, 1, "late"))[R]["text"], "very very late")
+page = {R: {"attempt": 1, "text": "The company "}}
+add(page, {"step": R, "attempt": 2, "text": ""})
+check("a new try that has no words yet clears the old ones", page[R], {"attempt": 2, "text": ""})
+```
+hint: There are three cases: the event's attempt is lower than the page's, the same, or higher. Only one of them adds to what's there.
+done: A stream shows every try, and the page has to know which one counts. The number of the attempt says so.
+@ fill 20m | Save one, and send what's missing
+Write the two functions that everything in this chapter leans on. There are two tables:
+
+- `runs` has `id` and `last`, the number of the run's newest event. It starts at 0.
+- `events` has `run`, `n`, `kind` and `data`. `(run, n)` is its primary key, and `data` can't be `NULL`.
+
+`save_event` gives the run's next number to a new event, saves both, commits, and returns the number. Other helpers are saving at the same moment, so take the number in one query. If the event can't be saved, the error goes up to the caller, and its number must not be used up.
+
+`events_after` returns a list of `(n, kind, data)` for every event of the run after `n`, oldest first. If it can't give all of them, it returns `None`, and then the caller sends the state of the run in its place. That happens when old events have been deleted, or when `n` is higher than `last` (the team restored a backup).
+
+`db` is an ordinary `sqlite3` connection. Python opens a transaction at your first change, and `with db:` commits it at the end, or undoes it all if there was an error.
+```
+def save_event(db, run, kind, data):
+-|    return 0  # <- write this part
++|    with db:
++|        [(n,)] = db.execute("""
++|            UPDATE runs SET last = last + 1
++|            WHERE id = ? RETURNING last""", (run,)).fetchall()
++|        db.execute("INSERT INTO events VALUES (?, ?, ?, ?)",
++|                   (run, n, kind, data))
++|    return n
+
+
+def events_after(db, run, n):
+-|    return []  # <- write this part
++|    [(last,)] = db.execute(
++|        "SELECT last FROM runs WHERE id = ?", (run,)).fetchall()
++|    rows = db.execute("""
++|        SELECT n, kind, data FROM events
++|        WHERE run = ? AND n > ? AND n <= ?
++|        ORDER BY n""", (run, n, last)).fetchall()
++|    return rows if len(rows) == last - n else None
+//////
+import sqlite3
+
+
+class TwoHelpers(sqlite3.Connection):
+    """If our helper looks for a number before it takes one, another helper saves an event in between."""
+
+    armed = busy = False
+
+    def execute(self, sql, values=()):
+        cursor = super().execute(sql, values)
+        first = sql.split()[0].upper()
+        if self.armed and not self.busy and first in ("SELECT", "WITH") and not self.in_transaction:
+            rows, self.busy, self.armed = cursor.fetchall(), True, False
+            super().execute("UPDATE runs SET last = last + 1 WHERE id = 7")
+            super().execute("INSERT INTO events SELECT 7, last, 'step', 'from the other helper' FROM runs WHERE id = 7")
+            self.commit()
+            self.busy = False
+            return type("Rows", (), {"fetchone": lambda _: rows[0] if rows else None, "fetchall": lambda _: rows, "__iter__": lambda _: iter(rows)})()
+        return cursor
+
+
+def fresh():
+    db = sqlite3.connect(":memory:", factory=TwoHelpers)
+    db.executescript("""
+        CREATE TABLE runs (id INTEGER PRIMARY KEY, last INTEGER DEFAULT 0);
+        CREATE TABLE events (run INT, n INT, kind TEXT, data TEXT NOT NULL, PRIMARY KEY (run, n)) WITHOUT ROWID;
+        INSERT INTO runs (id) VALUES (7), (8);""")
+    return db
+
+
+db = fresh()
+check("a run with no events yet", events_after(db, 7, 0), [])
+check("the first number", save_event(db, 7, "step", "read report 1"), 1)
+check("the second", save_event(db, 7, "question", "Order the valuation?"), 2)
+check("another run starts at 1 again", save_event(db, 8, "step", "read report 9"), 1)
+check("it's committed", db.in_transaction, False)
+check("everything", events_after(db, 7, 0), [(1, "step", "read report 1"), (2, "question", "Order the valuation?")])
+check("after 1", events_after(db, 7, 1), [(2, "question", "Order the valuation?")])
+check("after the last one, there's nothing, and that's fine", events_after(db, 7, 2), [])
+check("the other run has its own", events_after(db, 8, 0), [(1, "step", "read report 9")])
+
+try:
+    save_event(db, 7, "step", None)
+    said = "no error"
+except sqlite3.IntegrityError:
+    said = "an error"
+check("an event that can't be saved gives", said, "an error")
+db.rollback()
+check("and its number goes to the next one", save_event(db, 7, "step", "read report 2"), 3)
+check("so there's no hole", events_after(db, 7, 1), [(2, "question", "Order the valuation?"), (3, "step", "read report 2")])
+
+db.armed = True
+mine = save_event(db, 7, "step", "from us")
+db.armed = False
+db.commit()
+rows = db.execute("SELECT n, data FROM events WHERE run = 7 AND n > 3 ORDER BY n").fetchall()
+check("two helpers at the same moment: ours is saved under its own number", (mine, "from us") in rows, True)
+check("and nobody's is lost", [n for n, _ in rows], list(range(4, 4 + len(rows))))
+
+db = fresh()
+for i in range(1, 13):
+    save_event(db, 7, "step", f"report {i}")
+check("12 events, in the right order", [n for n, *_ in events_after(db, 7, 0)], list(range(1, 13)))
+db.execute("DELETE FROM events WHERE run = 7 AND n <= 5")
+db.commit()
+check("1 to 5 are deleted, and the page has seen 3", events_after(db, 7, 3), None)
+check("it has seen 0", events_after(db, 7, 0), None)
+check("it has seen 5, so it missed nothing", [n for n, *_ in events_after(db, 7, 5)], list(range(6, 13)))
+db.execute("DELETE FROM events WHERE run = 7")
+db.commit()
+check("all of them are deleted, and the page has seen 11", events_after(db, 7, 11), None)
+check("it has seen all 12", events_after(db, 7, 12), [])
+check("it says that it has seen 90", events_after(db, 7, 90), None)
+check("the next number is still 13", save_event(db, 7, "step", "report 13"), 13)
+```
+hint: `UPDATE … RETURNING` changes `last` and tells you what it is now, in one query. For the second function, ask how many events there ought to be after `n`, and count what you got.
+done: One number for each run, taken and saved together. It has no holes, so whoever reads it can tell when something's missing.
+@ bug 30m | Fix the pull request
+These are the two functions from "Read this code". The checks below are its first bad week.
+
+`db` and `wake` are ready to use, and they're below the line. Read what each method says about itself first. They stand in for a real database, with other helpers at work, and what a transaction saves can only be seen once its `with` block has ended.
+
+`publish` saves an event, and a draft if there is one, and then tells the open pages to look. If saving fails, no page hears of it, and no number is used up.
+
+`watch` serves one open page. It gives `(n, kind, data)`, again and again:
+
+- If the run isn't this user's, it raises `PermissionError`.
+- It gives every event after `seen`, in order, and each of them once. It ends after the one whose kind is `"done"`, also when that one is an old one.
+- If some of the events after `seen` have been deleted, it gives `(n, "state", state)` first, with what `db.state` returns, and goes on from that `n`.
+- After 15 seconds with no news, it gives `(None, "ping", newest)`, with the number of the run's newest event.
+- A wake-up can get lost. So after each wait it looks in the table, whether it was woken or not.
+```
+def publish(db, wake, run, kind, data, draft=None):
+-|    n = db.next_id()
+-|    with db.begin() as tx:
+-|        if draft is not None:
+-|            tx.save_draft(run, draft)  # it can be long
+-|        tx.add(run, n, kind, data)
+-|        wake.tell(run, (n, kind, data))
++|    with db.begin() as tx:
++|        if draft is not None:
++|            tx.save_draft(run, draft)  # it can be long
++|        n = tx.next_number(run)        # so this comes last
++|        tx.add(run, n, kind, data)
++|    wake.tell(run)
+
+
+def watch(db, wake, user, run, seen):
+-|    # after a reload, seen is 0
+-|    for n, kind, data in db.events_after(run, seen):
+-|        yield n, kind, data
+-|    waiting = wake.listen(run)
+-|    while True:
+-|        news = waiting.get(15)  # seconds
+-|        if news is None:
+-|            yield db.next_id(), "ping", None
+-|            continue
+-|        yield news
+-|        if news[1] == "done":
+-|            return
++|    if db.owner(run) != user:
++|        raise PermissionError(run)
++|    waiting = wake.listen(run)
++|    while True:
++|        if seen < db.oldest(run) - 1:
++|            seen, state = db.state(run)
++|            yield seen, "state", state
++|        for n, kind, data in db.events_after(run, seen):
++|            seen = n
++|            yield n, kind, data
++|            if kind == "done":
++|                return
++|        if waiting.get(15) is None:
++|            yield None, "ping", db.newest(run)
+//////
+class Died(Exception):
+    """The database is gone, or the worker is."""
+
+
+class Db:
+    """Many helpers use it at the same time."""
+
+    def __init__(self):
+        self.events, self.last, self.ids, self.drafts = {}, {}, 0, {}
+        self.locked = self.meanwhile = None
+        self.queue, self.dies = [], False
+
+    def next_id(self):
+        """A number that nobody else gets. It asks for no lock, and it
+        doesn't care whether you save anything."""
+        self.ids += 1
+        return self.ids
+
+    def begin(self):
+        """A transaction: with db.begin() as tx. It commits at the end,
+        and if there was an error it undoes everything."""
+        return Tx(self)
+
+    def events_after(self, run, n):
+        """What's committed and not deleted, as (n, kind, data)."""
+        rows = self.events.get(run, {})
+        return [(i, *rows[i]) for i in sorted(rows) if i > n and rows[i]]
+
+    def oldest(self, run):
+        """The number of the oldest event that hasn't been deleted.
+        If there are none left, it's the number that comes next."""
+        kept = [i for i, row in self.events.get(run, {}).items() if row]
+        return min(kept, default=self.last.get(run, 0) + 1)
+
+    def newest(self, run):
+        """The number of the run's newest event."""
+        return self.last.get(run, 0)
+
+    def state(self, run):
+        """The number of the newest event, and how the run stands now."""
+        return self.last.get(run, 0), f"how run {run} stands"
+
+    def owner(self, run):
+        """Whose run it is."""
+        return "Ana"
+
+    # ---- What the checks use to make trouble ----
+    def forget(self, run, up_to):
+        for i in self.events[run]:
+            if i <= up_to:
+                self.events[run][i] = None
+
+    def other_helper(self, act):
+        """It wants to save something, now. If we hold the lock, it waits for us."""
+        self.queue.append(act) if self.locked else act()
+
+
+class Tx:
+    def __init__(self, db):
+        self.db, self.rows, self.number, self.draft = db, [], None, None
+
+    def __enter__(self):
+        return self
+
+    def save_draft(self, run, draft):
+        """Saves the draft of the report. A long one takes a while."""
+        self.draft = (run, draft)
+        act, self.db.meanwhile = self.db.meanwhile, None
+        if act:
+            self.db.other_helper(act)
+        if self.db.dies:
+            raise Died
+
+    def next_number(self, run):
+        """The run's next number. Until this transaction is over, other
+        helpers that want one for the same run have to wait."""
+        self.db.locked = self
+        self.number = (run, (self.number or (0, self.db.last.get(run, 0)))[1] + 1)
+        return self.number[1]
+
+    def add(self, run, n, kind, data):
+        """Adds an event under the number n."""
+        self.rows.append((run, n, kind, data))
+        if self.db.dies:
+            raise Died
+
+    def __exit__(self, error, *_):
+        if self.db.locked is self:
+            self.db.locked = None
+        if error is None:
+            for run, n, kind, data in self.rows:
+                if n in self.db.events.setdefault(run, {}):
+                    raise ValueError(f"there's an event {n} already")
+                self.db.events[run][n] = (kind, data)
+                self.db.last[run] = max(n, self.db.last.get(run, 0))
+            if self.draft:
+                self.db.drafts[self.draft[0]] = self.draft[1]
+        while self.db.queue and not self.db.locked:
+            self.db.queue.pop(0)()
+        return False
+
+
+class Closed(Exception):
+    """The reader has closed the page."""
+
+
+class Wake:
+    def __init__(self):
+        self.pages, self.before_listening, self.after_telling = [], None, None
+
+    def tell(self, run, news=True):
+        """Wakes every page that's listening to this run."""
+        for page in self.pages:
+            if page.run == run:
+                page.news.append(news)
+        if self.after_telling:
+            self.after_telling()
+
+    def listen(self, run):
+        """From now on, a page is woken when `tell` is called. Use .get(seconds) to wait."""
+        act, self.before_listening = self.before_listening, None
+        if act:
+            act()
+        self.pages.append(Listener(run))
+        self.pages[-1].script = self.script
+        return self.pages[-1]
+
+
+class Listener:
+    def __init__(self, run):
+        self.run, self.news, self.waits = run, [], []
+
+    def get(self, seconds):
+        """Waits until it's woken, and gives what was told. After that many quiet seconds it gives None."""
+        self.waits.append(seconds)
+        if not self.news:
+            if not self.script:
+                raise Closed
+            self.script.pop(0)()
+        return self.news.pop(0) if self.news else None
+
+
+def quiet():
+    pass
+
+
+def look(db, wake, seen=0, script=(), user="Ana", run=7, most=60):
+    """Everything that a page gets, until the script is over."""
+    wake.script, got = list(script), []
+    try:
+        for message in watch(db, wake, user, run, seen):
+            got.append(tuple(message))
+            if len(got) == most:
+                break
+    except Closed:
+        pass
+    return got
+
+
+def saved(db, run=7):
+    return [(n, data) for n, _, data in db.events_after(run, 0)]
+
+
+def new():
+    return Db(), Wake()
+
+
+db, wake = new()
+publish(db, wake, 7, "step", "report 1")
+publish(db, wake, 7, "question", "Order it?", draft="So far, so good.")
+check("a quiet day: the table has", saved(db), [(1, "report 1"), (2, "Order it?")])
+check("and the draft", db.drafts, {7: "So far, so good."})
+check("the page gets", look(db, wake), [(1, "step", "report 1"), (2, "question", "Order it?")])
+check("a page that has seen 1 gets", look(db, wake, seen=1), [(2, "question", "Order it?")])
+
+db, wake = new()
+publish(db, wake, 7, "step", "a")
+publish(db, wake, 8, "step", "b")
+publish(db, wake, 7, "step", "c")
+check("each run has numbers of its own, without holes", (saved(db, 7), saved(db, 8)), ([(1, "a"), (2, "c")], [(1, "b")]))
+
+db, wake = new()
+publish(db, wake, 7, "step", "report 1")
+db.meanwhile = lambda: publish(db, wake, 7, "step", "report 2")
+page = []
+wake.after_telling = lambda: page.extend(n for n, *_ in db.events_after(7, max(page, default=1)))
+publish(db, wake, 7, "question", "Order it?", draft="A long draft")
+wake.after_telling = None
+check("another helper saves an event while ours saves a long draft: a page that asks at every wake-up gets", page, [2, 3])
+check("and all three are in the table", sorted(data for _, data in saved(db)), ["Order it?", "report 1", "report 2"])
+
+for draft in ("A long draft", None):
+    db, wake = new()
+    publish(db, wake, 7, "step", "report 1")
+    told, db.dies = [], True
+    wake.after_telling = lambda: told.append("something")
+    try:
+        publish(db, wake, 7, "question", "Order it?", draft=draft)
+    except Died:
+        pass
+    db.dies, wake.after_telling = False, None
+    check("the database dies while we save: the pages hear", told, [])
+    publish(db, wake, 7, "step", "report 2")
+    check("and the next event gets the number", saved(db), [(1, "report 1"), (2, "report 2")])
+
+db, wake = new()
+seen_by_page = []
+wake.after_telling = lambda: seen_by_page.append(len(saved(db)))
+publish(db, wake, 7, "step", "report 1")
+check("when the page is told, the event is there already", seen_by_page, [1])
+
+db, wake = new()
+publish(db, wake, 7, "step", "report 1")
+wake.before_listening = lambda: publish(db, wake, 7, "question", "Order it?")
+check("an event comes just as the page connects", [n for n, *_ in look(db, wake)], [1, 2])
+
+db, wake = new()
+publish(db, wake, 7, "step", "report 1")
+news = [lambda: publish(db, wake, 7, "step", "report 2"), lambda: publish(db, wake, 7, "step", "report 3")]
+check("two more events, while it's open", [n for n, *_ in look(db, wake, script=news)], [1, 2, 3])
+
+
+def two_at_once():
+    publish(db, wake, 7, "step", "report 2")
+    publish(db, wake, 7, "step", "report 3")
+
+
+db, wake = new()
+publish(db, wake, 7, "step", "report 1")
+check("two events before it wakes up: each comes once", [m for m in look(db, wake, script=[two_at_once]) if m[1] != "ping"],
+      [(1, "step", "report 1"), (2, "step", "report 2"), (3, "step", "report 3")])
+
+
+def without_a_wake_up():
+    silent = Wake()
+    publish(db, silent, 7, "question", "Order it?")
+
+
+db, wake = new()
+publish(db, wake, 7, "step", "report 1")
+got = look(db, wake, script=[quiet, without_a_wake_up, quiet])
+check("a wake-up gets lost: the page still gets the question", (2, "question", "Order it?") in got, True)
+
+db, wake = new()
+publish(db, wake, 7, "step", "report 1")
+got = look(db, wake, script=[quiet, quiet, lambda: publish(db, wake, 7, "step", "report 2")])
+check("a quiet half-minute", got, [(1, "step", "report 1"), (None, "ping", 1), (None, "ping", 1), (2, "step", "report 2")])
+check("a wait is this long", set(wake.pages[-1].waits), {15})
+check("a ping leaves no hole in the numbers", saved(db), [(1, "report 1"), (2, "report 2")])
+
+db, wake = new()
+for i in range(1, 7):
+    publish(db, wake, 7, "step", f"report {i}")
+db.forget(7, up_to=4)
+state = "how run 7 stands"
+check("events 1 to 4 are deleted, and the page has seen 2", look(db, wake, seen=2), [(6, "state", state)])
+check("it has seen 4, so it needs no state", look(db, wake, seen=4), [(5, "step", "report 5"), (6, "step", "report 6")])
+db.forget(7, up_to=6)
+check("all are deleted, and it has seen 5", look(db, wake, seen=5), [(6, "state", state)])
+check("it has seen all 6", look(db, wake, seen=6), [])
+check("and after a state, it goes on from there", look(db, wake, seen=2, script=[lambda: publish(db, wake, 7, "step", "report 7")]),
+      [(6, "state", state), (7, "step", "report 7")])
+
+db, wake = new()
+publish(db, wake, 7, "step", "report 1")
+publish(db, wake, 7, "done", "the report")
+check("a run that's already over: the page gets this, and it ends", look(db, wake, script=[quiet] * 3), [(1, "step", "report 1"), (2, "done", "the report")])
+db, wake = new()
+check("one that ends while the page is open", look(db, wake, script=[lambda: publish(db, wake, 7, "done", "the report"), quiet]), [(1, "done", "the report")])
+
+try:
+    look(db, wake, user="Ben")
+    said = "the events"
+except PermissionError:
+    said = "PermissionError"
+check("Ben asks for Ana's run, and gets", said, "PermissionError")
+```
+hint: Start with `publish`: save first, take the number from the transaction, and tell last. In `watch`, listen before you look. Then it's one loop: look in the table, give what's there, wait. What comes out of `waiting.get` is only a reason to look again.
+done: Everything that a page gets now comes out of the table, on one path. The wake-up only makes it quicker, so nothing depends on it.
+@ build 30m | A page that never misses one
+Now the other end. Write the part of the page that decides what to do with each message, over a network that drops, repeats and goes quiet.
+
+`receive(n, kind, data, now)` gets one message. It returns `True` if all's well. It returns `False` if the page should close the connection and open a new one, which asks for everything after `self.seen`.
+
+- `"step"`: add `data` to `self.lines`.
+- `"question"`: put `data` in `self.question`. `"answered"`: set that to `None` again.
+- An event that the page has already seen changes nothing, and all's well.
+- If a number is missing in between, something got lost. Change nothing and return `False`.
+- `"state"`: `data` is a dict with `lines` and `question`. It takes the place of everything on the page, and the page goes on from that `n`, whatever it had seen before.
+- `"ping"`: it has no number. Its `data` is the number of the run's newest event. If the page hasn't seen that one, return `False`.
+
+`opened(now)` is called whenever a new connection opens. `dead(now)` returns `True` if the page has heard nothing at all for more than 45 seconds: no message, and no new connection.
+```
+class Page:
+    def __init__(self):
+        self.seen = 0
+        self.lines = []
+        self.question = None
+        self.heard = 0
+
+    def opened(self, now):
+-|        pass  # <- write this part
++|        self.heard = now
+
+    def dead(self, now):
+-|        return False  # <- write this part
++|        return now - self.heard > 45
+
+    def receive(self, n, kind, data, now):
+-|        return True  # <- write this part
++|        self.heard = now
++|        if kind == "ping":
++|            return data <= self.seen
++|        if kind == "state":
++|            self.seen = n
++|            self.lines = list(data["lines"])
++|            self.question = data["question"]
++|            return True
++|        if n <= self.seen:
++|            return True
++|        if n > self.seen + 1:
++|            return False
++|        self.seen = n
++|        if kind == "step":
++|            self.lines.append(data)
++|        elif kind == "question":
++|            self.question = data
++|        elif kind == "answered":
++|            self.question = None
++|        return True
+//////
+import random
+
+
+def on(page):
+    return page.seen, page.lines, page.question
+
+
+page = Page()
+page.opened(100)
+check("the first event", page.receive(1, "step", "report 1", 101), True)
+check("a question", page.receive(2, "question", "Order it?", 102), True)
+check("the page shows", on(page), (2, ["report 1"], "Order it?"))
+check("event 1 again", (page.receive(1, "step", "report 1", 103), on(page)), (True, (2, ["report 1"], "Order it?")))
+check("the answer", (page.receive(3, "answered", "yes", 104), on(page)), (True, (3, ["report 1"], None)))
+check("the old question again: it isn't asked twice", (page.receive(2, "question", "Order it?", 105), on(page)), (True, (3, ["report 1"], None)))
+check("5 comes, and 4 never did", (page.receive(5, "step", "report 5", 106), on(page)), (False, (3, ["report 1"], None)))
+check("then 4 comes", (page.receive(4, "step", "report 4", 107), on(page)), (True, (4, ["report 1", "report 4"], None)))
+check("a kind that's new to it still counts", (page.receive(5, "cost", 12, 108), on(page)), (True, (5, ["report 1", "report 4"], None)))
+
+check("a ping, and nothing is missing", page.receive(None, "ping", 5, 120), True)
+check("a ping that says there are 6", (page.receive(None, "ping", 6, 121), on(page)), (False, (5, ["report 1", "report 4"], None)))
+check("45 seconds of silence", page.dead(166), False)
+check("46 seconds", page.dead(167), True)
+page.opened(170)
+check("a new connection", (page.dead(171), page.dead(215), page.dead(216)), (False, False, True))
+page.receive(5, "cost", 12, 220)
+check("an event that it had already seen is a sign of life too", page.dead(260), False)
+
+state = {"lines": ["report 1", "report 2", "report 3"], "question": "Order it?"}
+check("a state, from far ahead", (page.receive(90, "state", state, 270), on(page)), (True, (90, state["lines"], "Order it?")))
+page.receive(91, "step", "report 4", 271)
+check("the page's lines are its own copy", len(state["lines"]), 3)
+state = {"lines": ["report 1"], "question": None}
+check("a state from further back, after a restored backup", (page.receive(12, "state", state, 272), on(page)), (True, (12, ["report 1"], None)))
+check("and it goes on from there", (page.receive(13, "step", "report 2", 273), page.lines), (True, ["report 1", "report 2"]))
+
+events = []
+for i in range(1, 201):
+    events.append((i, *(("question", f"question {i}") if i % 50 == 20 else ("answered", "yes") if i % 50 == 30 else ("step", f"report {i}"))))
+want = [data for _, kind, data in events if kind == "step"]
+
+for seed in range(20):
+    dice, page, now, opens = random.Random(seed), Page(), 0, 0
+    while page.seen < 200 and opens < 2000:
+        opens += 1
+        page.opened(now)
+        for n, kind, data in events[max(0, page.seen - dice.choice([0, 0, 3])):]:
+            now += 1
+            luck = dice.random()
+            if luck < 0.03:
+                break                      # the connection drops
+            if luck < 0.06:
+                continue                   # this one gets lost
+            if not page.receive(n, kind, data, now):
+                break
+            if luck > 0.95 and not page.receive(n, kind, data, now):
+                break                      # this one comes twice
+        else:
+            page.receive(None, "ping", 200, now)
+    if (page.seen, page.lines, page.question) != (200, want, None):
+        break
+check("20 bad networks, 200 events each: the last number", page.seen, 200)
+check("every line once, in order", page.lines == want, True)
+check("and no question left open", page.question, None)
+```
+hint: Every message is a sign of life, so note the time first. Then take the two kinds that don't follow the numbers, `ping` and `state`. What's left has a number, and there are three cases: seen already, the next one, and too far ahead.
+done: The page doesn't trust the network, and it doesn't have to. It knows which number comes next, and it asks again when it gets another one.
