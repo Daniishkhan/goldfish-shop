@@ -47,7 +47,7 @@
 8|prompt version|A name or number for one exact wording of a prompt, saved with each answer. When answers get worse, you can see which wording they came from, and go back.|prompt version,prompt versions
 8|ablation|Taking one part out and running the tests again, to see what that part was doing. If you do it for each line of a prompt, you find the ones that do nothing, and the ones that no test covers.|ablation,ablations
 9|structured output|An answer from the model in a fixed shape, like JSON with the fields that you asked for, so that a program can read it. The shape can be right while a value in it is wrong.|structured output,structured outputs
-9|constrained decoding|Letting the model choose only tokens that fit the shape you asked for. You no longer get broken JSON, but you can still get a wrong amount in a perfect shape.|constrained decoding
+9|constrained decoding|Letting the model choose only tokens that fit the shape you asked for. You no longer get broken JSON, unless the answer is cut off, but you can still get a wrong amount in a perfect shape.|constrained decoding
 9|repair loop|Sending a bad answer back to the model, with what was wrong with it, and asking again a few times at most. It saves the answers that only needed a small correction.|repair loop,repair loops
 10|tool|A function that you describe to the model. The model can ask for it, but only your code can run it, so your code has the last word on what really happens.|tool,tools
 10|tool schema|The description of a tool that the model gets: its name, what it's for, and which inputs it takes. It's all the model knows about it.|tool schema,tool schemas

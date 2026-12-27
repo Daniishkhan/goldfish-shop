@@ -480,6 +480,66 @@
     "made": "94b7f8d3b6e81dd9"
   },
   {
+    "id": "9.1",
+    "chapter": "9. Valid JSON, wrong answer",
+    "title": "How many repairs?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/09_valid_json_wrong_answer/1_how_many_repairs.py",
+    "solution": "solutions/09_valid_json_wrong_answer/1_how_many_repairs.py",
+    "hint": "1 in 1,000 of 10,000 answers is 10. The program prints how many are left. Three repairs come close.",
+    "done": "Even four repairs cost only 567 extra calls for 10,000 answers, so the price won't stop you. Now ask the question that this sum leaves out: could every one of those 400 be repaired?",
+    "made": "90f7346acec20ef1"
+  },
+  {
+    "id": "9.2",
+    "chapter": "9. Valid JSON, wrong answer",
+    "title": "The message that gives the answer away",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/09_valid_json_wrong_answer/2_the_message_that_gives_the_answer_away.py",
+    "solution": "solutions/09_valid_json_wrong_answer/2_the_message_that_gives_the_answer_away.py",
+    "hint": "Read each message as if you were the model, and wanted to be done quickly. Which value would you copy? Say what's wrong with the value that it gave, in words, and leave out the one that you'd accept.",
+    "done": "A message to the model says what's wrong and where to look. If it also says what would pass, you're testing whether the model can copy.",
+    "made": "f77565b3d7c880bd"
+  },
+  {
+    "id": "9.3",
+    "chapter": "9. Valid JSON, wrong answer",
+    "title": "Is it on the page?",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/09_valid_json_wrong_answer/3_is_it_on_the_page.py",
+    "solution": "solutions/09_valid_json_wrong_answer/3_is_it_on_the_page.py",
+    "hint": "Turn everything that's printed into two collections first: the order numbers, and the amounts as numbers. Then most of the rules are \"is it in there?\". For the lines, `Counter` tells you how often each amount is printed.",
+    "done": "This is what stops a repair from inventing. The model can satisfy any rule about the shape of an answer, but it can't put a number on the supplier's page.",
+    "made": "65c50d00e965c24d"
+  },
+  {
+    "id": "9.4",
+    "chapter": "9. Valid JSON, wrong answer",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/09_valid_json_wrong_answer/4_fix_the_pull_request.py",
+    "solution": "solutions/09_valid_json_wrong_answer/4_fix_the_pull_request.py",
+    "hint": "Start with the last line: it says \"done\" without looking at the last answer. Ask, check and decide inside the loop, and after the loop there's only one state left. Then go through the messages with exercise 9.2 in mind.",
+    "done": "The loop is hardly longer than it was. But now it has an end for each kind of trouble, and only one of them is called \"done\".",
+    "made": "588783c0428be4ea"
+  },
+  {
+    "id": "9.5",
+    "chapter": "9. Valid JSON, wrong answer",
+    "title": "The report that keeps repairs apart",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/09_valid_json_wrong_answer/5_the_report_that_keeps_repairs_apart.py",
+    "solution": "solutions/09_valid_json_wrong_answer/5_the_report_that_keeps_repairs_apart.py",
+    "hint": "Split the rows into three groups first. Write one small function that gives the share of right answers in a group, or `None`. For the last number, multiply each group's share by its size, add them up and divide by the number that are done.",
+    "done": "\"Valid\" was one number for two very different piles. Split by how the answer came about, and the pile that needs a look is the small one.",
+    "made": "e5c456bb77015722"
+  },
+  {
     "id": "10.1",
     "chapter": "10. The model asks, your code acts",
     "title": "How long do we wait?",

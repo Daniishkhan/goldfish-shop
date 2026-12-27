@@ -1,0 +1,424 @@
+@ number 5m | How many repairs?
+In this company's test, 4% of the answers failed a check, and each repair put 70% of the failures right. Two repairs aren't enough.
+
+Set `REPAIRS` so that fewer than 1 answer in 1,000 is still broken at the end. Every repair is a call that you pay for, so don't allow more than you need.
+```
+-|REPAIRS = 2  # <- change this number
++|REPAIRS = 4  # <- change this number
+
+ANSWERS, FAIL, REPAIRED = 10_000, 0.04, 0.70
+
+
+def after(repairs: int) -> tuple[float, float]:
+    """How many are still broken, and how many extra calls it took."""
+    broken, calls = ANSWERS * FAIL, 0
+    for _ in range(repairs):
+        calls += broken
+        broken *= 1 - REPAIRED
+    return broken, calls
+
+
+broken, calls = after(REPAIRS)
+print(f"{broken:.1f} still broken, after {calls:.0f} extra calls")
+//////
+check("fewer than 1 in 1,000 are still broken", after(REPAIRS)[0] < ANSWERS / 1000, True)
+check("one repair fewer wouldn't be enough", after(REPAIRS - 1)[0] >= ANSWERS / 1000, True)
+```
+hint: 1 in 1,000 of 10,000 answers is 10. The program prints how many are left. Three repairs come close.
+done: Even four repairs cost only 567 extra calls for 10,000 answers, so the price won't stop you. Now ask the question that this sum leaves out: could every one of those 400 be repaired?
+@ bug 10m | The message that gives the answer away
+These messages go back to the model, and they're too helpful. Each one contains a value that would pass the check, so the model can copy it without looking at the invoice again. And only the first problem is sent, so two mistakes cost two repairs.
+
+Change the three messages and the last line, and leave the conditions alone:
+
+- One message for each problem, and all of them are returned.
+- Each starts with the name of its field and a colon, like `due: `.
+- Each contains the value that the model gave, so that it knows what you're talking about.
+- None of them contains a value that would pass.
+
+(The amounts are whole numbers here, to keep it short.)
+```
+import re
+
+ORDER = re.compile(r"PO-\d{6}")
+
+
+def find_problems(invoice):
+    order, lines = invoice["po_number"], invoice["lines"]
+    issued, due = invoice["issued"], invoice["due"]
+    total = invoice["total"]
+    found = []
+    if order is not None and not ORDER.fullmatch(order):
+-|        found.append("po_number has to look like PO-123456")
++|        found.append(f'po_number: "{order}" isn\'t PO- and six digits')
+    if due < issued:
+-|        found.append(f"due has to be {issued} or later")
++|        found.append(f"due: {due} is before the date of issue")
+    if sum(lines) != total:
+-|        found.append(f"total should be {sum(lines)}")
++|        found.append(f"total: {total} isn't the sum of the lines")
+-|    return found[:1]
++|    return found
+//////
+def fields(invoice):
+    return [message.split(":")[0] for message in find_problems(invoice)]
+
+
+def copied(invoice):
+    """A lazy model: it tries every value that it finds in your message. Which ones get through?"""
+    through = []
+    for message in find_problems(invoice):
+        for value in re.findall(r"PO-\d+", message):
+            if ORDER.fullmatch(value):
+                through.append(value)
+        for value in re.findall(r"\d{4}-\d\d-\d\d", message):
+            if value >= invoice["issued"]:
+                through.append(value)
+        for value in re.findall(r"\d[\d,]*", re.sub(r"PO-\d+|\d{4}-\d\d-\d\d", "", message)):
+            if int(value.replace(",", "")) == sum(invoice["lines"]):
+                through.append(value)
+    return through
+
+
+good = {"po_number": "PO-448120", "issued": "2027-06-02", "due": "2027-07-02", "lines": [900, 120], "total": 1020}
+bad = {"po_number": "448120", "issued": "2027-06-02", "due": "2027-02-07", "lines": [900, 120], "total": 1200}
+check("nothing to say about a good one", find_problems(good), [])
+check("an empty order number is allowed", find_problems({**good, "po_number": None}), [])
+check("all three problems, by name", fields(bad), ["po_number", "due", "total"])
+check("two of them", fields({**bad, "due": "2027-07-02"}), ["po_number", "total"])
+check("values that the model could copy", copied(bad), [])
+other = {"po_number": "N/A", "issued": "2027-08-15", "due": "2027-05-30", "lines": [75, 25, 310], "total": 41}
+check("and in another invoice", copied(other), [])
+for invoice in (bad, other):
+    for field, message in zip(("po_number", "due", "total"), find_problems(invoice)):
+        given = str(invoice[field])
+        check(f"the message about {field} says {given}", given in message.replace(",", ""), True)
+```
+hint: Read each message as if you were the model, and wanted to be done quickly. Which value would you copy? Say what's wrong with the value that it gave, in words, and leave out the one that you'd accept.
+done: A message to the model says what's wrong and where to look. If it also says what would pass, you're testing whether the model can copy.
+@ fill 20m | Is it on the page?
+Write `not_on_page`. It takes what the model read and the text of the invoice, and returns a list with the names of the fields that the page doesn't back up, in any order:
+
+- `po_number`, if the model gave one that isn't printed, or gave `None` although there's one on the page.
+- `total`, if no such amount is printed. `1020.00` and `1,020.00` are the same amount.
+- `lines`, if one of the amounts isn't printed, or if it's in the list more often than it is on the page. It's `lines` once, however many are wrong.
+
+`ORDER` and `AMOUNT` find every order number and every amount in a text. `money` turns an amount into a number.
+```
+import re
+from collections import Counter
+from decimal import Decimal
+
+ORDER = re.compile(r"\bPO-\d{6}\b")
+AMOUNT = re.compile(r"\d[\d,]*\.\d\d")
+
+
+def money(printed):
+    return Decimal(printed.replace(",", ""))
+
+
+def not_on_page(invoice, text):
+-|    return []  # <- write this part
++|    missing = []
++|    order, orders = invoice["po_number"], ORDER.findall(text)
++|    if order is None and orders:
++|        missing.append("po_number")
++|    if order is not None and order not in orders:
++|        missing.append("po_number")
++|    printed = Counter(money(a) for a in AMOUNT.findall(text))
++|    if money(invoice["total"]) not in printed:
++|        missing.append("total")
++|    lines = Counter(money(line) for line in invoice["lines"])
++|    if any(n > printed[line] for line, n in lines.items()):
++|        missing.append("lines")
++|    return missing
+//////
+PAGE = """Atlas Cooling LLC. Invoice 5521
+Issued 02/06/2027. Due 02/07/2027.
+Order PO-448120
+Compressor, fitted     900.00
+Two filters            120.00
+Total AED            1,020.00"""
+right_one = {"po_number": "PO-448120", "lines": ["900.00", "120.00"], "total": "1,020.00"}
+
+
+def missing(page=PAGE, **changes):
+    return sorted(not_on_page({**right_one, **changes}, page))
+
+
+check("all of it is on the page", missing(), [])
+check("the same amounts without the comma", missing(total="1020.00"), [])
+check("an order number that's made up", missing(po_number="PO-447100"), ["po_number"])
+check("half an order number", missing(po_number="PO-4481"), ["po_number"])
+check("no order number, and the page has one", missing(po_number=None), ["po_number"])
+bare = PAGE.replace("Order PO-448120\n", "")
+check("no order number, and the page has none", missing(bare, po_number=None), [])
+check("made up, and the page has none", missing(bare), ["po_number"])
+two = PAGE.replace("Order PO-448120", "Order PO-300777\nOrder PO-448120")
+check("the second of two orders", missing(two), [])
+check("a total that's only part of a longer amount", missing(total="20.00"), ["total"])
+check("a total that adds up and isn't printed", missing(PAGE.replace("1,020.00", "1,200.00")), ["total"])
+check("a line that isn't there", missing(lines=["900.00", "120.00", "180.00"]), ["lines"])
+check("two lines that aren't there", missing(lines=["901.00", "121.00"]), ["lines"])
+check("one line, counted twice", missing(lines=["900.00", "120.00", "120.00"]), ["lines"])
+twice = PAGE.replace("Two filters            120.00", "A filter   120.00\nA filter   120.00")
+check("two lines that are the same on the page as well", missing(twice, lines=["900.00", "120.00", "120.00"]), [])
+check("a big one, written without its commas", missing(PAGE.replace("1,020.00", "1,234,567.80"), total="1234567.80"), [])
+check("everything is wrong", missing(po_number="PO-111111", lines=["1.00"], total="1.00"), ["lines", "po_number", "total"])
+```
+hint: Turn everything that's printed into two collections first: the order numbers, and the amounts as numbers. Then most of the rules are "is it in there?". For the lines, `Counter` tells you how often each amount is printed.
+done: This is what stops a repair from inventing. The model can satisfy any rule about the shape of an answer, but it can't put a number on the supplier's page.
+@ bug 30m | Fix the pull request
+This is `extract.py` from "Read this code". It works on a good day, and the checks below are the others.
+
+`model.ask(messages)` gives you a reply with a `text` and a `stop_reason`. The text is only sure to be whole if the reason is `"end_turn"`. The schema lets `po_number` be `None`.
+
+`read_invoice` has to return three things: the invoice, a state, and how many calls it took. The states are:
+
+- `"done"`: the last answer passed every check.
+- `"review"`: it didn't, and a person has to look. That's after two repairs, or as soon as the model gives an answer that it has given before for this invoice. Return the last answer with it.
+- `"cut off"`: any stop reason but `"end_turn"`. Don't ask again, and return `None` for the invoice.
+
+`not_on_page(invoice, text)` is ready to use, below the line. It does what yours did in the last exercise, but it returns messages. Each message to the model has to start with the field's name and a colon, and may not contain a value that would pass. Whenever you ask again, send the whole conversation: the invoice, the model's own answers and what was wrong with them.
+```
+import json
+import re
+from decimal import Decimal
+
+REPAIRS = 2
+PROMPT = "Read this invoice into JSON.\n\n"
+
+
+def money(printed):
+    return Decimal(printed.replace(",", ""))
+
+
+-|def find_problems(invoice):
+-|    found = []
+-|    order = invoice["po_number"]
+-|    if not order:
+-|        found.append("po_number: it's required")
+-|    elif not re.fullmatch(r"PO-\d{6}", order):
+-|        found.append("po_number: write it like PO-123456")
+-|    if invoice["due"] < invoice["issued"]:
+-|        found.append("due: it's before the date of issue")
+-|    total = sum(money(line) for line in invoice["lines"])
+-|    if money(invoice["total"]) != total:
+-|        found.append(f"total: it should be {total}")
+-|    return found
+-|
+-|
+-|def read_invoice(model, text):
+-|    messages = [{"role": "user", "content": PROMPT + text}]
+-|    reply = model.ask(messages)
+-|    for _ in range(REPAIRS):
+-|        try:
+-|            problems = find_problems(json.loads(reply.text))
+-|        except ValueError:
+-|            problems = ["that isn't valid JSON"]
+-|        if not problems:
+-|            break
+-|        fix = "Fix this:\n" + reply.text + "\n"
+-|        fix += "\n".join(problems)
+-|        messages = [{"role": "user", "content": fix}]
+-|        reply = model.ask(messages)
+-|    return json.loads(reply.text), "done"
++|def find_problems(invoice, text):
++|    found = []
++|    order = invoice["po_number"]
++|    if order and not re.fullmatch(r"PO-\d{6}", order):
++|        found.append(f"po_number: {order} isn't PO- and six digits")
++|    if invoice["due"] < invoice["issued"]:
++|        found.append("due: it's before the date of issue")
++|    total = sum(money(line) for line in invoice["lines"])
++|    if money(invoice["total"]) != total:
++|        found.append("total: it isn't the sum of the lines")
++|    return found + not_on_page(invoice, text)
++|
++|
++|def read_invoice(model, text):
++|    messages = [{"role": "user", "content": PROMPT + text}]
++|    seen = []
++|    for calls in range(1, REPAIRS + 2):
++|        reply = model.ask(messages)
++|        if reply.stop_reason != "end_turn":
++|            return None, "cut off", calls
++|        invoice = json.loads(reply.text)
++|        problems = find_problems(invoice, text)
++|        if not problems:
++|            return invoice, "done", calls
++|        if invoice in seen:
++|            break  # it stands by its answer, so ask a person
++|        seen.append(invoice)
++|        fix = "Read the invoice again. If a value isn't there, "
++|        fix += "answer null.\n" + "\n".join(problems)
++|        messages.append({"role": "assistant", "content": reply.text})
++|        messages.append({"role": "user", "content": fix})
++|    return invoice, "review", calls
+//////
+from collections import Counter, namedtuple
+
+
+def not_on_page(invoice, text):
+    """A message for each field that the page doesn't back up."""
+    found, order = [], invoice["po_number"]
+    orders = re.findall(r"\bPO-\d{6}\b", text)
+    amounts = Counter(money(a) for a in re.findall(r"\d[\d,]*\.\d\d", text))
+    if order is None and orders:
+        found.append("po_number: you left it out, and the page has one")
+    if order is not None and order not in orders:
+        found.append(f"po_number: {order} isn't on the page")
+    if money(invoice["total"]) not in amounts:
+        found.append(f"total: {invoice['total']} isn't on the page")
+    lines = Counter(money(line) for line in invoice["lines"])
+    if any(n > amounts[line] for line, n in lines.items()):
+        found.append("lines: not all of them are on the page")
+    return found
+
+
+# ---- Two stand-ins for a model ----
+Reply = namedtuple("Reply", "text stop_reason")
+
+
+class Model:
+    """It starts with some mistakes, and puts right what your last message names.
+
+    If the message has a value in it that would pass, it copies that. If it can't see the page, it makes something up.
+    """
+
+    def __init__(self, page, truth, first, stop="end_turn"):
+        self.page, self.truth, self.now, self.stop = page, truth, {**truth, **first}, stop
+        self.asked = []
+
+    def ask(self, messages):
+        self.asked.append([dict(m) for m in messages])
+        if self.stop != "end_turn":
+            return Reply(json.dumps(self.now)[:40], self.stop)
+        if len(self.asked) > 1:
+            sees = any(self.page in m["content"] for m in messages)
+            message = messages[-1]["content"].replace(self.page, "")
+            for field in set(re.findall(r"(\w+):", message)) & {"po_number", "due", "total", "lines"}:
+                before, self.now[field] = self.now[field], self.truth[field]
+                if field == "po_number":
+                    offered = [o for o in re.findall(r"PO-\d{6}", message) if o != before and o not in self.page]
+                    if offered or not sees:
+                        self.now[field] = (offered or ["PO-000000"])[0]
+            adds_up = sum(money(line) for line in self.now["lines"])
+            offered = [money(a) for a in re.findall(r"\d[\d,]*(?:\.\d+)?", message)]
+            if adds_up in offered and money(self.truth["total"]) != adds_up:
+                self.now["total"] = f"{adds_up:,.2f}"
+        return Reply(json.dumps(self.now), "end_turn")
+
+
+class Script:
+    """It gives these answers, one after another, whatever you say."""
+
+    def __init__(self, *answers):
+        self.answers, self.asked = list(answers), []
+
+    def ask(self, messages):
+        self.asked.append([dict(m) for m in messages])
+        return Reply(json.dumps(self.answers[min(len(self.asked), len(self.answers)) - 1]), "end_turn")
+
+
+PAGE = """Atlas Cooling LLC. Invoice 5521
+Issued 02/06/2027. Due 02/07/2027.
+Order PO-448120
+Compressor, fitted     900.00
+Two filters            120.00
+Total AED            1,020.00"""
+good = {"po_number": "PO-448120", "issued": "2027-06-02", "due": "2027-07-02", "lines": ["900.00", "120.00"], "total": "1,020.00"}
+
+check("a good answer, at once", read_invoice(Model(PAGE, good, {}), PAGE), (good, "done", 1))
+check("one slip, put right", read_invoice(Model(PAGE, good, {"due": "2027-02-07"}), PAGE), (good, "done", 2))
+model = Model(PAGE, good, {"due": "2027-02-07", "total": "1,200.00", "po_number": "448120"})
+check("three slips, put right in one go", read_invoice(model, PAGE), (good, "done", 2))
+check("the second call still has the invoice in it", any(PAGE in m["content"] for m in model.asked[1]), True)
+check("and the model's own answer", any("2027-02-07" in m["content"] and "1,200.00" in m["content"] for m in model.asked[1]), True)
+
+bare, none = PAGE.replace("Order PO-448120\n", ""), {**good, "po_number": None}
+check("no order number on the page", read_invoice(Model(bare, none, {}), bare), (none, "done", 1))
+check("the model wrote N/A", read_invoice(Model(bare, none, {"po_number": "N/A"}), bare), (none, "done", 2))
+check("the model made one up", read_invoice(Model(bare, none, {"po_number": "PO-447100"}), bare), (none, "done", 2))
+check("it missed the one that's there", read_invoice(Model(PAGE, good, {"po_number": None}), PAGE), (good, "done", 2))
+
+wrong_sum, printed = PAGE.replace("1,020.00", "1,200.00"), {**good, "total": "1,200.00"}
+check("the supplier's own sum is wrong", read_invoice(Model(wrong_sum, printed, {}), wrong_sum), (printed, "review", 2))
+
+check("cut off", read_invoice(Model(PAGE, good, {}, stop="max_tokens"), PAGE), (None, "cut off", 1))
+check("refused", read_invoice(Model(PAGE, good, {}, stop="refusal"), PAGE), (None, "cut off", 1))
+a, b, c = ({**good, "due": f"2027-0{n}-07"} for n in (1, 2, 3))
+model = Script(a, b, c, good)
+check("wrong in three different ways", read_invoice(model, PAGE), (c, "review", 3))
+check("and it wasn't asked a fourth time", len(model.asked), 3)
+seen = "\n".join(m["content"] for m in model.asked[2])
+check("the third call shows both of the earlier answers", a["due"] in seen and b["due"] in seen, True)
+check("right at the last try", read_invoice(Script(a, b, good), PAGE), (good, "done", 3))
+check("back to an answer that it gave before", read_invoice(Script(a, b, a, good), PAGE), (a, "review", 3))
+check("the same answer twice", read_invoice(Script(a, a, good), PAGE), (a, "review", 2))
+```
+hint: Start with the last line: it says "done" without looking at the last answer. Ask, check and decide inside the loop, and after the loop there's only one state left. Then go through the messages with exercise 9.2 in mind.
+done: The loop is hardly longer than it was. But now it has an end for each kind of trouble, and only one of them is called "done".
+@ build 30m | The report that keeps repairs apart
+Build `report(rows)`. Each row is one invoice: a `state` (`"done"`, or something else if it went to a person), the number of `calls`, and `right`, which is `True` or `False` if a person has marked it and `None` if not. Return a dictionary:
+
+- `first_time`, `repaired` and `to_a_person`: the share of all rows that were done with one call, that were done with more, and that weren't done.
+- `right_first_time` and `right_repaired`: of the *marked* rows in that group, the share that's right. `None` if none were marked.
+- `right`: your best estimate for all the rows that are done. People marked a far larger part of the repaired ones, so adding up all the marks would mislead you. Take each group's share, and weigh it by how many rows the group has. It's `None` if a group has rows and no marks, or if nothing is done. A group with no rows doesn't count.
+
+Round every share to three digits with `round(x, 3)`, and only at the end. With no rows at all, everything is `None`.
+```
+def report(rows):
+-|    return {}  # <- write this part
++|    done = [r for r in rows if r["state"] == "done"]
++|    first = [r for r in done if r["calls"] == 1]
++|    repaired = [r for r in done if r["calls"] > 1]
++|
++|    def share(part, whole):
++|        return part / whole if whole else None
++|
++|    def right(group):
++|        marks = [r["right"] for r in group if r["right"] is not None]
++|        return share(sum(marks), len(marks))
++|
++|    groups = [(len(g), right(g)) for g in (first, repaired) if g]
++|    known = groups and all(r is not None for _, r in groups)
++|    out = {
++|        "first_time": share(len(first), len(rows)),
++|        "repaired": share(len(repaired), len(rows)),
++|        "to_a_person": share(len(rows) - len(done), len(rows)),
++|        "right_first_time": right(first),
++|        "right_repaired": right(repaired),
++|        "right": None,
++|    }
++|    if known:
++|        out["right"] = sum(n * r for n, r in groups) / len(done)
++|    return {k: v if v is None else round(v, 3) for k, v in out.items()}
+//////
+def group(state, calls, size, right=0, wrong=0):
+    marks = [True] * right + [False] * wrong + [None] * (size - right - wrong)
+    return [{"state": state, "calls": calls, "right": mark} for mark in marks]
+
+
+names = ["first_time", "repaired", "to_a_person", "right_first_time", "right_repaired", "right"]
+
+
+def values(rows):
+    got = report(rows)
+    return [got.get(name, "it isn't there") for name in names]
+
+
+day = group("done", 1, 9600, right=99, wrong=1) + group("done", 2, 384, right=65, wrong=35) + group("done", 3, 6) + group("review", 3, 10)
+check("a day with 100 of each marked", values(day), [0.96, 0.039, 0.001, 0.99, 0.65, 0.977])
+check("the same rows the other way round", values(day[::-1]), [0.96, 0.039, 0.001, 0.99, 0.65, 0.977])
+check("what a person has marked in review doesn't count as done", values(group("done", 1, 8, right=4) + group("review", 3, 2, wrong=2)), [0.8, 0.0, 0.2, 1.0, None, 1.0])
+check("one that was cut off at the first call", values(group("done", 1, 3, right=2, wrong=1) + group("cut off", 1, 1)), [0.75, 0.0, 0.25, 0.667, None, 0.667])
+check("the repaired ones aren't marked yet", values(group("done", 1, 5, right=5) + group("done", 2, 5)), [0.5, 0.5, 0.0, 1.0, None, None])
+check("only repaired ones", values(group("done", 3, 4, right=1, wrong=1)), [0.0, 1.0, 0.0, None, 0.5, 0.5])
+check("every marked one is wrong", values(group("done", 1, 2, wrong=2)), [1.0, 0.0, 0.0, 0.0, None, 0.0])
+check("nothing is done", values(group("review", 3, 2)), [0.0, 0.0, 1.0, None, None, None])
+check("no rows at all", values([]), [None] * 6)
+check("rounded only at the end", values(group("done", 1, 1999, right=1, wrong=2) + group("done", 2, 1999, right=1, wrong=5))[-1], 0.25)
+```
+hint: Split the rows into three groups first. Write one small function that gives the share of right answers in a group, or `None`. For the last number, multiply each group's share by its size, add them up and divide by the number that are done.
+done: "Valid" was one number for two very different piles. Split by how the answer came about, and the pile that needs a look is the small one.

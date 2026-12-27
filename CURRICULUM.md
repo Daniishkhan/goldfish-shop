@@ -107,12 +107,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 9. Valid JSON, wrong answer
 *Structured output, validation and repair.*
-- **Opener:** Structured output is switched on, and every response parses. One of them books a meeting that ends before it starts.
-- **Primitive:** Schema, check, say what's wrong, ask again, stop after a few. The difference between the right shape and the right answer.
-- **Sum:** If 4% of 10,000 answers a day fail validation, that's 400. One retry that works as often as the first try leaves 16.
-- **Exercises:** 1. Change how many repairs are allowed, until fewer than 1 in 1,000 are broken. 2. Find the bug: the repair message doesn't say what was wrong. 3. Build the repair loop.
-- **Out loud:** The provider guarantees valid JSON: what can still be wrong? When would you not use structured output?
-- **In the wild:** Constrained decoding on the provider's side (strict schemas), Pydantic on yours.
+- **Opener:** A model reads 10,000 invoices a day into JSON, and 400 fail the company's own checks. A developer adds a loop that tells the model what was wrong and asks again. The pile is gone the next day, and four weeks later the auditors find 2,000 order numbers that aren't printed on any invoice.
+- **Primitive:** The repair loop: constrained decoding for the shape, checks for the values, say what's wrong, ask again, stop after two. The hole: a required field, a check on its form and a loop that asks until it passes make the model invent. Then the ways out: `null`, a check against the page, and stopping when it gives the same answer twice.
+- **Sum:** If 4% of 10,000 answers a day fail validation, that's 400. One repair that works as often as the first try leaves 16, and two leave fewer than one. But if 100 of those invoices never had an order number, a loop that needs one makes up 2,000 of them in 20 working days.
+- **Exercises:** 1. Choose how many repairs to allow. 2. Find the bug: the repair messages contain the values that would pass. 3. Fill in the check that every value is on the page. 4. Fix the pull request from the review. 5. Build a report that keeps repaired answers apart.
+- **Out loud:** Suppliers send 10,000 invoices a day as PDFs, and we want them in the payment system with as few people as possible: how would you build it? The provider guarantees valid JSON: what can still be wrong?
+- **In the wild:** Strict schemas at Claude, OpenAI and Gemini, and vLLM on your own machines. Repair loops in Instructor, Pydantic AI and LangChain.
 
 ### 10. The model asks, your code acts
 *Tools: describe, check, answer.*
