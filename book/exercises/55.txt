@@ -1,0 +1,329 @@
+@ number 10m | Ten questions, six rounds
+Every one of these questions is there to find something out, and each belongs to one round more than to the others. Put the number of the round behind it.
+
+1. **Recruiter call:** why here, and do the practical things fit?
+2. **Coding without AI:** can you write a small program by yourself, and explain it?
+3. **Building with AI:** can you steer a tool, and check what it gives you?
+4. **System design:** what do you ask, what do you choose, and what will break?
+5. **Hiring manager:** what have you done yourself, and how well do you know it?
+6. **Values:** how do you behave when it's difficult?
+```
+-|ROUND = {  # <- change the numbers
+-|    "Why us, and not another AI company?": 0,
+-|    "Write a bank account. Now add transfers.": 0,
+-|    "How many questions did your eval have?": 0,
+-|    "Two hours, any tools. Show us what you built.": 0,
+-|    "When did you last change your mind?": 0,
+-|    "10,000 people ask our assistant at once. Go.": 0,
+-|    "Which of the agent's lines did you throw away?": 0,
+-|    "When could you start, and from where?": 0,
+-|    "Find the cells that point at each other.": 0,
+-|    "What would you do differently in that project?": 0,
+-|}
++|ROUND = {  # <- change the numbers
++|    "Why us, and not another AI company?": 1,
++|    "Write a bank account. Now add transfers.": 2,
++|    "How many questions did your eval have?": 5,
++|    "Two hours, any tools. Show us what you built.": 3,
++|    "When did you last change your mind?": 6,
++|    "10,000 people ask our assistant at once. Go.": 4,
++|    "Which of the agent's lines did you throw away?": 3,
++|    "When could you start, and from where?": 1,
++|    "Find the cells that point at each other.": 2,
++|    "What would you do differently in that project?": 5,
++|}
+//////
+right = dict(zip(ROUND, (1, 2, 5, 3, 6, 4, 3, 1, 2, 5)))
+found = sum(ROUND[question] == right[question] for question in right)
+print(f"{found} of 10 are in the right round")
+for question in right:
+    check(f"{question} You put it in the right round", ROUND[question] == right[question], True)
+```
+hint: Ask what the interviewer could write down after hearing a good answer. "Knows their own project in detail" is the hiring manager. "Checks what the tool gives them" is the build. The bank and the spreadsheet are both small programs.
+done: Two of them are about an eval or an agent, and neither was in the design round. The subject doesn't tell you the round. What they want to find out does.
+@ bug 15m | Thirty-two good jobs, thrown away
+An engineer needs a visa, and would like help with moving. Their script reads what each posting says, and sorts it. Most postings mention neither, and it rules out every one of those, because it takes silence for a no. It also takes "where applicable" for a yes.
+
+Fix `reply(needs, said)`. `needs` says how much each thing matters: `"must"` or `"nice"`. `said` has what the company wrote: `"yes"`, `"no"`, something vaguer like `"where applicable"`, or `None` if it wrote nothing. A thing can also be missing from `said`, and that's silence too.
+
+Return two lists of names:
+
+- `ask`: everything that isn't a clear `"yes"` or `"no"`. The musts come first, and after that the order is the one in `needs`.
+- `stop`: the musts that got a clear `"no"`. A `"no"` to something that's only nice goes in neither list.
+```
+def reply(needs, said):
+    ask, stop = [], []
+-|    for need in needs:
+-|        if not said.get(need):
+-|            stop.append(need)
++|    for need in sorted(needs, key=lambda n: needs[n] != "must"):
++|        answer = said.get(need)
++|        if answer == "no" and needs[need] == "must":
++|            stop.append(need)
++|        elif answer not in ("yes", "no"):
++|            ask.append(need)
+    return ask, stop
+//////
+needs = {"moving costs": "nice", "visa": "must", "a second monitor": "nice", "two days at home": "must"}
+nothing = dict.fromkeys(needs)
+order = ["visa", "two days at home", "moving costs", "a second monitor"]
+check("the posting says nothing: ask, and the musts come first", reply(needs, nothing), (order, []))
+check("a thing that's missing is silence too", reply(needs, {}), (order, []))
+check("a clear yes needs no question", reply(needs, {**nothing, "visa": "yes"}), (order[1:], []))
+check("a clear no to a must", reply(needs, {**nothing, "visa": "no"}), (order[1:], ["visa"]))
+check("a clear no to something nice", reply(needs, {**nothing, "moving costs": "no"}), (["visa", "two days at home", "a second monitor"], []))
+check("'where applicable' isn't a yes", reply(needs, {**nothing, "visa": "where applicable", "moving costs": "yes"}), (["visa", "two days at home", "a second monitor"], []))
+check("two musts, and both are a no", reply(needs, {"visa": "no", "two days at home": "no", "moving costs": "yes", "a second monitor": "yes"}), ([], ["visa", "two days at home"]))
+check("everything is a yes", reply(needs, dict.fromkeys(needs, "yes")), ([], []))
+postings = [{"visa": "yes"}] * 2 + [{"moving costs": "yes"}] * 3 + [{"moving costs": "where applicable"}] + [{}] * 32
+check("38 postings: how many are ruled out", sum(bool(reply({"visa": "must", "moving costs": "nice"}, p)[1]) for p in postings), 0)
+check("and how many need the question about a visa", sum("visa" in reply({"visa": "must", "moving costs": "nice"}, p)[0] for p in postings), 36)
+```
+hint: There are three kinds of answer here, and `if not said.get(need)` can only tell two apart. Compare with `"yes"` and with `"no"`, and let everything else be a question.
+done: Silence is a question that hasn't been asked yet. It takes one line in an email, and it's better sent before the fifth round than after it.
+@ fill 25m | Where do your next ten hours go?
+Write the sum behind "The hole".
+
+- `loop_chance(rounds, forgiven=0)` takes a list with the chance of passing each round, like `[0.9, 0.8]`. It returns the chance that *at most* `forgiven` of them end in a no. The rounds don't influence each other.
+- `work_on(rounds, gains, forgiven=0)` takes two dicts with the same names. `gains["coding"]` is what ten hours of practice would add to coding. A round can't go over 1. Return the name of the round where those ten hours raise `loop_chance` most.
+```
+def loop_chance(rounds, forgiven=0):
+-|    return 0.0  # <- write this part
++|    noes = [1.0]  # the chance of 0 noes so far, then of 1, …
++|    for p in rounds:
++|        after = [0.0] * (len(noes) + 1)
++|        for n, chance in enumerate(noes):
++|            after[n] += chance * p
++|            after[n + 1] += chance * (1 - p)
++|        noes = after
++|    return sum(noes[: forgiven + 1])
+
+
+def work_on(rounds, gains, forgiven=0):
+-|    return ""  # <- write this part
++|    def after(name):
++|        better = min(1, rounds[name] + gains[name])
++|        return loop_chance(
++|            {**rounds, name: better}.values(), forgiven)
++|
++|    return max(rounds, key=after)
+//////
+def near(x):
+    return round(x, 4)
+
+
+check("one round", near(loop_chance([0.7])), 0.7)
+check("five rounds at 80%, and all have to say yes", near(loop_chance([0.8] * 5)), 0.3277)
+check("five rounds at 80%, and one no is forgiven", near(loop_chance([0.8] * 5, 1)), 0.7373)
+mine = {"recruiter": 0.9, "coding": 0.9, "design": 0.8, "manager": 0.4, "values": 0.9}
+check("the engineer in the chapter", near(loop_chance(list(mine.values()))), 0.2333)
+check("and with one no forgiven", near(loop_chance(list(mine.values()), 1)), 0.7193)
+check("three different rounds, two noes forgiven", near(loop_chance([0.5, 0.6, 0.9], 2)), 0.98)
+check("as many noes as there are rounds", near(loop_chance([0.5, 0.6], 2)), 1.0)
+check("a round that can't go wrong", near(loop_chance([1.0, 0.5, 0.5], 1)), 0.75)
+
+same = dict.fromkeys(mine, 0.1)
+check("ten points anywhere: the weakest round", work_on(mine, same), "manager")
+check("ten points anywhere, and one no is forgiven", work_on(mine, same, 1), "design")
+check("the weakest round, but practice hardly helps it", work_on(mine, {**same, "manager": 0.02}), "design")
+check("the biggest gain isn't in the right place", work_on({"a": 0.9, "b": 0.3, "c": 0.8}, {"a": 0.1, "b": 0.06, "c": 0.07}), "b")
+check("a round can't go over 100%", work_on({"a": 0.95, "b": 0.6}, {"a": 0.5, "b": 0.05}), "b")
+check("and it isn't always the lowest", work_on({"a": 0.5, "b": 0.8}, {"a": 0.05, "b": 0.15}), "b")
+check("your own numbers are left as they were", mine["manager"], 0.4)
+```
+hint: For `loop_chance`, keep a list: the chance of no noes so far, of one, of two. Each round splits every entry in two. A yes leaves it where it is, and a no moves it one place along. For `work_on`, try each round: raise it, work out the loop, and keep the best.
+done: If every round has to be a yes, what counts is how much a round grows *compared with what it was*, so 40% to 50% beats 90% to 100%. If one no is forgiven, a hopeless round may not be worth your evening. You rarely know which rule a company uses.
+@ bug 30m | Fix the pull request
+This is the script from "Read this code". It works on the three postings that it was tried on.
+
+A posting looks like this: `{"asks": [...], "rounds": {"values": ["mentoring"]}, "visa": None}`. `visa` is `"yes"`, `"no"`, something vaguer, or `None`, and this engineer needs one. A story looks like this: `{"asks": ["evals"], "text": "…", "number": "60 questions", "source": "the test file"}`, and its `asks` were written down by a person.
+
+These are ready below the line. `state(story)` gives you `"ready"` or `"thin"`. `polish(text)` stands in for a model, and gives back a smoother text. `made_up(draft, notes)` gives you the set of numbers in the draft that aren't in the notes.
+
+Return the same four things, and make them right:
+
+- `say`: for each ask, the text of the first story that has that ask and is ready. Use the polished text, unless it has a made-up number in it. Then use your own. An ask without a ready story isn't in there.
+- `work_on`: the round with the smallest *share* of its asks in `say`. If two are equal, the first one.
+- `ask`: `["visa"]` if the posting gives neither a `"yes"` nor a `"no"`. Otherwise it's empty.
+- `apply`: at least half of the asks are in `say`, and the posting doesn't say `"no"` to a visa.
+```
+def plan(posting, stories):
+    """What to say, what to work on, and to apply or not."""
+    say = {}
+    for ask in posting["asks"]:
+        for story in stories:
+-|            if ask in story["text"].lower():
+-|                say[ask] = polish(story["text"])
++|            if ask in story["asks"] and state(story) == "ready":
++|                notes = story["text"]
++|                draft = polish(notes)
++|                false = made_up(draft, notes)
++|                say[ask] = notes if false else draft
++|                break
+
+    ready = {}
+    for name, asks in posting["rounds"].items():
+-|        ready[name] = len([a for a in asks if a in say])
+-|    work_on = max(ready, key=ready.get)
++|        have = [a for a in asks if a in say]
++|        ready[name] = len(have) / len(asks)
++|    work_on = min(ready, key=ready.get)
+
++|    visa = posting.get("visa")
+    enough = len(say) / len(posting["asks"]) >= 0.5
+    return {
+        "say": say,
+        "work_on": work_on,
+-|        "ask": [],
+-|        "apply": enough and posting["visa"] == "yes",
++|        "ask": [] if visa in ("yes", "no") else ["visa"],
++|        "apply": enough and visa != "no",
+    }
+//////
+import re
+
+invents = set()  # texts that the stand-in adds a number to
+
+
+def state(story):
+    """Is there a number in it, and do you know where it came from?"""
+    return "ready" if story.get("number") and story.get("source") else "thin"
+
+
+def polish(text):
+    """A stand-in for a model that makes your story sound better."""
+    return f"I'm proud of this one: {text}" + (" It saved 40%." if text in invents else "")
+
+
+def made_up(draft, notes):
+    """The numbers in the draft that aren't in your notes."""
+    def numbers(text):
+        return set(re.findall(r"\d+(?:[.,]\d+)*%?", text))
+    return numbers(draft) - numbers(notes)
+
+
+def story(asks, text, number="1", source="my notes"):
+    return {"asks": asks, "text": text, "number": number, "source": source}
+
+
+vendors = story(["buying"], "I led the evals of 3 payment vendors.")
+refunds = story(["evals", "agents"], "60 marked questions stopped a bad prompt.")
+keys = story(["retries"], "Card payments that count once, 2 million a month.")
+grew = story(["mentoring"], "I helped 2 engineers become seniors.")
+vague = story(["evals"], "We tested it carefully.", number="")
+unsure = story(["evals"], "Quality went up by 30.", source="")
+
+
+def posting(rounds, visa="yes"):
+    return {"asks": [a for asks in rounds.values() for a in asks], "rounds": rounds, "visa": visa}
+
+
+def proud(s):
+    return polish(s["text"])
+
+
+full = posting({"design": ["agents", "retries"], "manager": ["evals"], "values": ["mentoring"]})
+everything = [vendors, refunds, keys, grew]
+got = plan(full, everything)
+check("every ask gets its own story", got["say"], {"agents": proud(refunds), "retries": proud(keys), "evals": proud(refunds), "mentoring": proud(grew)})
+check("buying vendors isn't an eval", plan(full, [vendors, keys, grew])["say"], {"retries": proud(keys), "mentoring": proud(grew)})
+check("a story without a number isn't ready", plan(full, [vague, keys, grew])["say"], {"retries": proud(keys), "mentoring": proud(grew)})
+check("or one whose number comes from nowhere", plan(full, [unsure, keys, grew])["say"], {"retries": proud(keys), "mentoring": proud(grew)})
+check("a thin story doesn't hide the ready one behind it", plan(full, [vague, *everything])["say"].get("evals"), proud(refunds))
+second = story(["evals"], "80 marked contracts, in Arabic and English.")
+check("if two are ready, it's the first", plan(full, [*everything, second])["say"].get("evals"), proud(refunds))
+
+invents.add(refunds["text"])
+got = plan(full, everything)
+check("the model adds 40% to a story: say your own words", got["say"].get("evals"), refunds["text"])
+check("and the other stories are still polished", got["say"].get("retries"), proud(keys))
+invents.clear()
+
+check("nothing for the manager: work on that round", plan(full, [keys, grew])["work_on"], "manager")
+wide = posting({"values": ["mentoring"], "design": ["agents", "retries", "retrieval", "queues"], "manager": ["evals"]})
+check("2 of 4 is less ready than 1 of 1", plan(wide, everything)["work_on"], "design")
+check("if all are equal, it's the first", plan(full, everything)["work_on"], "design")
+
+check("half of the asks is enough to apply", plan(full, [keys, grew])["apply"], True)
+check("one in four isn't", plan(full, [grew])["apply"], False)
+for visa, ask, go in (("yes", [], True), ("no", [], False), (None, ["visa"], True), ("where applicable", ["visa"], True)):
+    got = plan(posting(full["rounds"], visa), everything)
+    check(f"the posting says {visa!r} about a visa", (got["ask"], got["apply"]), (ask, go))
+```
+hint: Go line by line. The `if` needs two conditions, and after a hit you can stop looking. Then compare the draft with your own text. For the rounds, divide by how many asks each one has, and look for the smallest. Do the visa last.
+done: The script now says out loud what it doesn't know. An empty round, a number from nowhere and a silent posting all used to look like good news, or like none.
+@ build 35m | Your own table
+Write the table that tells you what to work on, from every posting that you want. Then put yourself in it.
+
+`table(postings, stories)` gets a list of postings, each of which is a list of asks, and your stories, which look like the ones in exercise 4. Return a list of rows, `(ask, how_many, state)`:
+
+- `ask` in lower case, without spaces at its ends, and by the name in `SAME` if it's in there. So `"Evaluation"` and `"evals"` are one row. A story's asks need the same treatment.
+- `how_many`: how many postings have it. A posting that names it twice still counts once.
+- `state`: `"ready"` if at least one story for it has a `number` and a `source`. `"thin"` if there are stories, and none of them has both. `"nothing"` if there's no story.
+
+Every row that isn't `"ready"` comes before every row that is. Within each half, the most wanted come first, and equal ones go by the alphabet.
+
+When it passes, open three postings that you'd apply to today, write down their asks and your stories, and print your own table.
+```
+SAME = {
+    "evaluation": "evals",
+    "llm evaluation": "evals",
+    "hitl": "human approval",
+}
+
+
+def table(postings, stories):
+-|    return []  # <- write this part
++|    def tidy(ask):
++|        ask = ask.strip().lower()
++|        return SAME.get(ask, ask)
++|
++|    count = {}
++|    for posting in postings:
++|        for ask in {tidy(a) for a in posting}:
++|            count[ask] = count.get(ask, 0) + 1
++|
++|    def state(ask):
++|        mine = [s for s in stories
++|                if ask in [tidy(a) for a in s["asks"]]]
++|        if any(s["number"] and s["source"] for s in mine):
++|            return "ready"
++|        return "thin" if mine else "nothing"
++|
++|    rows = [(ask, n, state(ask)) for ask, n in count.items()]
++|    return sorted(rows, key=lambda row: (
++|        row[2] == "ready", -row[1], row[0]))
+//////
+def story(asks, number="", source=""):
+    return {"asks": asks, "text": "…", "number": number, "source": source}
+
+
+check("no postings, no rows", table([], [story(["evals"])]), [])
+check("one posting and no stories", table([["agents"]], []), [("agents", 1, "nothing")])
+check("two names for one thing", table([["Evaluation", "evals "], ["LLM evaluation"]], []), [("evals", 2, "nothing")])
+check("a story can use the other name too", table([["evals"]], [story([" Evaluation"], "60", "the test file")]), [("evals", 1, "ready")])
+check("a number, and no idea where it came from", table([["evals"]], [story(["evals"], number="60")]), [("evals", 1, "thin")])
+check("a source without a number", table([["evals"]], [story(["evals"], source="a report")]), [("evals", 1, "thin")])
+check("two halves in two stories don't make a whole", table([["evals"]], [story(["evals"], number="60"), story(["evals"], source="a report")]), [("evals", 1, "thin")])
+check("one ready story is enough", table([["evals"]], [story(["evals"]), story(["evals"], "60", "a file")]), [("evals", 1, "ready")])
+postings = [
+    ["Python", "agents", "HITL", "evaluation"],
+    ["python", "retrieval", "human approval", "agents"],
+    ["Python", "evals", "kafka", "agents", "retrieval"],
+    ["python", "human approval", "arabic"],
+]
+stories = [
+    story(["python"], "8 years", "my CV"),
+    story(["evals", "agents"], "60 questions", "the test file"),
+    story(["hitl"], "a manager approves over $50"),
+]
+rows = [
+    ("human approval", 3, "thin"), ("retrieval", 2, "nothing"), ("arabic", 1, "nothing"), ("kafka", 1, "nothing"),
+    ("python", 4, "ready"), ("agents", 3, "ready"), ("evals", 2, "ready"),
+]
+check("four postings: what to work on comes first", table(postings, stories), rows)
+check("the order that you found them in doesn't matter", table(postings[::-1], stories[::-1]), rows)
+check("and your lists are left as they were", postings[0], ["Python", "agents", "HITL", "evaluation"])
+```
+hint: Start with a small function that tidies up one ask, and use it on both sides. A set gets rid of an ask that a posting names twice. For the order, sort by three things at once: is it ready, how many postings want it (the other way round), and its name.
+done: That's a week's plan in one table. The top row is what most of your postings want and you can't yet show, and it's nearly always more useful than another evening of what you're good at.

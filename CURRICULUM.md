@@ -581,10 +581,10 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 55. What each round tests
 *The loop mapped, and what the postings ask for.*
-- **Opener:** A strong candidate prepares for system design and coding. The round that ends it is "tell me about an eval you wrote".
-- **Primitive:** For each round: what they want to find out, what a strong answer sounds like, which chapters it leans on. What Python alone won't cover, and enough TypeScript to read it. Asking about a visa early, because 32 of the 38 postings we read don't mention any help.
-- **Sum:** Five rounds, and you'd pass each of them 80% of the time: 33%. A rejection doesn't mean that you were bad.
-- **Exercises:** 1. Match ten questions to their rounds. 2. Find what's missing from a reply to a recruiter. 3. Build your own table: each posting's asks against your evidence.
+- **Opener:** An engineer passes two coding rounds and a system design. Then "tell me about an eval you wrote" gets an answer without a number in it, though they had written one, with 60 questions, and it had stopped a bad prompt. The interviewer writes "no evidence of evals", and it's a no.
+- **Primitive:** For each round: what they want to find out, one true story with a number for it, and which chapters it leans on. The average that hides an empty round. What Python alone won't cover, and enough TypeScript to read it. Asking about a visa early, because 32 of the 38 postings we read don't mention any help.
+- **Sum:** Five rounds, and you'd pass each of them 80% of the time: 33%, if every round has to be a yes. If the company forgives one weak round, 74%.
+- **Exercises:** 1. Match ten questions to their rounds. 2. Find why a script threw away 32 good jobs. 3. Work out the loop, and which round is worth your next ten hours. 4. Fix the script that decides what to say in an interview. 5. Build your own table: each posting's asks against your evidence.
 - **Out loud:** Tell me about yourself, in ninety seconds. Why this company?
 - **In the wild:** See [the postings and interviews we read](research/postings-and-interviews.md). We found no account of an interview in the Gulf that we could read, so the chapter mustn't claim to know. Dan's own will be the first.
 
@@ -754,7 +754,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 52 | eval gate, CI, smoke suite, shadow run, A/B test |
 | 53 | fine-tuning, loss, overfitting, LoRA, adapter, rank |
 | 54 | teacher, student, distillation, synthetic data, cascade, data leakage |
-| 55 | interview loop |
+| 55 | interview loop, scorecard, debrief |
 | 56 | design round, envelope sum |
 | 57 | pre-filtering |
 | 60 | evidence pack |

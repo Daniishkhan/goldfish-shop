@@ -3276,6 +3276,66 @@
     "made": "4a8a128cc1522d01"
   },
   {
+    "id": "55.1",
+    "chapter": "55. What each round tests",
+    "title": "Ten questions, six rounds",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/55_what_each_round_tests/1_ten_questions_six_rounds.py",
+    "solution": "solutions/55_what_each_round_tests/1_ten_questions_six_rounds.py",
+    "hint": "Ask what the interviewer could write down after hearing a good answer. \"Knows their own project in detail\" is the hiring manager. \"Checks what the tool gives them\" is the build. The bank and the spreadsheet are both small programs.",
+    "done": "Two of them are about an eval or an agent, and neither was in the design round. The subject doesn't tell you the round. What they want to find out does.",
+    "made": "d66ed119c458817d"
+  },
+  {
+    "id": "55.2",
+    "chapter": "55. What each round tests",
+    "title": "Thirty-two good jobs, thrown away",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/55_what_each_round_tests/2_thirty_two_good_jobs_thrown_away.py",
+    "solution": "solutions/55_what_each_round_tests/2_thirty_two_good_jobs_thrown_away.py",
+    "hint": "There are three kinds of answer here, and `if not said.get(need)` can only tell two apart. Compare with `\"yes\"` and with `\"no\"`, and let everything else be a question.",
+    "done": "Silence is a question that hasn't been asked yet. It takes one line in an email, and it's better sent before the fifth round than after it.",
+    "made": "0b799e86676352ae"
+  },
+  {
+    "id": "55.3",
+    "chapter": "55. What each round tests",
+    "title": "Where do your next ten hours go?",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/55_what_each_round_tests/3_where_do_your_next_ten_hours_go.py",
+    "solution": "solutions/55_what_each_round_tests/3_where_do_your_next_ten_hours_go.py",
+    "hint": "For `loop_chance`, keep a list: the chance of no noes so far, of one, of two. Each round splits every entry in two. A yes leaves it where it is, and a no moves it one place along. For `work_on`, try each round: raise it, work out the loop, and keep the best.",
+    "done": "If every round has to be a yes, what counts is how much a round grows compared with what it was, so 40% to 50% beats 90% to 100%. If one no is forgiven, a hopeless round may not be worth your evening. You rarely know which rule a company uses.",
+    "made": "487156af665e84d1"
+  },
+  {
+    "id": "55.4",
+    "chapter": "55. What each round tests",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/55_what_each_round_tests/4_fix_the_pull_request.py",
+    "solution": "solutions/55_what_each_round_tests/4_fix_the_pull_request.py",
+    "hint": "Go line by line. The `if` needs two conditions, and after a hit you can stop looking. Then compare the draft with your own text. For the rounds, divide by how many asks each one has, and look for the smallest. Do the visa last.",
+    "done": "The script now says out loud what it doesn't know. An empty round, a number from nowhere and a silent posting all used to look like good news, or like none.",
+    "made": "980c785d6187a80d"
+  },
+  {
+    "id": "55.5",
+    "chapter": "55. What each round tests",
+    "title": "Your own table",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/55_what_each_round_tests/5_your_own_table.py",
+    "solution": "solutions/55_what_each_round_tests/5_your_own_table.py",
+    "hint": "Start with a small function that tidies up one ask, and use it on both sides. A set gets rid of an ask that a posting names twice. For the order, sort by three things at once: is it ready, how many postings want it (the other way round), and its name.",
+    "done": "That's a week's plan in one table. The top row is what most of your postings want and you can't yet show, and it's nearly always more useful than another evening of what you're good at.",
+    "made": "1175cd4c6fbd30ad"
+  },
+  {
     "id": "56.1",
     "chapter": "56. Every box goes into the sum",
     "title": "How many can you afford to ask twice more?",

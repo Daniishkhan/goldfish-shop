@@ -222,7 +222,9 @@
 54|synthetic data|Training or test examples written by a model, and not collected from real use. There's as much as you want, with the model's own blind spots in it. So never use them to find out how good you are on real work.|synthetic data
 54|cascade|Let the cheap model try first, and pass a job up to the expensive one only when something says that the first answer isn't safe. It saves money as long as most jobs stay down, and it's only as good as that something.|cascade,cascades
 54|data leakage|When test examples, or near copies of them, are also in the training data. The score looks wonderful, and it means nothing.|data leakage
-55|interview loop|The set of interviews that a company gives one candidate, usually four to six, each of which tests something different.|interview loop,interview loops
+55|interview loop|All the interviews that one company gives one candidate, usually four to six. Each is there to find out something different, so preparing for one of them doesn't prepare you for the rest.|interview loop,interview loops
+55|scorecard|The form that an interviewer fills in afterwards, with a line for each thing that they were asked to find out. If you didn't say it, there's nothing to write on that line.|scorecard,scorecards
+55|debrief|The meeting where your interviewers compare what they wrote down, and decide. You aren't in the room, so only what's on paper can speak for you.|debrief,debriefs
 56|design round|An interview where you design a system out loud, in 45 minutes to an hour. They want to see what you ask, what you choose, and what you think will break.|design round,design rounds
 56|envelope sum|A rough calculation that fits on the back of an envelope. In a minute it tells you whether you need three servers or three hundred.|envelope sum,envelope sums
 57|pre-filtering|Leaving out the documents that this user may not see before you search, and not after. The model can't leak what it never got.|pre-filtering
