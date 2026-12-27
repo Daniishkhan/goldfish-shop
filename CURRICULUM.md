@@ -293,14 +293,15 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Out loud:** How do you design an approval that may take three days? How do you know that the people who approve are looking?
 - **In the wild:** `interrupt()` and `Command(resume=...)`. LangGraph's own docs warn that the whole node starts again, and say to check prices and stock afresh after a long wait. Temporal, Step Functions, the OpenAI Agents SDK and the Claude Agent SDK each have their own way.
 
-### 28. Fork the history
+### 28. Fork the history, not the world
 *Time travel, forks and subgraphs.*
-- **Opener:** An agent goes wrong at step 45 of 50. To test a fix, you run all 50 steps again, and this time it goes wrong at step 12 instead.
-- **Primitive:** The history as a tree. A fork is a new checkpoint with an old one as its parent. A subgraph is a node with a graph in it, and checkpoints of its own.
-- **Sum:** Try 8 different endings to a 50-step run. From the beginning: 400 steps. From a checkpoint at step 45: 90, with the first run included.
-- **Exercises:** 1. Fork at a different step, and compare the bills. 2. Find the bug: the fork overwrites the original run. 3. Build `fork(thread, step, change)`.
-- **Out loud:** What's time travel good for, apart from debugging? What can't you take back by going back?
-- **In the wild:** `get_state_history` and `update_state`, which adds a new checkpoint and leaves the old ones where they were.
+- **Opener:** An agent plans a factory's spare parts in 50 steps, and orders 480 pumps where the plant needs 40. An engineer goes back to the step that went wrong, fixes the prompt and runs on from there. The new run says that 40 were ordered, and every check is green. On Tuesday, 480 pumps arrive.
+- **Primitive:** The history as a tree. A fork is a new checkpoint with an old one as its parent, in a thread of its own. A search by halves for the step that made the mistake. A subgraph as a step with checkpoints of its own. The hole: the state goes back and the world doesn't, so an old idempotency key makes the fork believe in an order that was never placed, and a new one places a second. A gate that lets a fork look and not touch.
+- **Sum:** Try 8 more endings to a 50-step run. From the beginning: 400 steps. From the checkpoint after step 45: 40. But the wrong number was written down at step 31, so all 8 order 480 pumps instead of 40. If each fork has a key of its own, that's 4,320 pumps with the first order, at $900 each: $3.9 million.
+- **Exercises:** 1. Pick the step to fork from. 2. Find the bug: a fork changes the run that it came from. 3. Fill in the search for the first bad checkpoint. 4. Fill in the gate that keeps a fork away from real systems. 5. Fix the pull request behind the "Try a fix" button. 6. Build `fork`, `history` and `switch_over` on SQLite.
+- **Out loud:** Our agents write to real systems, and an engineer should be able to go back and try a fix: how would you design that? What can't you take back by going back?
+- **In the wild:** LangGraph's `get_state_history` and `update_state`, which adds a new checkpoint and leaves the old ones where they were. In the same thread, the newest branch is then the one that the next caller gets. Temporal's reset ends the old run. The Claude Agent SDK forks the conversation and not the files.
+- **Paper:** *ACRFence* (Zheng et al., 2026): an agent that's set back to a checkpoint makes up a new ID for its payment, so a pretend bank pays twice. It happened in 10 runs out of 10.
 
 ### 29. Your runner beside LangGraph
 *What maps, what it adds, and when a graph is the wrong shape.*
@@ -631,6 +632,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 22 | *Defeating Prompt Injections by Design* (Debenedetti et al., 2025) | Plan before any hostile text is read, and track where each value came from. 77% of tasks solved, against 84% without protection. **Proposed** |
 | 23 | *Conflict-free Replicated Data Types* (Preguiça, Baquero and Shapiro, 2018) | Copies that have had the same updates end up the same, without asking each other. **Proposed** |
 | 25 | *Pregel* (Malewicz et al., 2010) | Super-steps and message passing: the model underneath LangGraph |
+| 28 | *ACRFence* (Zheng et al., 2026) | Set an agent back to a checkpoint and it does the same thing again under a new ID, so the other side can't tell that it's a repeat. **Proposed** |
 | 36 | *Sagas* (Garcia-Molina and Salem, 1987) | A long job undone in reverse, one explicit step at a time |
 | 39 | *Leases* (Gray and Cheriton, 1989) | Permission that expires by itself. **Proposed** |
 | 40 | *Building Effective Agents* (Anthropic, 2024, essay) | Workflows against agents, and the simplest thing that works |

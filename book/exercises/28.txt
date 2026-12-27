@@ -1,0 +1,551 @@
+@ number 5m | Where would you go back to?
+An agent works out what a company owes a supplier, in 40 steps. It should have paid 1,200 yen, and it was about to pay 1,200 dollars. Below is what its state said after some of the steps. The new prompt keeps the currency with every amount, but it only helps in steps that run again.
+
+Set `FORK_AFTER` so that the amount comes out right, with as few steps as possible.
+```
+-|FORK_AFTER = 36  # <- change this number
++|FORK_AFTER = 17  # <- change this number
+
+history = {
+    5: "supplier: Hoshi Tools",
+    17: "supplier: Hoshi Tools. invoice: found",
+    18: "supplier: Hoshi Tools. invoice: found. amount: 1,200",
+    33: "the same, and the budget is checked",
+    36: "the same, and it's ready to pay",
+}
+for step, state in history.items():
+    print(f"after step {step}: {state}")
+//////
+READS_THE_AMOUNT = 18  # the step that writes the amount down
+pays = "1,200 yen" if FORK_AFTER < READS_THE_AMOUNT else "1,200 dollars"
+print(f"\nThe fork runs {40 - FORK_AFTER} steps again, and it wants to pay {pays}.")
+check("what it wants to pay", pays, "1,200 yen")
+check("steps that run again", 40 - FORK_AFTER, 23)
+```
+hint: Look for the first state in which the amount has no currency. The step that wrote it has to run again.
+done: You go back to just before the mistake was made, and not to where you noticed it. The steps before that are right, so you keep them.
+@ bug 10m | The fork that changed the past
+These checkpoints are kept in memory, one state for each step. `fork` starts from an old one with a change, and `run` goes on from there. The fork comes out right. But afterwards, July's own checkpoints have the fork's notes in them.
+
+Fix `fork`, so that whatever a fork does, the states in `history` and the `change` that it was given stay as they were.
+```
++|import copy
++|
++|
+def fork(history: list[dict], step: int, change: dict) -> dict:
+-|    state = dict(history[step])  # a copy, to be safe
+-|    state.update(change)
+-|    return state
++|    return copy.deepcopy(history[step] | change)
+//////
+def run(state, notes):
+    """Goes on from a state. The steps of this agent change the state in place."""
+    for note in notes:
+        state["notes"].append(note)
+        state["count"]["steps"] += 1
+    return state
+
+
+def july():
+    return [
+        {"prompt": "v1", "notes": [], "count": {"steps": 0}},
+        {"prompt": "v1", "notes": ["480 pumps"], "count": {"steps": 1}},
+        {"prompt": "v1", "notes": ["480 pumps", "in stock: 0"], "count": {"steps": 2}},
+    ]
+
+
+history = july()
+first = run(fork(history, 1, {"prompt": "v2"}), ["480 a year", "so 40"])
+check("the fork's prompt", first["prompt"], "v2")
+check("the fork's notes", first["notes"], ["480 pumps", "480 a year", "so 40"])
+check("the fork has counted", first["count"], {"steps": 3})
+check("July's checkpoints are as they were", history, july())
+
+second = run(fork(history, 1, {"prompt": "v3"}), ["ask a person"])
+check("a second fork doesn't see the first one's notes", second["notes"], ["480 pumps", "ask a person"])
+check("and the first one doesn't see the second's", first["notes"], ["480 pumps", "480 a year", "so 40"])
+
+change = {"notes": ["480 pumps a year"]}
+for _ in range(2):
+    third = run(fork(history, 2, change), ["so 40"])
+check("two forks with the same change", third["notes"], ["480 pumps a year", "so 40"])
+check("the change is as it was", change, {"notes": ["480 pumps a year"]})
+check("and so is July", history, july())
+```
+hint: `dict(state)` makes a new outer dict. What about the list inside it? Then ask the same about the list in `change`.
+done: A copy of the outer dict still shares every list inside it. Copy all of it, or keep states as text in a database, where a fork can't reach them.
+@ fill 15m | The first bad checkpoint
+Write `first_bad(history, is_wrong)`. `history` is a list of states, oldest first, and it has at least one in it. `is_wrong(state)` says whether a state is wrong. Once a state is wrong, all the later ones are too.
+
+Return the position of the first wrong one in the list, or `None` if none of them is wrong. It may be the very first.
+
+A person has to look each time that you call `is_wrong`, so call it as few times as you can: at most 8 times for 100 states.
+```
+def first_bad(history, is_wrong):
+-|    return None  # <- write this part
++|    low, high = 0, len(history)  # the answer is in low..high
++|    while low < high:
++|        middle = (low + high) // 2
++|        if is_wrong(history[middle]):
++|            high = middle
++|        else:
++|            low = middle + 1
++|    return low if low < len(history) else None
+//////
+def search(size, bad_from):
+    """Makes a history that goes wrong at one place. Returns the answer, and how many looks it took."""
+    looks = []
+
+    def is_wrong(state):
+        looks.append(state["step"])
+        return state["note"] == "480 pumps"
+
+    history = [{"step": 1000 + n, "note": "480 pumps" if n >= bad_from else ""} for n in range(size)]
+    return first_bad(history, is_wrong), len(looks)
+
+
+check("July, with 51 states", search(51, 31)[0], 31)
+check("it went wrong at the last one", search(51, 50)[0], 50)
+check("it was wrong from the start", search(51, 0)[0], 0)
+check("it never went wrong", search(51, 51)[0], None)
+check("one state, and it's wrong", search(1, 0)[0], 0)
+check("one state, and it's fine", search(1, 1)[0], None)
+wrong = [(size, bad) for size in range(1, 40) for bad in range(size + 1) if search(size, bad)[0] != (bad if bad < size else None)]
+check("every place in every short history: these came out wrong", wrong[:3], [])
+most = max(search(100, bad)[1] for bad in range(101))
+check(f"the most looks for 100 states was {most}, and 8 is plenty", most <= 8, True)
+```
+hint: Keep two positions, with the answer always between them. Look at the middle, and move one of them. If nothing is wrong, the answer is one past the end of the list.
+done: Seven looks for 100 states, and ten for 1,000. It only works for a mistake that stays in the state, so check that first.
+@ fill 20m | A gate for the forks
+Every tool call of a fork goes through `gate`. Write it, so that a fork can look and not touch:
+
+- If the first run made the same call (the same `tool` with the same `args`), return what it got then. `recorded[(tool, args)]` is a list of its answers, oldest first, because it may have asked more than once. Give each answer once, in order, and take it out of the list. When the list is empty, go on as if the call had never been recorded.
+- If `KINDS` says that the tool is a `"read"`, call the real one, `tools[tool](args)`, and return its answer.
+- Anything else isn't sent. Add `(tool, args)` to the list `wanted`, and return `"pretend"`. That goes for a tool that isn't in `KINDS` too.
+```
+KINDS = {"stock": "read", "price": "read", "order": "write"}
+
+
+def gate(tool, args, tools, recorded, wanted):
+-|    return tools[tool](args)  # <- change this part
++|    if recorded.get((tool, args)):
++|        return recorded[tool, args].pop(0)
++|    if KINDS.get(tool) == "read":
++|        return tools[tool](args)
++|    wanted.append((tool, args))
++|    return "pretend"
+//////
+outside = []  # every call that reached a real system
+
+
+def real(name, answer):
+    def tool(args):
+        outside.append((name, args))
+        return answer
+    return tool
+
+
+tools = {"stock": real("stock", 3), "price": real("price", 900), "order": real("order", "accepted"), "text_planner": real("text_planner", "sent")}
+recorded = {("stock", "pumps"): [0, 480], ("order", "480 pumps"): ["accepted"], ("price", "bolts"): [None]}
+wanted = []
+
+
+def call(tool, args):
+    return gate(tool, args, tools, recorded, wanted)
+
+
+check("the first time July asked for the stock", call("stock", "pumps"), 0)
+check("the second time", call("stock", "pumps"), 480)
+check("nothing has reached a real system yet", outside, [])
+check("the third time, which July never asked", call("stock", "pumps"), 3)
+check("a price that July never asked for", call("price", "pumps"), 900)
+check("two reads went through", outside, [("stock", "pumps"), ("price", "pumps")])
+check("July was told that this price is missing (None)", call("price", "bolts"), None)
+check("July's own order gets July's answer", call("order", "480 pumps"), "accepted")
+check("and isn't on the list of what the fork wanted", wanted, [])
+check("the fork's order", call("order", "40 pumps"), "pretend")
+check("July's order again, a second time", call("order", "480 pumps"), "pretend")
+check("a tool that KINDS doesn't know", call("text_planner", "Hello"), "pretend")
+check("what the fork wanted", wanted, [("order", "40 pumps"), ("order", "480 pumps"), ("text_planner", "Hello")])
+check("and still only two reads went through", outside, [("stock", "pumps"), ("price", "pumps")])
+```
+hint: Take the three rules in order, and return from each. An answer can be `0` or `None`, so ask whether there's anything in the list, and not whether the answer is true.
+done: The last rule has no condition. A tool that everyone forgot to list costs you a pretend message, and not a real one.
+@ bug 30m | Fix the pull request
+This is the function behind the "Try a fix" button, from "Read this code". Fix its five faults.
+
+It now takes `tries` as well, and returns two counts: how many tries came out right with the change, and how many without it. For example: `{"changed": 8, "unchanged": 4}`. Each try is a fork:
+
+- It starts from the checkpoint after `step` in the run's own history.
+- It gets a thread of its own. Its first row is the old state with the change in it, at the same `step`, and its parent is the old checkpoint. That goes for a try without a change too.
+- Every step after that is saved in the fork's thread, with the row before it as its parent.
+- Its tools only pretend. (To keep this short, `Pretend` looks up today's stock. A real one would also give July's answers, like the gate in 28.4.)
+
+The helpers are ready, below the line. Read what they say about themselves first: `load`, `save`, `line`, `new_thread` and `Pretend`. `do_step(n, state, tools, key)` runs one step and returns the new state.
+```
+-|import json
+-|import uuid
+-|
+-|
+-|def try_fix(db, tools, thread, step, change, ok):
+-|    # go back to the checkpoint after that step
+-|    row = db.execute(
+-|        """SELECT id, state FROM checkpoints
+-|           WHERE thread = ? AND step = ?
+-|           ORDER BY id DESC LIMIT 1""",
+-|        (thread, step)).fetchone()
+-|    state = json.loads(row[1])
+-|    state.update(change)
+-|    for n in range(step + 1, LAST + 1):
+-|        # a new key, or it's refused as a duplicate
+-|        key = f"{thread}-{n}-{uuid.uuid4()}"
+-|        state = do_step(n, state, tools, key)
+-|        db.execute(
+-|            """INSERT INTO checkpoints (thread, step, state)
+-|               VALUES (?, ?, ?)""",
+-|            (thread, n, json.dumps(state)))
+-|    return "fixed" if ok(state) else "not fixed"
++|def one_try(db, tools, thread, start, step, change):
++|    mine = new_thread(db, thread)
++|    state = load(db, start) | change
++|    parent = save(db, mine, start, step, state)
++|    pretend = Pretend(tools)
++|    for n in range(step + 1, LAST + 1):
++|        state = do_step(n, state, pretend, key=f"{mine}-{n}")
++|        parent = save(db, mine, parent, n, state)
++|    return state
++|
++|
++|def try_fix(db, tools, thread, step, change, ok, tries=8):
++|    start = dict(line(db, thread))[step]
++|    right = {"changed": 0, "unchanged": 0}
++|    for name, edit in (("changed", change), ("unchanged", {})):
++|        for _ in range(tries):
++|            end = one_try(db, tools, thread, start, step, edit)
++|            right[name] += bool(ok(end))
++|    return right
+//////
+import inspect
+import json
+import sqlite3
+
+LAST = 10  # this agent has ten steps
+
+# ---- The helpers ----
+
+
+def load(db, id):
+    """The state of one checkpoint, as a fresh copy."""
+    return json.loads(db.execute("SELECT state FROM checkpoints WHERE id = ?", (id,)).fetchone()[0])
+
+
+def save(db, thread, parent, step, state):
+    """Adds a checkpoint, and returns its id."""
+    return db.execute(
+        "INSERT INTO checkpoints (thread, parent, step, state) VALUES (?, ?, ?, ?) RETURNING id",
+        (thread, parent, step, json.dumps(state))).fetchone()[0]
+
+
+def line(db, thread):
+    """The run's own history, as a list of (step, id), oldest first.
+
+    It starts at the thread's newest checkpoint and follows the parents, into another thread if the run is a fork.
+    """
+    return db.execute(
+        """WITH RECURSIVE line AS (
+             SELECT * FROM (SELECT id, parent, step FROM checkpoints WHERE thread = ? ORDER BY id DESC LIMIT 1)
+             UNION ALL
+             SELECT c.id, c.parent, c.step FROM checkpoints c JOIN line ON c.id = line.parent)
+           SELECT step, id FROM line ORDER BY id""", (thread,)).fetchall()
+
+
+def new_thread(db, thread):
+    """A name that no thread has yet, like "july-try-3"."""
+    names = {name for (name,) in db.execute("SELECT DISTINCT thread FROM checkpoints")}
+    n = 1
+    while f"{thread}-try-{n}" in names:
+        n += 1
+    return f"{thread}-try-{n}"
+
+
+class Pretend:
+    """The same tools for a fork. It looks things up for real, and sends nothing."""
+
+    def __init__(self, tools):
+        self.tools, self.wanted = tools, []
+
+    def stock(self, part):
+        return self.tools.stock(part)
+
+    def order(self, count, key):
+        self.wanted.append(count)
+        return "pretend"
+
+
+# ---- The agent, and the systems around it ----
+class Tools:
+    def __init__(self):
+        self.orders, self.looks = [], 0
+
+    def stock(self, part):
+        self.looks += 1
+        return 0
+
+    def order(self, count, key):
+        self.orders.append(count)
+        return "accepted"
+
+
+rolls = {"v1": [], "v2": []}  # how the dice fall for each prompt: True keeps the unit
+
+
+def do_step(n, state, tools, key):
+    if n == 4:
+        dice = rolls[state["prompt"]]
+        keeps = dice.pop(0) if dice else False
+        return state | {"note": "480 pumps a year" if keeps else "480 pumps"}
+    if n == 6:
+        return state | {"stock": tools.stock("pumps")}
+    if n == 7:
+        return state | {"pumps": (40 if "a year" in state["note"] else 480) - state["stock"]}
+    if n == 8:
+        return state | {"answer": tools.order(state["pumps"], key)}
+    return state
+
+
+def ok(state):
+    return state["pumps"] == 40
+
+
+def everything(db, where="1"):
+    return db.execute(f"SELECT id, parent, thread, step, state FROM checkpoints WHERE {where} ORDER BY id").fetchall()
+
+
+def july():
+    """A run that went wrong, a job that goes on in the same database, and the tools."""
+    db = sqlite3.connect(":memory:", isolation_level=None)
+    db.execute("CREATE TABLE checkpoints (id INTEGER PRIMARY KEY, parent INTEGER, thread TEXT, step INTEGER, state TEXT)")
+    save(db, "june", None, 0, {"prompt": "v1", "note": "", "pumps": 0})
+    rolls["v1"][:], rolls["v2"][:] = [], []
+    state, parent, tools = {"prompt": "v1", "note": "", "pumps": 0}, None, Tools()
+    for n in range(LAST + 1):
+        state = do_step(n, state, tools, f"july-{n}")
+        parent = save(db, "july", parent, n, state)
+    return db, tools
+
+
+check("try_fix can be told how many tries", "tries" in inspect.signature(try_fix).parameters, True)
+
+db, tools = july()
+before = everything(db)
+rolls["v2"][:] = [True, True, False, True]
+rolls["v1"][:] = [False, True, False, False]
+got = try_fix(db, tools, "july", 3, {"prompt": "v2"}, ok, tries=4)
+check("four tries with the change, and four without", got, {"changed": 3, "unchanged": 1})
+check("orders that reached the supplier, July's own included", tools.orders, [480])
+check("each try looked at the real stock, and so did July", tools.looks, 9)
+check("the old checkpoints are as they were", everything(db)[: len(before)], before)
+check("nothing new is in July's thread", len(everything(db, "thread = 'july'")), LAST + 1)
+
+new = everything(db)[len(before):]
+threads = list(dict.fromkeys(row[2] for row in new))
+check("eight tries, eight new threads", len(threads), 8)
+after_3 = dict(line(db, "july"))[3]
+firsts = [next(row for row in new if row[2] == name) for name in threads]
+check("each one's parent is July's checkpoint after step 3", {row[1] for row in firsts}, {after_3})
+check("and its first row is at step", {row[3] for row in firsts}, {3})
+prompts = [json.loads(row[4])["prompt"] for row in firsts]
+check("the first rows show which tries had the change", sorted(prompts), ["v1"] * 4 + ["v2"] * 4)
+check("the old wrong note isn't in them yet", {json.loads(row[4])["note"] for row in firsts}, {""})
+full = [[step for step, _ in line(db, name)] for name in threads]
+check("each history can be followed back to the start", full, [[0, 1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10]] * 8)
+ends = [json.loads(everything(db, f"thread = '{name}'")[-1][4])["pumps"] for name in threads]
+check("and the last rows hold what each try decided", sorted(ends), [40] * 4 + [480] * 4)
+
+# The button again, for the same step
+try_fix(db, tools, "july", 3, {"prompt": "v2"}, ok, tries=1)
+again = everything(db, "step = 3")[-2:]
+check("a second press starts from July again, and not from a try", [row[1] for row in again], [after_3, after_3])
+
+rolls["v2"][:] = [False, True]  # and once more, from one step earlier
+got = try_fix(db, tools, "july", 2, {"prompt": "v2"}, ok, tries=2)
+check("a fix from step 2", got, {"changed": 1, "unchanged": 0})
+check("still nothing sent", tools.orders, [480])
+
+fork = threads[prompts.index("v2")]  # and now a fork of a fork
+rolls["v1"][:], rolls["v2"][:] = [True] * 4, [False] * 4
+got = try_fix(db, tools, fork, 2, {"prompt": "v1"}, ok, tries=2)
+check("a fork of a fork, from a step that it shares with July", got, {"changed": 2, "unchanged": 2})
+rolls["v2"][:] = [False, False]
+got = try_fix(db, tools, fork, 5, {"note": "480 pumps a year"}, ok, tries=1)
+check("the same, from a step of its own", got["changed"], 1)
+
+db, tools = july()  # the default number of tries
+rolls["v2"][:] = [True] * 20
+got = try_fix(db, tools, "july", 3, {"prompt": "v2"}, ok)
+check("without a number, it's eight of each", got, {"changed": 8, "unchanged": 0})
+```
+hint: Write one try first, as a function of its own: a new thread, the first row, pretend tools, the loop. Then call it `tries` times with the change and `tries` times with `{}`. For the start, `dict(line(db, thread))` gives you the ID for each step.
+done: Three things keep a fork safe: a thread of its own, a parent, and tools that pretend. The second count is what makes the first one mean something.
+@ build 40m | Fork, history, and the switch
+Build the three functions on SQLite. `checkpoints` has the columns `id`, `parent`, `thread`, `step`, `state` (as JSON) and `sent`. `sent` is 1 if that step did something in the outside world, and 0 if it didn't. `jobs` has `job` and `thread`: which thread a job is in. IDs only ever go up.
+
+- `history(db, thread)` returns the run as a list of `(step, id)`, oldest first. It starts from the thread's newest checkpoint and follows the parents, through other threads if it has to. A thread that doesn't exist has an empty history.
+- `fork(db, thread, step, change, new)` finds the checkpoint after `step` in that thread's history. If a step is in it twice, because the run is itself a fork, take the later one. It adds a row to the thread `new`: the same step, the old state with `change` in it, `sent` 0, and the old checkpoint as its parent. It returns the new row's ID. If `new` has any checkpoints already, or the step isn't in the history, it raises a `ValueError` and adds nothing.
+- `switch_over(db, job, new)` points the job at the thread `new`, but only if the job's present run has sent nothing since the place where the two histories part. It returns `True` if it did, and `False` if it changed nothing. If the two have no checkpoint in common, it's `False` as well.
+```
+import json
+
+
+def history(db, thread):
+-|    return []  # <- write this part
++|    return db.execute(
++|        """WITH RECURSIVE line AS (
++|             SELECT * FROM (
++|               SELECT id, parent, step FROM checkpoints
++|               WHERE thread = ? ORDER BY id DESC LIMIT 1)
++|             UNION ALL
++|             SELECT c.id, c.parent, c.step
++|             FROM checkpoints c JOIN line ON c.id = line.parent)
++|           SELECT step, id FROM line ORDER BY id""",
++|        (thread,)).fetchall()
+
+
+def fork(db, thread, step, change, new):
+-|    return None  # <- write this part
++|    ids = dict(history(db, thread))  # a later id wins
++|    if step not in ids or history(db, new):
++|        raise ValueError(f"can't fork {thread} at {step}")
++|    (state,) = db.execute(
++|        "SELECT state FROM checkpoints WHERE id = ?",
++|        (ids[step],)).fetchone()
++|    return db.execute(
++|        """INSERT INTO checkpoints
++|             (parent, thread, step, state, sent)
++|           VALUES (?, ?, ?, ?, 0) RETURNING id""",
++|        (ids[step], new, step,
++|         json.dumps(json.loads(state) | change))).fetchone()[0]
+
+
+def switch_over(db, job, new):
+-|    return False  # <- write this part
++|    (old,) = db.execute(
++|        "SELECT thread FROM jobs WHERE job = ?",
++|        (job,)).fetchone()
++|    theirs = {id for _, id in history(db, new)}
++|    ours = [id for _, id in history(db, old)]
++|    if not theirs & set(ours):
++|        return False
++|    for id in ours:
++|        if id not in theirs and db.execute(
++|                "SELECT sent FROM checkpoints WHERE id = ?",
++|                (id,)).fetchone()[0]:
++|            return False
++|    db.execute("UPDATE jobs SET thread = ? WHERE job = ?",
++|               (new, job))
++|    return True
+//////
+import sqlite3
+
+
+def add(db, thread, parent, step, state, sent=0):
+    return db.execute(
+        "INSERT INTO checkpoints (thread, parent, step, state, sent) VALUES (?, ?, ?, ?, ?) RETURNING id",
+        (thread, parent, step, json.dumps(state), sent)).fetchone()[0]
+
+
+def go_on(db, thread, steps, sends=()):
+    """Runs a thread on from its newest checkpoint."""
+    for step in steps:
+        parent, state = db.execute("SELECT id, state FROM checkpoints WHERE thread = ? ORDER BY id DESC LIMIT 1", (thread,)).fetchone()
+        add(db, thread, parent, step, json.loads(state) | {"last": step}, int(step in sends))
+
+
+def start(sends=()):
+    """Two jobs in one database. July's checkpoints are 2 to 7, for steps 0 to 5."""
+    db = sqlite3.connect(":memory:", isolation_level=None)
+    db.execute("CREATE TABLE checkpoints (id INTEGER PRIMARY KEY, parent INTEGER, thread TEXT, step INTEGER, state TEXT, sent INTEGER)")
+    db.execute("CREATE TABLE jobs (job TEXT PRIMARY KEY, thread TEXT)")
+    db.executemany("INSERT INTO jobs VALUES (?, ?)", [("June", "june"), ("July", "july")])
+    add(db, "june", None, 0, {"prompt": "v1", "part": "bolts"})
+    add(db, "july", None, 0, {"prompt": "v1", "part": "pumps"})
+    go_on(db, "july", range(1, 6), sends)
+    return db
+
+
+def row(db, id):
+    return db.execute("SELECT parent, thread, step, state, sent FROM checkpoints WHERE id = ?", (id,)).fetchone()
+
+
+def count(db):
+    return db.execute("SELECT COUNT(*) FROM checkpoints").fetchone()[0]
+
+
+def refused(db, *what):
+    try:
+        fork(db, *what)
+    except ValueError:
+        return True
+    return False
+
+
+def thread_of(db, job):
+    return db.execute("SELECT thread FROM jobs WHERE job = ?", (job,)).fetchone()[0]
+
+
+JULY = [(0, 2), (1, 3), (2, 4), (3, 5), (4, 6), (5, 7)]
+db = start(sends=[4])
+check("July's history", history(db, "july"), JULY)
+check("a thread that doesn't exist", history(db, "august"), [])
+
+a = fork(db, "july", 3, {"prompt": "v2"}, "test-a")
+check("the fork's first row has the id", a, 8)
+parent, thread, step, state, sent = row(db, a)
+check("its parent, thread, step and sent", (parent, thread, step, sent), (5, "test-a", 3, 0))
+check("its state", json.loads(state), {"prompt": "v2", "part": "pumps", "last": 3})
+check("July's row is as it was", json.loads(row(db, 5)[3]), {"prompt": "v1", "part": "pumps", "last": 3})
+
+go_on(db, "test-a", [4, 5])
+check("July's history hasn't changed", history(db, "july"), JULY)
+check("the fork's goes back into July's", history(db, "test-a"), [(0, 2), (1, 3), (2, 4), (3, 5), (3, 8), (4, 9), (5, 10)])
+
+b = fork(db, "test-a", 3, {"part": "filters"}, "test-b")
+check("a fork of the fork, from step 3: the later one is its parent", row(db, b)[0], 8)
+check("and it has both changes", json.loads(row(db, b)[3]), {"prompt": "v2", "part": "filters", "last": 3})
+c = fork(db, "test-a", 1, {}, "test-c")
+check("another, from a step in July's thread", row(db, c)[:3], (3, "test-c", 1))
+check("a fork of a step that sent something hasn't sent anything itself", row(db, fork(db, "july", 4, {}, "test-d"))[4], 0)
+
+rows = count(db)
+check("a name that's in use is refused", refused(db, "july", 2, {}, "test-a"), True)
+check("and so is the run's own name", refused(db, "july", 2, {}, "july"), True)
+check("a step that isn't there is refused", refused(db, "july", 9, {}, "test-e"), True)
+check("and a thread that isn't there", refused(db, "august", 0, {}, "test-e"), True)
+check("refusing adds nothing", count(db), rows)
+
+check("July sent something at step 4, after the fork", switch_over(db, "July", "test-a"), False)
+check("so the job stays where it was", thread_of(db, "July"), "july")
+check("the same for a fork of the fork", switch_over(db, "July", "test-b"), False)
+check("a thread from another job", switch_over(db, "June", "test-a"), False)
+check("June stays too", thread_of(db, "June"), "june")
+check("a thread that doesn't exist", switch_over(db, "July", "august"), False)
+
+db = start(sends=[2])
+fork(db, "july", 3, {"prompt": "v2"}, "late")
+go_on(db, "late", [4, 5], sends=[4])
+check("July sent something, but before the fork", switch_over(db, "July", "late"), True)
+check("so the job is in the fork's thread now", thread_of(db, "July"), "late")
+check("and June isn't", thread_of(db, "June"), "june")
+fork(db, "late", 3, {"prompt": "v3"}, "later")
+check("now the present run is the fork, and it has sent something at step 4", switch_over(db, "July", "later"), False)
+check("so the job stays there", thread_of(db, "July"), "late")
+fork(db, "late", 4, {"prompt": "v3"}, "last")
+check("a fork from after that is fine", switch_over(db, "July", "last"), True)
+
+db = start(sends=[2])
+fork(db, "july", 2, {"prompt": "v2"}, "same")
+check("the step that sent something is the one they share", switch_over(db, "July", "same"), True)
+```
+hint: For `history`, start with the thread's newest row and join each row to its parent with `WITH RECURSIVE`, or use a loop. For `switch_over`, take both histories. Which IDs are in the job's run and not in the fork's? Did any of those send something?
+done: A fork is one row with an old parent. The hard question is what the old run has done since, and only you can write that down, when it happens.

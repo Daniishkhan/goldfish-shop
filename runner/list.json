@@ -1560,6 +1560,78 @@
     "made": "b7c88155524e1be2"
   },
   {
+    "id": "28.1",
+    "chapter": "28. Fork the history, not the world",
+    "title": "Where would you go back to?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/28_fork_the_history_not_the_world/1_where_would_you_go_back_to.py",
+    "solution": "solutions/28_fork_the_history_not_the_world/1_where_would_you_go_back_to.py",
+    "hint": "Look for the first state in which the amount has no currency. The step that wrote it has to run again.",
+    "done": "You go back to just before the mistake was made, and not to where you noticed it. The steps before that are right, so you keep them.",
+    "made": "60d57ceb806fda88"
+  },
+  {
+    "id": "28.2",
+    "chapter": "28. Fork the history, not the world",
+    "title": "The fork that changed the past",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/28_fork_the_history_not_the_world/2_the_fork_that_changed_the_past.py",
+    "solution": "solutions/28_fork_the_history_not_the_world/2_the_fork_that_changed_the_past.py",
+    "hint": "`dict(state)` makes a new outer dict. What about the list inside it? Then ask the same about the list in `change`.",
+    "done": "A copy of the outer dict still shares every list inside it. Copy all of it, or keep states as text in a database, where a fork can't reach them.",
+    "made": "cb8b95bfd80896ca"
+  },
+  {
+    "id": "28.3",
+    "chapter": "28. Fork the history, not the world",
+    "title": "The first bad checkpoint",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/28_fork_the_history_not_the_world/3_the_first_bad_checkpoint.py",
+    "solution": "solutions/28_fork_the_history_not_the_world/3_the_first_bad_checkpoint.py",
+    "hint": "Keep two positions, with the answer always between them. Look at the middle, and move one of them. If nothing is wrong, the answer is one past the end of the list.",
+    "done": "Seven looks for 100 states, and ten for 1,000. It only works for a mistake that stays in the state, so check that first.",
+    "made": "01f909ad1fc814bc"
+  },
+  {
+    "id": "28.4",
+    "chapter": "28. Fork the history, not the world",
+    "title": "A gate for the forks",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/28_fork_the_history_not_the_world/4_a_gate_for_the_forks.py",
+    "solution": "solutions/28_fork_the_history_not_the_world/4_a_gate_for_the_forks.py",
+    "hint": "Take the three rules in order, and return from each. An answer can be `0` or `None`, so ask whether there's anything in the list, and not whether the answer is true.",
+    "done": "The last rule has no condition. A tool that everyone forgot to list costs you a pretend message, and not a real one.",
+    "made": "f00e3a74735539c7"
+  },
+  {
+    "id": "28.5",
+    "chapter": "28. Fork the history, not the world",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/28_fork_the_history_not_the_world/5_fix_the_pull_request.py",
+    "solution": "solutions/28_fork_the_history_not_the_world/5_fix_the_pull_request.py",
+    "hint": "Write one try first, as a function of its own: a new thread, the first row, pretend tools, the loop. Then call it `tries` times with the change and `tries` times with `{}`. For the start, `dict(line(db, thread))` gives you the ID for each step.",
+    "done": "Three things keep a fork safe: a thread of its own, a parent, and tools that pretend. The second count is what makes the first one mean something.",
+    "made": "0e2d02d0f9834ccb"
+  },
+  {
+    "id": "28.6",
+    "chapter": "28. Fork the history, not the world",
+    "title": "Fork, history, and the switch",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/28_fork_the_history_not_the_world/6_fork_history_and_the_switch.py",
+    "solution": "solutions/28_fork_the_history_not_the_world/6_fork_history_and_the_switch.py",
+    "hint": "For `history`, start with the thread's newest row and join each row to its parent with `WITH RECURSIVE`, or use a loop. For `switch_over`, take both histories. Which IDs are in the job's run and not in the fork's? Did any of those send something?",
+    "done": "A fork is one row with an old parent. The hard question is what the old run has done since, and only you can write that down, when it happens.",
+    "made": "1aafb0cf7c9b790d"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",
