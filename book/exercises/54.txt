@@ -1,0 +1,431 @@
+@ number 5m | How sure is sure enough?
+A small model has sorted 1,000 marked tickets, and said how sure it was of each. They're in groups here: how many tickets there were at each level, and how many of those each model gets right.
+
+At the moment every ticket stays with the small model. Set `SURE_ENOUGH` so that at least 95% of all the tickets come out right, and a million of them cost at most $5,000.
+```
+-|SURE_ENOUGH = 0.0  # <- change this number
++|SURE_ENOUGH = 0.9  # <- change this number
+
+# how sure: (tickets, right by the small one, by the big one)
+levels = {
+    0.99: (500, 494, 478),
+    0.95: (180, 172, 171),
+    0.90: (120, 108, 113),
+    0.80: (80, 60, 74),
+    0.60: (70, 38, 62),
+    0.40: (50, 15, 43),
+}
+
+up = right = 0
+for sure, (tickets, small_right, big_right) in levels.items():
+    if sure < SURE_ENOUGH:
+        up += tickets
+        right += big_right
+    else:
+        right += small_right
+
+bill = 1_000 + 20_000 * up / 1_000
+print(f"{up / 1_000:.0%} passed up, {right / 1_000:.1%} right,",
+      f"${bill:,.0f} for a million")
+//////
+check("at least 95% come out right", right >= 950, True)
+check("a million tickets cost at most $5,000", bill <= 5_000, True)
+```
+hint: Start from the bottom of the list. Which groups does the big model sort much better than the small one? Each time you pass one more group up, look at what it adds to both numbers.
+done: Passing up the unsure fifth gives you more right answers than either model alone. Passing up more would cost a lot and win very little, because on tickets that the small model is sure of, the big one is hardly better.
+@ bug 15m | The test that it had already read
+`split` deals tickets out at random, so a customer who wrote twice can be on both sides. Fix it. It returns two lists, `(training, test)`.
+
+- All of a customer's tickets are on the same side.
+- About one *customer* in ten is in the test. Anything from 5% to 20% is fine.
+- A customer stays on the same side when you run it again with next month's tickets added, or with the tickets in another order.
+- Some messages are word for word the same from different customers. If a training ticket has the same text as a test ticket, leave it out of the training list. Capitals and extra spaces don't make a text different.
+- Every ticket of a test customer stays in the test, and nothing else is left out.
+
+A ticket looks like this: `{"customer": 4031, "text": "Where is it?"}`. Customers are numbered one after the other.
+```
+-|import random
+-|
+-|
++|def tidy(text):
++|    return " ".join(text.lower().split())
++|
++|
+def split(tickets):
+-|    tickets = list(tickets)
+-|    random.Random(1).shuffle(tickets)
+-|    cut = len(tickets) // 10
+-|    return tickets[cut:], tickets[:cut]
++|    test = [t for t in tickets if t["customer"] % 10 == 0]
++|    seen = {tidy(t["text"]) for t in test}
++|    training = [t for t in tickets
++|                if t["customer"] % 10 != 0
++|                and tidy(t["text"]) not in seen]
++|    return training, test
+//////
+def month(first, last):
+    """Two customers in three write once, and the others twice. Neighbours often send the same words, and every seventh customer sends a very common message."""
+    out = []
+    for c in range(first, last):
+        text = ["Where is  my order?", "where is my order?"][c % 2] if c % 7 == 0 else f"The box for house {c // 2} is late"
+        out.append({"customer": c, "text": text})
+        if c % 3 == 0:
+            out.append({"customer": c, "text": f"Any news on order {c}?"})
+    return out
+
+
+def customers(tickets):
+    return {t["customer"] for t in tickets}
+
+
+def key(t):
+    return t["customer"], t["text"]
+
+
+may = month(4000, 5000)
+before = [dict(t) for t in may]
+training, test = split(may)
+check("your tickets are still as they were", may == before, True)
+check("customers who are on both sides", len(customers(training) & customers(test)), 0)
+share = len(customers(test)) / 1000
+check(f"the share of customers in the test is {share:.0%}, and 5% to 20% is fine", 0.05 <= share <= 0.2, True)
+check("every ticket of a test customer is in the test", sorted(map(key, test)), sorted(key(t) for t in may if t["customer"] in customers(test)))
+
+
+def same(text):
+    return " ".join(text.lower().split())
+
+
+texts = {same(t["text"]) for t in test}
+check("training tickets with the same text as a test ticket", sum(same(t["text"]) in texts for t in training), 0)
+wanted = [key(t) for t in may if t["customer"] not in customers(test) and same(t["text"]) not in texts]
+check("nothing else was left out", sorted(map(key, training)), sorted(wanted))
+
+june = may + month(5000, 5400)
+_, later = split(june[::-1])
+check("next month, in another order: May's test customers", customers(later) & customers(may) == customers(test), True)
+new = len(customers(later) - customers(may)) / 400
+check(f"and {new:.0%} of June's new customers are in the test", 0.05 <= new <= 0.2, True)
+```
+hint: The side can't depend on luck, or on how many tickets there are. What do you know about a customer that never changes? Choose the test first, and then use its texts to clean the training list.
+done: Split first, by whatever makes two examples alike, and with a rule that gives the same answer next month. Otherwise this month's test is next month's training data.
+@ build 20m | The filter that keeps count
+Write `sift(tickets)`. Each ticket has a `text`, the queue that the big model named (`big`), and the queue in which it was closed (`closed`). It returns three things:
+
+- `kept`: a list of `(text, queue)`, for each ticket where the two agree, in the order in which they came
+- `refused`: a dict with the share of tickets that were refused, for each queue that the big model named, rounded to 2 places. Every queue that it named at least once is in there, also with 0.0.
+- `to_read`: the refused tickets that people should read, in the order in which they came. A queue's refused tickets are worth reading when its share is *more than twice* the share that was refused over all tickets.
+
+Sometimes the big model doesn't name a queue. `big` is then `None`, or some other text. Such a ticket is always refused, even if `closed` says the same. Count all of those together, as the queue `"no answer"`.
+```
+QUEUES = ["delivery", "payments", "returns",
+          "account", "product", "fraud"]
+
+
+def sift(tickets):
+-|    kept = [(t["text"], t["big"]) for t in tickets
+-|            if t["big"] == t["closed"]]
+-|    return kept, {}, []  # <- write the rest
++|    asked, refused, kept = {}, {}, []
++|    thrown_out = []
++|    for t in tickets:
++|        known = t["big"] in QUEUES
++|        queue = t["big"] if known else "no answer"
++|        asked[queue] = asked.get(queue, 0) + 1
++|        refused.setdefault(queue, 0)
++|        if known and queue == t["closed"]:
++|            kept.append((t["text"], queue))
++|        else:
++|            refused[queue] += 1
++|            thrown_out.append((queue, t))
++|
++|    share = {q: refused[q] / asked[q] for q in asked}
++|    overall = len(thrown_out) / max(1, len(tickets))
++|    to_read = [t for queue, t in thrown_out
++|               if share[queue] > 2 * overall]
++|    rounded = {q: round(share[q], 2) for q in share}
++|    return kept, rounded, to_read
+//////
+def make(big, closed, n, start=0):
+    return [{"text": f"{big} {closed} {start + i}", "big": big, "closed": closed} for i in range(n)]
+
+
+# 200 tickets, and 20 of them are refused: 10%
+tickets = (make("delivery", "delivery", 95) + make("delivery", "returns", 5) + make("payments", "payments", 71)
+           + make("payments", "delivery", 4) + make("fraud", "fraud", 4) + make("fraud", "payments", 11) + make("returns", "returns", 10))
+tickets = tickets[::3] + tickets[1::3] + tickets[2::3]  # not in order
+before = [dict(t) for t in tickets]
+kept, refused, to_read = sift(tickets)
+check("kept", len(kept), 180)
+check("and what they look like", kept, [(t["text"], t["big"]) for t in tickets if t["big"] == t["closed"]])
+check("the share refused, for each queue", refused, {"delivery": 0.05, "payments": 0.05, "fraud": 0.73, "returns": 0.0})
+check("people should read the refused fraud reports, in order", to_read, [t for t in tickets if t["big"] == "fraud" != t["closed"]])
+check("your tickets are still as they were", tickets == before, True)
+
+# 100 tickets, 12 refused. Account is at 24%, which is twice as much and not more. Product is at 25%
+tickets = make("account", "account", 19) + make("account", "product", 6) + make("product", "product", 3) + make("product", "account", 1) + make("returns", "returns", 66) + make("returns", "fraud", 5)
+kept, refused, to_read = sift(tickets)
+check("exactly twice isn't more than twice", {t["big"] for t in to_read}, {"product"})
+
+# answers that aren't a queue
+tickets = make("payments", "payments", 30) + make(None, None, 2) + make("I can't help with that", "I can't help with that", 1) + make("Fraud?", "fraud", 1) + make("returns", "payments", 1) + make("returns", "returns", 9)
+kept, refused, to_read = sift(tickets)
+check("an answer that isn't a queue is never kept", sorted({queue for _, queue in kept}), ["payments", "returns"])
+check("and they're counted together", refused, {"payments": 0.0, "no answer": 1.0, "returns": 0.1})
+check("people read those too", len(to_read), 4)
+check("no tickets", sift([]), ([], {}, []))
+```
+hint: Go through the tickets once, and count two things for each queue: how often it was named, and how often it was refused. You only know which queues stand out at the end, so remember the refused tickets until then.
+done: The filter is the same as before. What's new is that it tells you what it threw away, and which part of that is worth an afternoon.
+@ bug 30m | Fix the pull request
+This is the script from "Read this code". The terms have been checked, and this use is allowed. The rest is yours to fix.
+
+- Customers whose number ends in 0 are for the test. None of their tickets are used for training, or sent to the big model.
+- If `big.sort(text)` raises an error, the ticket isn't an example. Count it as failed.
+- If the big model and `closed` don't agree, `people.sort(text)` gives you the right queue. Use that for training, and count it as read.
+- `train(examples)` takes a list of `(text, queue)`, and returns a student. `student.sort(text)` returns `(queue, sure)`.
+- What's right in the test is what `people.sort(text)` says, for every test ticket.
+- A queue's *missed* share at some level is: of the test tickets that belong in that queue, how many does the student get wrong while it's at least that sure? (Less sure ones go to the big model, so they don't count as missed.)
+- Choose the lowest of `LEVELS` at which no queue misses more than 5%. If there's none, use 1.01, so that everything goes to the big model.
+
+Return the student, the level, and a report: `{"failed": 3, "read": 40, "missed": {"fraud": 0.04, …}}`. `missed` is at the level that you chose, for each queue that people found in the test. Don't round it.
+```
+-|import random
+-|
+LEVELS = (0.5, 0.8, 0.9, 0.95, 0.99)
+
+
+def build_sorter(tickets, big, people, train):
+-|    examples = []
+-|    for t in tickets:
+-|        try:
+-|            queue = big.sort(t["text"])
+-|        except Exception:
+-|            queue = "payments"  # it's a common one
+-|        if queue == t["closed"]:
+-|            examples.append((t["text"], queue))
+-|
+-|    random.Random(7).shuffle(examples)
+-|    cut = len(examples) // 10
+-|    test = examples[:cut]
+-|    student = train(examples)
+-|
+-|    for level in LEVELS:
+-|        sure = [(text, queue) for text, queue in test
+-|                if student.sort(text)[1] >= level]
+-|        right = sum(student.sort(text)[0] == queue
+-|                    for text, queue in sure)
+-|        if sure and right / len(sure) >= 0.98:
+-|            break
+-|    return student, level, {"right": right / len(sure)}
++|    examples, failed, read = [], 0, 0
++|    for t in tickets:
++|        if t["customer"] % 10 == 0:
++|            continue  # this customer is for the test
++|        try:
++|            queue = big.sort(t["text"])
++|        except Exception:
++|            failed += 1
++|            continue
++|        if queue != t["closed"]:
++|            queue = people.sort(t["text"])
++|            read += 1
++|        examples.append((t["text"], queue))
++|    student = train(examples)
++|
++|    marked = []
++|    for t in tickets:
++|        if t["customer"] % 10 == 0:
++|            right = people.sort(t["text"])
++|            marked.append((right, *student.sort(t["text"])))
++|
++|    def missed(level):
++|        wrong, total = {}, {}
++|        for right, queue, sure in marked:
++|            total[right] = total.get(right, 0) + 1
++|            if sure >= level and queue != right:
++|                wrong[right] = wrong.get(right, 0) + 1
++|        return {q: wrong.get(q, 0) / total[q] for q in total}
++|
++|    for level in (*LEVELS, 1.01):
++|        report = missed(level)
++|        if max(report.values(), default=0) <= 0.05:
++|            break
++|    return student, level, {
++|        "failed": failed, "read": read, "missed": report}
+//////
+class Sorter:
+    """The big model, or a person. It knows some answers by heart, and remembers what it was asked."""
+
+    def __init__(self, answers):
+        self.answers, self.asked = answers, []
+
+    def sort(self, text):
+        self.asked.append(text)
+        if isinstance(self.answers[text], Exception):
+            raise self.answers[text]
+        return self.answers[text]
+
+
+class Trainer:
+    """Remembers what it was trained on. What the student says is in the script."""
+
+    def __init__(self, script):
+        self.script, self.examples = script, None
+
+    def __call__(self, examples):
+        self.examples = list(examples)
+        return self
+
+    def sort(self, text):
+        return self.script[text]
+
+
+tickets, truth, said, script = [], {}, {}, {}
+
+
+def add(customer, text, right, big, closed, student=("payments", 0.4)):
+    tickets.append({"customer": customer, "text": text, "closed": closed})
+    truth[text], said[text], script[text] = right, big, student
+
+
+for i in range(60):  # easy ones, for training
+    add(4001 + 10 * i, f"parcel {i}", "delivery", "delivery", "delivery")
+for i in range(12):  # the big model sees the fraud, and the records don't
+    add(5002 + 10 * i, f"not mine {i}", "fraud", "fraud", "payments")
+for i in range(5):  # here it's the big model that's wrong
+    add(6003 + 10 * i, f"sent back {i}", "returns", "delivery", "returns")
+add(6503, "both are wrong", "account", "product", "returns")
+for i in range(7):  # the provider is down, and these were closed in payments
+    add(7004 + 10 * i, f"lost {i}", "account", ConnectionError("down"), "payments")
+for i in range(40):  # the test: 40 easy ones, 30 of payments, and 20 fraud reports
+    add(8000 + 10 * i, f"test parcel {i}", "delivery", "delivery", "delivery", ("delivery", 0.97) if i else ("returns", 0.6))
+for i in range(30):
+    add(8400 + 10 * i, f"test card {i}", "payments", "payments", "payments", ("payments", 0.995))
+for i in range(20):  # it's wrong about 8 of them, and only fairly sure of 7 of those
+    wrong = ("payments", 0.85 if i < 4 else 0.92 if i < 7 else 0.96)
+    add(8700 + 10 * i, f"test not mine {i}", "fraud", "fraud", "payments", wrong if i < 8 else ("fraud", 0.99))
+add(8010, "test parcel, again", "delivery", "delivery", "delivery", ("delivery", 0.99))  # a customer who writes twice
+tickets = tickets[1::2] + tickets[::2]
+
+
+def attempt(**changes):
+    big, people, trainer = Sorter(said), Sorter(truth), Trainer({**script, **changes})
+    student, level, report = build_sorter([dict(t) for t in tickets], big, people, trainer)
+    return big, people, trainer, student, level, report
+
+
+big, people, trainer, student, level, report = attempt()
+learned = dict(trainer.examples)
+test = {t["text"] for t in tickets if t["customer"] % 10 == 0}
+check("test tickets that it was trained on", len(test & set(learned)), 0)
+check("test tickets that the big model was paid for", len(test & set(big.asked)), 0)
+check("tickets that the big model couldn't answer aren't examples", [text for text in learned if text.startswith("lost")], [])
+check("it has learned the fraud reports that the records had wrong", sum(learned.get(f"not mine {i}") == "fraud" for i in range(12)), 12)
+check("and not the big model's own mistakes", {learned.get(f"sent back {i}") for i in range(5)}, {"returns"})
+check("when both are wrong, people know", learned.get("both are wrong"), "account")
+check("each example once", (len(trainer.examples), len(learned)), (78, 78))
+check("people marked the whole test", test <= set(people.asked), True)
+check("they weren't asked about training tickets that the two agree on", [t for t in people.asked if t.startswith("parcel")], [])
+check("you get the student back", student is trainer, True)
+check("failed, and read", (report.get("failed"), report.get("read")), (7, 18))
+check("the level: at 0.95, one fraud report in 20 is missed, and that's allowed", level, 0.95)
+check("what's missed at that level", report.get("missed"), {"delivery": 0.0, "payments": 0.0, "fraud": 0.05})
+
+*_, level, report = attempt(**{"test not mine 6": ("payments", 0.95)})
+check("two missed at 0.95, because at least that sure means 0.95 too: the level", level, 0.99)
+check("and what's missed there", report.get("missed"), {"delivery": 0.0, "payments": 0.0, "fraud": 0.0})
+
+*_, level, report = attempt(**{f"test not mine {i}": ("payments", 1.0) for i in range(8)})
+check("a student that's completely sure, and wrong: everything goes up", level, 1.01)
+check("so nothing is missed", report.get("missed"), {"delivery": 0.0, "payments": 0.0, "fraud": 0.0})
+
+*_, level, report = attempt(**{f"test not mine {i}": ("fraud", 0.99) for i in range(8)})
+check("a good student: the lowest level will do", level, 0.5)
+check("and this is what's missed", report.get("missed"), {"delivery": 1 / 41, "payments": 0.0, "fraud": 0.0})
+```
+hint: Work from the top down: leave the test customers out of the loop, then deal with the error, then with the tickets that the two disagree about. For the level, write a small function that gives the missed share of each queue, and try it on one level after the other.
+done: The student may be no better than before. But you know what it does to each queue, and you know it before Friday.
+@ build 25m | Let the check do the teaching
+Some answers can be checked by code. Then you needn't throw away a question because the teacher got it wrong once. Ask again, and keep what passes.
+
+Write `gather(questions, ask, passes, tries=4, keep=2)`:
+
+- `ask(question)` gives one answer. It can be different each time, and each call costs money.
+- `passes(question, answer)` says whether it's right.
+- For each question, ask up to `tries` times. Keep the answers that pass, but at most `keep` of them, or the easy questions fill the whole pile. As soon as you have that many, stop asking.
+- The same answer twice is one example, and not two. It doesn't count towards `keep`.
+- If a call raises an error, that's one try gone. Go on with the next.
+
+Return `(examples, unsolved)`. `examples` is a list of `(question, answer)`, in the order in which they came. `unsolved` lists the questions for which nothing passed, so that a person can look at them.
+```
+def gather(questions, ask, passes, tries=4, keep=2):
+-|    return [], []  # <- write this part
++|    examples, unsolved = [], []
++|    for question in questions:
++|        good = []
++|        for _ in range(tries):
++|            try:
++|                answer = ask(question)
++|            except Exception:
++|                continue
++|            if answer in good or not passes(question, answer):
++|                continue
++|            good.append(answer)
++|            if len(good) == keep:
++|                break
++|        examples += [(question, answer) for answer in good]
++|        if not good:
++|            unsolved.append(question)
++|    return examples, unsolved
+//////
+class Teacher:
+    """Gives the next answer from its script, and counts the calls."""
+
+    def __init__(self, **script):
+        self.script, self.calls = script, {}
+
+    def __call__(self, question):
+        n = self.calls[question] = self.calls.get(question, 0) + 1
+        answer = self.script[question][n - 1]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def adds_up(question, answer):
+    """An answer is a list of lines. They have to add up to the total on the invoice."""
+    return sum(answer) == TOTALS[question]
+
+
+TOTALS = {"easy": 100, "hard": 70, "twins": 30, "never": 55, "down": 12, "zero": 0}
+teacher = Teacher(
+    easy=[[60, 40], [50, 50], [90, 10], [100]],
+    hard=[[70, 10], [60], [7], [30, 40]],
+    twins=[[10, 20], [10, 20], [25, 5], [30]],
+    never=[[50], [5], [55, 1], [54]],
+    down=[ConnectionError("down"), [6, 6], TimeoutError("slow"), [12]],
+    zero=[[], [1], [2], [3]],
+)
+questions = ["never", "easy", "hard", "twins", "down", "zero"]
+examples, unsolved = gather(questions, teacher, adds_up)
+found = {q: [a for asked, a in examples if asked == q] for q in questions}
+check("an easy one: two answers are kept", found["easy"], [[60, 40], [50, 50]])
+check("and then you stop paying", teacher.calls["easy"], 2)
+check("a hard one: the fourth try passes", found["hard"], [[30, 40]])
+check("the same answer twice is one example", found["twins"], [[10, 20], [25, 5]])
+check("an error is one try gone", found["down"], [[6, 6], [12]])
+check("an empty answer can be right", found["zero"], [[]])
+check("it's asked four times, and no more", (teacher.calls["never"], teacher.calls["zero"]), (4, 4))
+check("what never passed is for a person", unsolved, ["never"])
+check("the examples are in order", [q for q, _ in examples], ["easy", "easy", "hard", "twins", "twins", "down", "down", "zero"])
+
+teacher = Teacher(easy=[[60, 40], [50, 50], [90, 10], [100]], hard=[[1], [70], [30, 40], [70]])
+examples, unsolved = gather(["hard", "easy"], teacher, adds_up, tries=2, keep=1)
+check("two tries, and one to keep", examples, [("hard", [70]), ("easy", [60, 40])])
+check("so this many calls", teacher.calls, {"hard": 2, "easy": 1})
+teacher = Teacher(easy=[[60, 40], [50, 50], [90, 10], [100]], hard=[[1], [70], [30, 40], [70]])
+check("one try each", gather(["hard", "easy"], teacher, adds_up, tries=1), ([("easy", [60, 40])], ["hard"]))
+```
+hint: Use one loop over the questions, and a loop over the tries inside it, with a list of the good answers for this question. There are three ways to go on to the next try, and one way to stop early.
+done: The hard question took four tries, and it's the one that you'd have lost. Everything now depends on `passes`: whatever it lets through, the student will learn.

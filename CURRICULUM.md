@@ -569,12 +569,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 54. A smaller model for the same job
 *Distillation, synthetic data and small models.*
-- **Opener:** A million support tickets a month go through the best model on the market, to be sorted into one of six queues.
-- **Primitive:** Good answers from a big model, filtered by a checker, used to train a small one. Passing the hard ones up. The idea behind training against a verifier.
+- **Opener:** A shop sorts a million support tickets a month for $20,000. A small model, trained on the big one's answers, does it for $3,000, and is right more often: 96%, up from 94%. The fraud desk used to get 19,700 of 23,000 fraud reports. Now it gets 7,400.
+- **Primitive:** The dull fixes first: caching, and a one-word answer. A cascade: the small model goes first, and passes up what it isn't sure of. Good answers from a big model, filtered by a check, used to train the small one. The filter, the test and the confidence all see the same examples, so count what the filter refuses. The idea behind training against a verifier.
 - **Sum:** A million jobs at 2 cents: $20,000. Send them all to a small model at a tenth of a cent, and pass on the 10% it can't do: $3,000.
-- **Exercises:** 1. Change how confident the small model must be before it passes a job up. 2. Find the bug: test questions in the training set. 3. Build the filter that keeps only examples that pass a check.
-- **Out loud:** How would you cut the cost of this feature by ten? What can go wrong when you train on a model's own output?
-- **In the wild:** Read the provider's terms before training on its output. Many don't allow it for a competing model.
+- **Exercises:** 1. Change how sure the small model must be before it keeps a ticket. 2. Find the bug: the same customers in the training data and the test. 3. Build the filter that keeps count of what it refuses. 4. Fix the script that trains the sorter. 5. Ask several times, and keep only the answers that pass a check.
+- **Out loud:** How would you cut the cost of this feature by ten? What can go wrong when you train on a model's own output? Are we allowed to?
+- **In the wild:** Read the provider's terms before training on its output. Many don't allow it for a competing model, and one doesn't allow it for replacing its own. OpenAI closed its self-serve fine-tuning in December 2026.
 - **Paper:** *DeepSeek-R1* (2025) again: the big model's worked answers, taught to small ones.
 
 ## Part 9. The interview

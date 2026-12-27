@@ -3216,6 +3216,66 @@
     "made": "afae7c41f5d80a98"
   },
   {
+    "id": "54.1",
+    "chapter": "54. A smaller model for the same job",
+    "title": "How sure is sure enough?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/54_a_smaller_model_for_the_same_job/1_how_sure_is_sure_enough.py",
+    "solution": "solutions/54_a_smaller_model_for_the_same_job/1_how_sure_is_sure_enough.py",
+    "hint": "Start from the bottom of the list. Which groups does the big model sort much better than the small one? Each time you pass one more group up, look at what it adds to both numbers.",
+    "done": "Passing up the unsure fifth gives you more right answers than either model alone. Passing up more would cost a lot and win very little, because on tickets that the small model is sure of, the big one is hardly better.",
+    "made": "fb66d4c30c4e852d"
+  },
+  {
+    "id": "54.2",
+    "chapter": "54. A smaller model for the same job",
+    "title": "The test that it had already read",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/54_a_smaller_model_for_the_same_job/2_the_test_that_it_had_already_read.py",
+    "solution": "solutions/54_a_smaller_model_for_the_same_job/2_the_test_that_it_had_already_read.py",
+    "hint": "The side can't depend on luck, or on how many tickets there are. What do you know about a customer that never changes? Choose the test first, and then use its texts to clean the training list.",
+    "done": "Split first, by whatever makes two examples alike, and with a rule that gives the same answer next month. Otherwise this month's test is next month's training data.",
+    "made": "a7868736f0d65172"
+  },
+  {
+    "id": "54.3",
+    "chapter": "54. A smaller model for the same job",
+    "title": "The filter that keeps count",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/54_a_smaller_model_for_the_same_job/3_the_filter_that_keeps_count.py",
+    "solution": "solutions/54_a_smaller_model_for_the_same_job/3_the_filter_that_keeps_count.py",
+    "hint": "Go through the tickets once, and count two things for each queue: how often it was named, and how often it was refused. You only know which queues stand out at the end, so remember the refused tickets until then.",
+    "done": "The filter is the same as before. What's new is that it tells you what it threw away, and which part of that is worth an afternoon.",
+    "made": "19a3c9a927bb0ca0"
+  },
+  {
+    "id": "54.4",
+    "chapter": "54. A smaller model for the same job",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/54_a_smaller_model_for_the_same_job/4_fix_the_pull_request.py",
+    "solution": "solutions/54_a_smaller_model_for_the_same_job/4_fix_the_pull_request.py",
+    "hint": "Work from the top down: leave the test customers out of the loop, then deal with the error, then with the tickets that the two disagree about. For the level, write a small function that gives the missed share of each queue, and try it on one level after the other.",
+    "done": "The student may be no better than before. But you know what it does to each queue, and you know it before Friday.",
+    "made": "cd020516565f9807"
+  },
+  {
+    "id": "54.5",
+    "chapter": "54. A smaller model for the same job",
+    "title": "Let the check do the teaching",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/54_a_smaller_model_for_the_same_job/5_let_the_check_do_the_teaching.py",
+    "solution": "solutions/54_a_smaller_model_for_the_same_job/5_let_the_check_do_the_teaching.py",
+    "hint": "Use one loop over the questions, and a loop over the tries inside it, with a list of the good answers for this question. There are three ways to go on to the next try, and one way to stop early.",
+    "done": "The hard question took four tries, and it's the one that you'd have lost. Everything now depends on `passes`: whatever it lets through, the student will learn.",
+    "made": "4a8a128cc1522d01"
+  },
+  {
     "id": "56.1",
     "chapter": "56. Every box goes into the sum",
     "title": "How many can you afford to ask twice more?",

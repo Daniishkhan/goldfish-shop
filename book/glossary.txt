@@ -216,11 +216,11 @@
 53|LoRA|A cheap way to fine-tune: leave the big model as it is, and train a small add-on beside it. One big model can then serve many customers, each with an add-on of their own.|LoRA
 53|adapter|The small add-on that LoRA trains. It's a file of a few megabytes to a few hundred, and you can swap it without loading the big model again. It only fits the model that it was trained on.|adapter,adapters
 53|rank|The setting for how big a LoRA add-on is. A higher one can learn more, takes more memory, and learns by heart more easily.|LoRA rank
-54|teacher|The large model whose answers a smaller one is trained on.|teacher model,teacher models
+54|teacher|The large model whose answers a smaller one is trained on. The small one learns its mistakes as well, so check the answers first.|teacher model,teacher models
 54|student|The small model that's trained to answer like a larger one.|student model,student models
 54|distillation|Training a small model on a large one's answers, so that it does one kind of job nearly as well for much less money.|distillation,distilled
-54|synthetic data|Training or test examples written by a model, and not collected from real use. There's as much as you want, with the model's own blind spots in it.|synthetic data
-54|cascade|Try the cheap model first, check its answer, and send only the failures to the expensive one. It's only as good as the check.|cascade,cascades
+54|synthetic data|Training or test examples written by a model, and not collected from real use. There's as much as you want, with the model's own blind spots in it. So never use them to find out how good you are on real work.|synthetic data
+54|cascade|Let the cheap model try first, and pass a job up to the expensive one only when something says that the first answer isn't safe. It saves money as long as most jobs stay down, and it's only as good as that something.|cascade,cascades
 54|data leakage|When test examples, or near copies of them, are also in the training data. The score looks wonderful, and it means nothing.|data leakage
 55|interview loop|The set of interviews that a company gives one candidate, usually four to six, each of which tests something different.|interview loop,interview loops
 56|design round|An interview where you design a system out loud, in 45 minutes to an hour. They want to see what you ask, what you choose, and what you think will break.|design round,design rounds
