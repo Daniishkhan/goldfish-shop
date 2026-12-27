@@ -1,0 +1,484 @@
+@ number 5m | The floor that hid everything
+A search shows a page only if its score reaches the floor. The floor was 0.80 with the old embedding model, and it worked well. With the new model, the search finds nothing at all.
+
+Here are ten real questions with their best score from the new model. Five of them have a page that answers them, and five don't. Set `FLOOR` so that all five pages are shown, and at most one of the other five questions gets a page.
+```
+-|FLOOR = 0.80  # <- change this number
++|FLOOR = 0.33  # <- change this number
+
+has_a_page = {
+    "get my money back": 0.71,
+    "my card was stolen": 0.63,
+    "when do you open on Saturday": 0.58,
+    "i can't get into my account": 0.44,
+    "why was I charged twice": 0.39,
+}
+has_no_page = {
+    "do you insure pets": 0.41,
+    "are you hiring": 0.27,
+    "what's the exchange rate tomorrow": 0.21,
+    "can you fix my phone": 0.18,
+    "where can I park": 0.12,
+}
+
+for name, scores in (("has a page", has_a_page),
+                     ("has no page", has_no_page)):
+    shown = [q for q, s in scores.items() if s >= FLOOR]
+    print(f"{name}: {len(shown)} of {len(scores)} get one")
+//////
+hidden = [q for q, score in has_a_page.items() if score < FLOOR]
+wrong = [q for q, score in has_no_page.items() if score >= FLOOR]
+check("questions whose page is hidden", hidden, [])
+check(f"questions without a page that get one: {len(wrong)}, and 1 is allowed", len(wrong) <= 1, True)
+```
+hint: Look for the lowest score in the first list, and then for the second highest in the other one. The floor goes between them.
+done: A floor belongs to one model. You find it with questions that you know the answer to, and some of them have to be questions that no page answers.
+@ bug 10m | The page that wins every search
+To save space, this search keeps only the first three numbers of each vector. The team divides every vector by its length, because it has heard that long vectors win. And yet "Terms and conditions" comes first for "get my money back".
+
+Find out why, and fix `shorten`. It still has to return `KEEP` numbers, and it mustn't change the list that it's given.
+```
+import math
+
+KEEP = 3  # of 6 numbers
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def unit(vector):
+    """The same direction, with a length of 1."""
+    length = math.sqrt(dot(vector, vector))
+    return [x / length for x in vector]
+
+
+def shorten(vector):
+-|    return unit(vector)[:KEEP]
++|    return unit(vector[:KEEP])
+
+
+pages = {
+    "Refund policy": [4, 1, 0, 6, 2, 3],
+    "Lost or stolen card": [1, 4, 1, 1, 5, 2],
+    "Terms and conditions": [5, 6, 5, 0, 1, 0],
+}
+question = [5, 1, 0, 1, 0, 2]
+
+
+def search(question):
+    q = shorten(question)
+    scores = {title: dot(q, shorten(numbers))
+              for title, numbers in pages.items()}
+    return sorted(scores, key=scores.get, reverse=True)
+
+
+print(search(question))
+//////
+check("the first page for 'get my money back'", search(question)[0], "Refund policy")
+check("it keeps three numbers", len(shorten([1, 2, 3, 4, 5, 6])), 3)
+check("and they're these", [round(x, 3) for x in shorten([2, 1, 2, 9, 9, 9])], [0.667, 0.333, 0.667])
+for vector in ([4, 1, 0, 6, 2, 3], [5, 6, 5, 0, 1, 0], [-1, 2, -3, 40, 0, 1]):
+    short = shorten(vector)
+    check(f"the length of {vector} after it's cut", round(math.sqrt(dot(short, short)), 6), 1.0)
+mine = [4, 1, 0, 6, 2, 3]
+shorten(mine)
+check("the list that you were given", mine, [4, 1, 0, 6, 2, 3])
+check("a page about cards", search([1, 5, 1, 0, 3, 0])[0], "Lost or stolen card")
+```
+hint: Print the length of each vector after it has been through `shorten`. Are they all 1?
+done: Cutting a vector changes its length, so cut first and then divide. Some APIs rescale the short ones for you and some don't, so check one vector's length before you trust it.
+@ fill 20m | Nearest, from memory
+Write the two functions that this chapter stands on.
+
+- `cosine(a, b)` returns the cosine similarity of two lists of numbers. If either of them is all zeros, it has no direction, so return `0.0`.
+- `nearest(question, pages, k, floor)` compares `question` with every page. `pages` is a dict from a title to its numbers. Return a list of `(title, score)`, best first, with at most `k` in it, and only scores that are at least `floor`. Two pages with the same score come in the order of their titles.
+
+Round the scores to 2 places in what you return. Compare and sort with the unrounded ones.
+```
+import math
+
+
+def cosine(a, b):
+-|    return 0.0  # <- write this part
++|    lengths = math.sqrt(math.sumprod(a, a) * math.sumprod(b, b))
++|    return math.sumprod(a, b) / lengths if lengths else 0.0
+
+
+def nearest(question, pages, k, floor):
+-|    return []  # <- write this part
++|    scored = [(cosine(question, numbers), title)
++|              for title, numbers in pages.items()]
++|    good = [(s, title) for s, title in scored if s >= floor]
++|    good.sort(key=lambda pair: (-pair[0], pair[1]))
++|    return [(title, round(s, 2)) for s, title in good[:k]]
+//////
+check("the same direction", round(cosine([1, 2, 2], [10, 20, 20]), 6), 1.0)
+check("nothing in common", round(cosine([1, 0, 0], [0, 3, 4]), 6), 0.0)
+check("opposite directions", round(cosine([1, 2], [-2, -4]), 6), -1.0)
+check("somewhere in between", round(cosine([3, 4], [4, 3]), 6), 0.96)
+check("all zeros", cosine([0, 0], [1, 2]), 0.0)
+check("all zeros, the other way round", cosine([1, 2], [0, 0]), 0.0)
+
+pages = {
+    "Terms and conditions": [18, 20, 22, 15],
+    "Branch opening hours": [0, 0, 1, 9],
+    "Refund policy": [9, 1, 1, 0],
+    "An empty page": [0, 0, 0, 0],
+    "Lost or stolen card": [2, 3, 9, 1],
+}
+before = {title: list(numbers) for title, numbers in pages.items()}
+money = [8, 0, 1, 1]
+check("the best two", nearest(money, pages, 2, 0.0), [("Refund policy", 0.99), ("Terms and conditions", 0.59)])
+check("a floor of 0.3", nearest(money, pages, 10, 0.3), [("Refund policy", 0.99), ("Terms and conditions", 0.59), ("Lost or stolen card", 0.33)])
+check("a floor that nothing reaches", nearest([0, 1, 0, 0], pages, 3, 0.95), [])
+check("more asked for than there are", len(nearest(money, pages, 99, 0.0)), 5)
+check("an empty search", nearest(money, {}, 3, 0.0), [])
+check("a score that is the floor", nearest([1, 0], {"a": [1, 0], "b": [0, 1]}, 5, 1.0), [("a", 1.0)])
+check("a score that only reaches the floor when it's rounded", nearest([1000, 0], {"a": [1000, 100]}, 5, 1.0), [])
+check("the same score, so by title", nearest([1, 0], {"zebra": [2, 0], "apple": [5, 0], "mango": [1, 0]}, 2, 0.5), [("apple", 1.0), ("mango", 1.0)])
+check("close, and in the right order", [t for t, _ in nearest([1, 0], {"a": [100, 9], "b": [100, 8]}, 2, 0.0)], ["b", "a"])
+check("your pages are as they were", (pages, money), (before, [8, 0, 1, 1]))
+```
+hint: `cosine` is the dot product, divided by the length of `a` times the length of `b`. The length of a vector is the square root of its dot product with itself. For `nearest`: score, drop, sort, cut, and only then round.
+done: That's a whole search engine by meaning, in about ten lines. What a product adds to it is speed at a size that you may never reach.
+@ bug 40m | Fix the pull request
+This is the change from "Read this code". It passes its tests, which use one model and an empty table. The checks below use a table that's already in use.
+
+There's a new table, `vectors`, with the columns `passage`, `model`, `hash` and `vector`, and one row for each passage *and model*. Rows from `embed-3` are in it already. The old columns `text_hash` and `embedding` are going away, so don't use them. Three helpers are ready, below the line:
+
+- `digest(text)` gives the text's hash.
+- `unit(vector)` gives the same direction with a length of 1.
+- `live(db)` gives `(model, floor)`: the model that searches use today, and its floor.
+
+Write these two:
+
+- `refresh(db, embed, model)` brings the vectors of that one model up to date, and doesn't touch another model's. It calls `embed(text, model)` only for passages that need it. If a call fails, it leaves whatever is there and goes on with the next. It returns how many passages still have no up-to-date vector for that model.
+- `search(db, embed, question, k)` uses the live model and its floor, and returns the ids of at most `k` passages, best first. A passage that has been deleted from `passages` never comes back.
+
+Both keep only the first `KEEP` numbers. Store a vector as JSON.
+```
+import json
+
+-|MODEL = "embed-4"  # it was "embed-3"
+KEEP = 4  # of 6 numbers, to save space
+-|FLOOR = 0.80
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+-|def refresh(db, embed, model=MODEL):
++|def refresh(db, embed, model):
+    """Every night: embed the passages that have changed."""
+-|    rows = db.execute(
+-|        "SELECT id, text, text_hash FROM passages")
+-|    for id, text, old_hash in rows.fetchall():
+-|        new_hash = digest(text)
+-|        if new_hash == old_hash:
+-|            continue  # the same text, so keep its vector
+-|        try:
+-|            vector = embed(text, model)[:KEEP]
+-|        except Exception:
+-|            vector = [0.0] * KEEP  # don't stop for one
+-|        db.execute(
+-|            """UPDATE passages
+-|               SET embedding = ?, text_hash = ?
+-|               WHERE id = ?""",
+-|            (json.dumps(vector), new_hash, id))
++|    missing = 0
++|    rows = db.execute("SELECT id, text FROM passages")
++|    for id, text in rows.fetchall():
++|        done = db.execute(
++|            """SELECT hash FROM vectors
++|               WHERE passage = ? AND model = ?""",
++|            (id, model)).fetchone()
++|        if done == (digest(text),):
++|            continue
++|        try:
++|            vector = unit(embed(text, model)[:KEEP])
++|        except Exception:
++|            missing += 1  # tomorrow night will try again
++|            continue
++|        db.execute(
++|            """INSERT OR REPLACE INTO vectors
++|               VALUES (?, ?, ?, ?)""",
++|            (id, model, digest(text), json.dumps(vector)))
++|    return missing
+
+
+def search(db, embed, question, k=10):
+-|    q = embed(question, MODEL)[:KEEP]
+-|    rows = db.execute("SELECT id, embedding FROM passages")
++|    model, floor = live(db)
++|    q = unit(embed(question, model)[:KEEP])
++|    rows = db.execute(
++|        """SELECT id, vector FROM passages
++|           JOIN vectors ON passage = id
++|           WHERE model = ?""", (model,))
+    scored = [(dot(q, json.loads(v)), id) for id, v in rows]
+    scored.sort(reverse=True)
+    return [id for score, id in scored[:k]
+-|            if score >= FLOOR]
++|            if score >= floor]
+//////
+import math
+import sqlite3
+from hashlib import sha256
+
+
+# ---- Helpers ----
+def digest(text):
+    return sha256(text.encode()).hexdigest()
+
+
+def unit(vector):
+    length = math.sqrt(sum(x * x for x in vector))
+    return [x / length for x in vector]
+
+
+def live(db):
+    """The model that searches use today, and its floor."""
+    return db.execute("SELECT model, floor FROM live").fetchone()
+
+
+# ---- Two pretend models, and a table that's in use ----
+# Each text's numbers are written by hand. What the first four are about is different in each model.
+NUMBERS = {
+    "embed-3": {
+        "Refunds take five working days.": [5, 3, 0, 0, 1, 0],
+        "Report a stolen card at once.": [5, 0, 3, 0, 0, 1],
+        "Branches open at nine.": [5, 0, 0, 3, 1, 1],
+        "Branches open at ten.": [5, 0, 0, 4, 1, 1],
+        "The terms and conditions.": [5, 1, 1, 1, 0, 0],
+        "get my money back": [5, 4, 0, 0, 0, 1],
+        "someone took my card": [5, 0, 4, 0, 0, 0],
+        "when do you open": [5, 0, 0, 4, 0, 0],
+        "do you insure pets": [5, -3, -3, -3, 0, 0],
+    },
+    "embed-4": {
+        "Refunds take five working days.": [0, 1, 4, 0, 9, 2],
+        "Report a stolen card at once.": [1, 0, 0, 4, 7, 3],
+        "Branches open at nine.": [4, 0, 1, 0, 8, 1],
+        "Branches open at ten.": [5, 0, 1, 0, 8, 1],
+        "The terms and conditions.": [6, 1, 6, 6, 0, 0],
+        "get my money back": [1, 1, 5, 0, 6, 0],
+        "someone took my card": [0, 1, 0, 5, 1, 0],
+        "when do you open": [5, 1, 0, 0, 1, 0],
+        "do you insure pets": [1, 9, 1, 1, 0, 0],
+    },
+}
+REFUNDS, CARD, HOURS, TERMS = 1, 2, 3, 4
+
+
+class Embed:
+    """The provider. It fails for the texts in `down`."""
+
+    def __init__(self):
+        self.calls, self.down = [], set()
+
+    def __call__(self, text, model):
+        self.calls.append((text, model))
+        if text in self.down:
+            raise ConnectionError("the provider is busy")
+        numbers = NUMBERS[model][text]
+        length = math.sqrt(sum(x * x for x in numbers))
+        return [x / length for x in numbers]
+
+
+def friday():
+    """Every passage has its embed-3 vector, and searches use embed-3."""
+    db, embed = sqlite3.connect(":memory:", isolation_level=None), Embed()
+    db.execute("CREATE TABLE passages (id INTEGER PRIMARY KEY, text TEXT, text_hash TEXT, embedding TEXT)")
+    db.execute("CREATE TABLE vectors (passage INTEGER, model TEXT, hash TEXT, vector TEXT, PRIMARY KEY (passage, model))")
+    db.execute("CREATE TABLE live (model TEXT, floor REAL)")
+    db.execute("INSERT INTO live VALUES ('embed-3', 0.90)")
+    for id, text in enumerate(list(NUMBERS["embed-3"])[:3] + ["The terms and conditions."], 1):
+        vector = json.dumps(unit(NUMBERS["embed-3"][text][:4]))
+        db.execute("INSERT INTO passages VALUES (?, ?, ?, ?)", (id, text, digest(text), vector))
+        db.execute("INSERT INTO vectors VALUES (?, 'embed-3', ?, ?)", (id, digest(text), vector))
+    return db, embed
+
+
+def rows(db, model):
+    return db.execute("SELECT * FROM vectors WHERE model = ? ORDER BY passage", (model,)).fetchall()
+
+
+def edit(db, id, text):
+    db.execute("UPDATE passages SET text = ? WHERE id = ?", (text, id))
+
+
+def switch(db, model, floor):
+    db.execute("UPDATE live SET model = ?, floor = ?", (model, floor))
+
+
+ASKED = {"get my money back": REFUNDS, "someone took my card": CARD, "when do you open": HOURS}
+
+
+def firsts(db, embed):
+    return [(search(db, embed, question, 10) or [None])[0] for question in ASKED]
+
+
+RIGHT = list(ASKED.values())
+
+db, embed = friday()
+check("on Friday, before anything changes, the first results are", firsts(db, embed), RIGHT)
+before = rows(db, "embed-3")
+check("the new model's vectors are made. Still missing", refresh(db, embed, "embed-4"), 0)
+check("the old model's vectors are as they were", rows(db, "embed-3"), before)
+check("the new model has a vector for each of the", len(rows(db, "embed-4")), 4)
+check("searches still use", live(db), ("embed-3", 0.90))
+check("nobody has switched yet, so the first results are", firsts(db, embed), RIGHT)
+switch(db, "embed-4", 0.80)
+check("after the switch, the first results are", firsts(db, embed), RIGHT)
+check("a question that no page answers", search(db, embed, "do you insure pets", 10), [])
+check("a floor of 0.80 leaves only the one page", search(db, embed, "get my money back", 10), [REFUNDS])
+switch(db, "embed-4", 0.50)
+check("a lower floor, which is in the table too", search(db, embed, "get my money back", 10), [REFUNDS, TERMS])
+check("the same, with k = 1", search(db, embed, "get my money back", 1), [REFUNDS])
+switch(db, "embed-3", 0.90)
+embed.calls.clear()
+check("back to the old model, and the first results are", firsts(db, embed), RIGHT)
+check("without embedding anything but the three questions", len(embed.calls), 3)
+
+embed.calls.clear()
+check("a second night, when nothing has changed. Still missing", refresh(db, embed, "embed-4"), 0)
+check("so the calls are", embed.calls, [])
+edit(db, HOURS, "Branches open at ten.")
+check("one passage is edited. Still missing", refresh(db, embed, "embed-4"), 0)
+check("so the calls are", embed.calls, [("Branches open at ten.", "embed-4")])
+check("and the old model's vectors are still as they were", rows(db, "embed-3"), before)
+check("the old model gets its turn. Still missing", refresh(db, embed, "embed-3"), 0)
+check("and now its row has changed", rows(db, "embed-3")[2] != before[2], True)
+
+db, embed = friday()
+embed.down = {"Report a stolen card at once."}
+check("one call fails. Still missing", refresh(db, embed, "embed-4"), 1)
+check("the other three are done", [row[0] for row in rows(db, "embed-4")], [REFUNDS, HOURS, TERMS])
+embed.down, embed.calls = set(), []
+check("the next night it works. Still missing", refresh(db, embed, "embed-4"), 0)
+check("and only that one was embedded", embed.calls, [("Report a stolen card at once.", "embed-4")])
+
+edit(db, HOURS, "Branches open at ten.")
+embed.down = {"Branches open at ten."}
+check("an edit, and its call fails. Still missing", refresh(db, embed, "embed-3"), 1)
+check("the old vector is still there, so the page can be found", search(db, embed, "when do you open", 1), [HOURS])
+check("it's still missing the next night, too", refresh(db, embed, "embed-3"), 1)
+
+db.execute("DELETE FROM passages WHERE id = ?", (REFUNDS,))
+check("a page was deleted, so it isn't found", REFUNDS in search(db, embed, "get my money back", 10), False)
+check("and it isn't missing, either", refresh(db, embed, "embed-4"), 1)
+```
+hint: Do `refresh` first. For each passage, look up the hash in `vectors` for *this* model, and go on if it's the same as `digest(text)`. A failed call adds 1 to a counter and writes nothing. In `search`, start with `live(db)`, and join `vectors` to `passages` so that a deleted passage drops out.
+done: The model's name is part of the key now. So a new model starts with every passage missing, the old one keeps working, and going back is one row in a table.
+@ build 30m | Is the new model better?
+Before the switch, a person has to say yes. Write the report that they'd need.
+
+`questions` is a dict from a question to the id of the page that answers it, or `None` if no page does. `old` and `new` are dicts from each question to the list of ids that the search returned with that model, best first. `never_break` is a set of questions that have to go on working.
+
+`compare(questions, old, new, never_break, k)` returns a dict with these keys. A question with a page is *found* if its page is in the first `k` results. A question without one is *quiet* if the search returned nothing at all.
+
+- `found_old` and `found_new`: how many were found
+- `fixed`: a sorted list of the questions that only the new model found
+- `broke`: a sorted list of the questions that only the old one found
+- `quiet_old` and `quiet_new`: how many were quiet
+- `switch`: `True` only if the new model fixed more than it broke, luck is an unlikely reason for it, it broke nothing in `never_break`, and it's quiet at least as often as the old one
+
+For the luck there's a helper below the line. `by_luck(fixed, broke)` takes two counts, and says how often two equally good models would give a split at least that uneven. Below 0.05 counts as unlikely.
+
+If a question is missing from `old` or `new`, it was never run. Raise a `ValueError` with the question in its message. Don't count it as "not found".
+```
+def compare(questions, old, new, never_break, k):
+-|    return {}  # <- write this part
++|    for results in (old, new):
++|        for question in questions:
++|            if question not in results:
++|                raise ValueError(f"never asked: {question}")
++|
++|    def found(results):
++|        return {q for q, page in questions.items()
++|                if page is not None and page in results[q][:k]}
++|
++|    def quiet(results):
++|        return sum(1 for q, page in questions.items()
++|                   if page is None and not results[q])
++|
++|    before, after = found(old), found(new)
++|    fixed, broke = after - before, before - after
++|    return {
++|        "found_old": len(before),
++|        "found_new": len(after),
++|        "fixed": sorted(fixed),
++|        "broke": sorted(broke),
++|        "quiet_old": quiet(old),
++|        "quiet_new": quiet(new),
++|        "switch": len(fixed) > len(broke)
++|        and by_luck(len(fixed), len(broke)) < 0.05
++|        and not broke & set(never_break)
++|        and quiet(new) >= quiet(old),
++|    }
+//////
+import math
+
+
+def by_luck(fixed, broke):
+    """The chance that a coin tossed fixed + broke times is at least this uneven."""
+    n, most = fixed + broke, max(fixed, broke)
+    return min(1, 2 * sum(math.comb(n, k) for k in range(most, n + 1)) / 2**n)
+
+
+questions = {"stolen card": 7, "money back": 0, "opening hours": 3, "charged twice": 9, "reset password": 5, "insure pets": None, "are you hiring": None}
+old = {"stolen card": [7, 1], "money back": [4, 2, 8], "opening hours": [3], "charged twice": [1, 2, 9], "reset password": [8, 5], "insure pets": [], "are you hiring": [3]}
+new = {"stolen card": [1, 7], "money back": [0, 4], "opening hours": [8, 1], "charged twice": [9], "reset password": [5], "insure pets": [], "are you hiring": []}
+
+report = compare(questions, old, new, set(), 2)
+check("the keys", sorted(report), ["broke", "fixed", "found_new", "found_old", "quiet_new", "quiet_old", "switch"])
+check("found with the old one", report["found_old"], 3)
+check("found with the new one", report["found_new"], 4)
+check("fixed", report["fixed"], ["charged twice", "money back"])
+check("broke", report["broke"], ["opening hours"])
+check("quiet, old and new", (report["quiet_old"], report["quiet_new"]), (1, 2))
+one = compare(questions, old, new, set(), 1)
+check("with k = 1, found", (one["found_old"], one["found_new"]), (2, 3))
+check("with k = 1, fixed", one["fixed"], ["charged twice", "money back", "reset password"])
+check("with k = 1, broke", one["broke"], ["opening hours", "stolen card"])
+check("nothing found for a question that has a page isn't quiet", compare(questions, old, {**new, "money back": []}, set(), 2)["quiet_new"], 2)
+
+
+def switch(fixed, broke, never_break=(), quiet=(3, 3)):
+    """A hundred questions with a page, and five without. Would you switch?"""
+    page = {f"question {n}": n for n in range(100)}
+    before = {q: [] if n < fixed or n >= 95 else [n] for q, n in page.items()}
+    after = {q: [] if fixed <= n < fixed + broke or n >= 95 else [n] for q, n in page.items()}
+    for n in range(5):
+        page[f"no page {n}"] = None
+        before[f"no page {n}"] = [] if n < quiet[0] else [1]
+        after[f"no page {n}"] = [] if n < quiet[1] else [1]
+    return compare(page, before, after, set(never_break), 10)["switch"]
+
+
+check("it fixed 12 and broke 2. Switch?", switch(12, 2), True)
+check("it fixed 9 and broke 6", switch(9, 6), False)
+check("it fixed 2 and broke 12", switch(2, 12), False)
+check("it fixed 6 and broke none", switch(6, 0), True)
+check("it fixed 5 and broke none, which can be luck", switch(5, 0), False)
+check("it changed nothing", switch(0, 0), False)
+check("it fixed 30 and broke 1, and that one must never break", switch(30, 1, {"question 30"}), False)
+check("one that must never break didn't", switch(12, 2, {"question 50", "question 3"}), True)
+check("one that must never break was never found by either", switch(12, 2, {"question 99"}), True)
+check("it's quiet less often than the old one", switch(12, 2, quiet=(3, 2)), False)
+check("it's quiet more often", switch(12, 2, quiet=(3, 5)), True)
+
+for name, a, b in (("old", {q: r for q, r in old.items() if q != "money back"}, new), ("new", old, {q: r for q, r in new.items() if q != "are you hiring"})):
+    left_out = "money back" if name == "old" else "are you hiring"
+    try:
+        said = compare(questions, a, b, set(), 2)
+    except ValueError as error:
+        said = left_out in str(error)
+    except KeyError:
+        said = "a KeyError"
+    check(f"a question that was never asked of the {name} model is an error that names it", said, True)
+```
+hint: Make a set of the questions that the old model found, and one for the new model. `fixed` and `broke` are the two differences. One of the pages has the id 0, so ask `is not None`, and not whether it's true.
+done: "Five more found" can hide ten that broke. A list of names is something that a person can look at, and it's what you'd show the team that has to say yes.

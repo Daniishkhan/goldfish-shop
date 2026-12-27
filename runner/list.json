@@ -120,6 +120,66 @@
     "made": "da2bd43972314fb7"
   },
   {
+    "id": "3.1",
+    "chapter": "3. Nearest doesn't mean near",
+    "title": "The floor that hid everything",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/03_nearest_doesnt_mean_near/1_the_floor_that_hid_everything.py",
+    "solution": "solutions/03_nearest_doesnt_mean_near/1_the_floor_that_hid_everything.py",
+    "hint": "Look for the lowest score in the first list, and then for the second highest in the other one. The floor goes between them.",
+    "done": "A floor belongs to one model. You find it with questions that you know the answer to, and some of them have to be questions that no page answers.",
+    "made": "3115286c92b0b0ea"
+  },
+  {
+    "id": "3.2",
+    "chapter": "3. Nearest doesn't mean near",
+    "title": "The page that wins every search",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/03_nearest_doesnt_mean_near/2_the_page_that_wins_every_search.py",
+    "solution": "solutions/03_nearest_doesnt_mean_near/2_the_page_that_wins_every_search.py",
+    "hint": "Print the length of each vector after it has been through `shorten`. Are they all 1?",
+    "done": "Cutting a vector changes its length, so cut first and then divide. Some APIs rescale the short ones for you and some don't, so check one vector's length before you trust it.",
+    "made": "6ebd33935e24cf95"
+  },
+  {
+    "id": "3.3",
+    "chapter": "3. Nearest doesn't mean near",
+    "title": "Nearest, from memory",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/03_nearest_doesnt_mean_near/3_nearest_from_memory.py",
+    "solution": "solutions/03_nearest_doesnt_mean_near/3_nearest_from_memory.py",
+    "hint": "`cosine` is the dot product, divided by the length of `a` times the length of `b`. The length of a vector is the square root of its dot product with itself. For `nearest`: score, drop, sort, cut, and only then round.",
+    "done": "That's a whole search engine by meaning, in about ten lines. What a product adds to it is speed at a size that you may never reach.",
+    "made": "14df995e14159c3a"
+  },
+  {
+    "id": "3.4",
+    "chapter": "3. Nearest doesn't mean near",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/03_nearest_doesnt_mean_near/4_fix_the_pull_request.py",
+    "solution": "solutions/03_nearest_doesnt_mean_near/4_fix_the_pull_request.py",
+    "hint": "Do `refresh` first. For each passage, look up the hash in `vectors` for this model, and go on if it's the same as `digest(text)`. A failed call adds 1 to a counter and writes nothing. In `search`, start with `live(db)`, and join `vectors` to `passages` so that a deleted passage drops out.",
+    "done": "The model's name is part of the key now. So a new model starts with every passage missing, the old one keeps working, and going back is one row in a table.",
+    "made": "2c769531be93fe4a"
+  },
+  {
+    "id": "3.5",
+    "chapter": "3. Nearest doesn't mean near",
+    "title": "Is the new model better?",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/03_nearest_doesnt_mean_near/5_is_the_new_model_better.py",
+    "solution": "solutions/03_nearest_doesnt_mean_near/5_is_the_new_model_better.py",
+    "hint": "Make a set of the questions that the old model found, and one for the new model. `fixed` and `broke` are the two differences. One of the pages has the id 0, so ask `is not None`, and not whether it's true.",
+    "done": "\"Five more found\" can hide ten that broke. A list of names is something that a person can look at, and it's what you'd show the team that has to say yes.",
+    "made": "17a3fe247478efd4"
+  },
+  {
     "id": "5.1",
     "chapter": "5. Validate at the door",
     "title": "The alarm that rings when errors vanish",

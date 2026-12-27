@@ -20,6 +20,8 @@
 3|dot product|Multiply two lists of numbers, pair by pair, and add up the results. It's a quick way to score how well two embeddings match.|dot product,dot products
 3|cosine similarity|A score for how closely two embeddings point the same way: 1 is the same direction, and 0 is unrelated. Length doesn't count, so a long text doesn't win only because it's long.|cosine similarity,cosine similarities
 3|nearest neighbour|The stored item whose embedding is closest to the one you're searching with. Finding a few of them is how a search by meaning works.|nearest neighbour,nearest neighbours
+3|floor|The lowest score that a search result may have. Without one, a search by meaning always finds something, even when no page is about the question.|floor,floors
+3|vector index|Links between embeddings that are close to each other, so that a search can skip most of them. It keeps a search over many millions quick, and now and then it misses the nearest one without saying so.|vector index,vector indexes
 4|attention|The part of a model that lets each token look at the ones before it and take what it needs from them. It's how "it" gets connected to the invoice three lines up.|attention
 4|attention head|One of many copies of attention that work side by side. Each can learn to look for something different, like the last name mentioned or the bracket that's still open.|attention head,attention heads
 4|causal mask|The rule that a token can only look back, and never ahead. It stops a model from learning by peeking at the answer.|causal mask

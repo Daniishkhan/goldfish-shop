@@ -46,14 +46,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** The defaults differ from one system to the next, and so does the order in which they're applied. Claude's newest API version refuses a temperature, and newer Gemini models ignore it. The gateway in chapter 44 has to know.
 - **Paper:** *The Curious Case of Neural Text Degeneration* (Holtzman et al., 2019): it introduced top-p, and found that always going for the likeliest text makes it bland and repetitive.
 
-### 3. Meaning as coordinates
-*Embeddings and nearest neighbours.*
-- **Opener:** A user searches the help centre for "get my money back" and finds nothing. The page they need is called "Refund policy".
-- **Primitive:** Vectors, the dot product, cosine similarity, nearest neighbour by comparing with every one.
-- **Sum:** Take two random directions in 1,000 dimensions: 99.8% of the time their cosine similarity is within 0.1 of zero. Nearly everything is unrelated to nearly everything.
-- **Exercises:** 1. Move one vector until it's nearest to "refund". 2. Find the bug: the longest document always wins, because nobody divided by the length. 3. Build `nearest(query, notes, k)`.
-- **Out loud:** Why cosine, and not distance? You change your embedding model: what has to happen to the index?
-- **In the wild:** pgvector, FAISS, and the vector search in most databases. Exact search is fine for longer than people think.
+### 3. Nearest doesn't mean near
+*Embeddings, cosine similarity, and what happens when the model changes.*
+- **Opener:** A bank's call centre searches 400,000 passages by meaning. On Friday the team switches to a better embedding model. By Monday, 99 of every 100 passages can't be found, there are no errors, and each search still returns ten results. The job that would have prevented it costs $4.
+- **Primitive:** The dot product, cosine similarity, and nearest neighbour by comparing with every one. A nightly job that embeds only what changed. The model's name in the key, a second set of vectors beside the first, and one switch. A floor, so that a search can come back empty. A hundred known questions, asked every hour.
+- **Sum:** Embedding 400,000 passages of 500 tokens again, at 2 cents a million tokens, costs $4. Skip it, and a question from the new model meets 396,000 vectors from the old one. To each other they're random directions in 1,024 dimensions, and 99.9% of those score within 0.1 of zero.
+- **Exercises:** 1. Move the floor until the right pages are shown and the wrong ones aren't. 2. Find the bug: one page wins every search, because the vectors are cut after they're rescaled. 3. Build `cosine` and `nearest` from memory. 4. Fix the pull request that moves the search to a new model. 5. Build the report that says what a new model fixed and what it broke.
+- **Out loud:** 400,000 passages, in Arabic and English, searched while the customer is on the line: how would you build it? You change your embedding model: what has to happen to the index?
+- **In the wild:** pgvector is exact until you add an index. LangChain's `index()` skips documents that haven't changed, even if the model has. Exact search is fine for longer than people think.
 
 ### 4. Attention, by hand
 *The transformer at interview depth.*
@@ -662,7 +662,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | --- | --- |
 | 1 | model, harness, agent, worker, runtime, eval, AI engineer |
 | 2 | token, logit, temperature, softmax, sampling, context window, top-p sampling, greedy decoding, logprobs, top-k |
-| 3 | embedding, dot product, cosine similarity, nearest neighbour |
+| 3 | embedding, dot product, cosine similarity, nearest neighbour, floor, vector index |
 | 4 | attention, attention head, causal mask, prefill, decode, KV cache |
 | 5 | type hint, dataclass, boundary validation, coercion, schema |
 | 6 | generator, coroutine, event loop |
