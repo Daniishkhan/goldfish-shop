@@ -29,7 +29,7 @@ Every chapter opens with a concrete production situation or failure in 2 to 4 se
 - **It stands alone.** You can paste it into a post on X and it makes sense to an engineer who has never seen the book.
 - **It has a number, or a thing that broke.** Preferably both. Every number that the first program shows has been in the text already.
 - **Orient before puzzling.** On chapter 1 or any multi-component overview, establish what the system is before asking the reader to guess or calculate.
-- **It's typical, and we don't pretend it's news.** These are realistic incidents, written as examples. Never hint that one happened at a named company, or to Dan, unless it did and there's a public write-up to link to.
+- **It's typical, and we don't pretend it's news.** These are realistic incidents, written as examples, and the foot of every chapter says so. Never hint that one happened at a named company, or to Dan, unless it did and there's a public write-up to link to.
 
 ## Ten rules for teaching
 

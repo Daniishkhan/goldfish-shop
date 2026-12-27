@@ -21,6 +21,7 @@
   .band .soon .t{font-weight:500}
   #toc .soon{display:flex;gap:.6rem;padding:.55rem 0;line-height:1.35;color:var(--soft)}
   .band .sofar{font-size:1rem;margin-top:1rem;font-weight:600}
+  .examples{margin-top:2rem;font:500 .95rem/1.5 var(--head);color:var(--soft)}
   .turn .next.wait{background:none;border:2px dashed var(--metal);border-radius:1rem;font-family:var(--head)}
   .turn .wait b{display:block}
   .hid{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

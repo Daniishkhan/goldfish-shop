@@ -139,7 +139,7 @@ uv run python tools/check_runner.py # not while a build is running
 uv run python tools/same_pages.py --show /path/to/scratch/dist-before dist
 ```
 
-If you added to `book/web/` or `book/build/`, build the sample as well: `node book/build.mjs --sample`.
+If you added to `book/web/` or `book/build/`, the other chapters share that code. So build the sample as well, with `node book/build.mjs --sample`, and run `browser` without a number.
 
 The build tells you what's missing, and lists it while the chapter is a draft. Take `!draft` out when the list is empty.
 
