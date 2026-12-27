@@ -1,0 +1,556 @@
+@ number 5m | How many orders to show?
+`find_orders` gives the model 200 orders at most, at about 90 tokens each. For the biggest customer that's 18,000 tokens at every step.
+
+Change `SHOW` so that no answer is longer than 2,500 tokens, and at least 10 of these 12 customers still see all of their orders.
+```
+-|SHOW = 200  # <- change this number
++|SHOW = 25  # <- change this number
+
+TOKENS_EACH = 90
+orders = [1, 1, 2, 2, 3, 4, 6, 9, 14, 22, 310, 1900]
+
+
+def tokens(count: int) -> int:
+    return min(count, SHOW) * TOKENS_EACH
+
+
+for count in orders:
+    note = "" if count <= SHOW else f"  (cut, {count - SHOW} hidden)"
+    print(f"{count:>5} orders: {tokens(count):>6,} tokens{note}")
+//////
+check("the longest answer is 2,500 tokens at most", max(map(tokens, orders)) <= 2_500, True)
+check("customers who see all of their orders", sum(count <= SHOW for count in orders) >= 10, True)
+```
+hint: The tenth customer has 22 orders, so that's the least you can show. How many times does 90 go into 2,500?
+done: Anything from 22 to 27. You choose the cut from what most customers have and what you'll pay. The other two get a list that's been cut, so the note under it isn't optional.
+@ bug 10m | Cancelled, it said
+A customer cancels an order, the tool says that it's cancelled, and the next day the parcel arrives. The `UPDATE` is right: it only touches an order that's still `open`. But the tool never looks at whether it did anything.
+
+`cancel` returns two things, `(changed, message)`:
+
+- `changed` is `True` only if *this call* cancelled the order.
+- If the order was in another state, the message has the order's number and its state in it, whatever that state is called.
+- If there's no such order, the message has "no order" in it.
+- When nothing was changed, the message starts with "Nothing was changed".
+```
+def cancel(db, order):
+-|    db.execute("""UPDATE orders SET state = 'cancelled'
+-|                  WHERE id = ? AND state = 'open'""", (order,))
+-|    return True, f"Order {order} is cancelled."
++|    changed = db.execute(
++|        """UPDATE orders SET state = 'cancelled'
++|           WHERE id = ? AND state = 'open'""", (order,)).rowcount
++|    if changed:
++|        return True, f"Order {order} is cancelled."
++|    row = db.execute("SELECT state FROM orders WHERE id = ?",
++|                     (order,)).fetchone()
++|    if row is None:
++|        return False, (f"Nothing was changed. There's no order "
++|                       f"{order}. Call find_orders.")
++|    return False, (f"Nothing was changed. Order {order} is "
++|                   f"{row[0]}, so it can't be cancelled now.")
+//////
+import sqlite3
+
+
+def shop():
+    db = sqlite3.connect(":memory:", isolation_level=None)
+    db.execute("CREATE TABLE orders (id INTEGER PRIMARY KEY, state TEXT)")
+    db.executemany("INSERT INTO orders VALUES (?, ?)", [(11, "shipped"), (12, "open"), (13, "cancelled"), (14, "held at customs"), (15, "open")])
+    return db
+
+
+def states(db):
+    return dict(db.execute("SELECT id, state FROM orders ORDER BY id"))
+
+
+def look(answer):
+    """The answer in two pieces, whatever came back."""
+    return answer if isinstance(answer, tuple) and len(answer) == 2 else (answer, "")
+
+
+before = states(shop())
+db = shop()
+changed, said = look(cancel(db, 12))
+check("an open order: changed", changed, True)
+check("the message has its number", "12" in said, True)
+check("and it doesn't say that nothing was changed", "nothing was changed" in said.lower(), False)
+check("only that order is different now", states(db), {**before, 12: "cancelled"})
+
+for order, state in ((11, "shipped"), (13, "cancelled"), (14, "held at customs")):
+    db = shop()
+    changed, said = look(cancel(db, order))
+    check(f"an order that's {state}: changed", changed, False)
+    check("the message starts with", said[:19], "Nothing was changed")
+    check("it has the number and the state in it", str(order) in said and state in said, True)
+    check("and no order is different", states(db), before)
+
+db = shop()
+changed, said = look(cancel(db, 99))
+check("an order that doesn't exist: changed", changed, False)
+check("the message starts with", said[:19], "Nothing was changed")
+check("and it says", "no order" in said.lower(), True)
+
+db = shop()
+check("cancelled twice: the first call, and then the second", (look(cancel(db, 15))[0], look(cancel(db, 15))[0]), (True, False))
+```
+hint: `db.execute(...)` gives you a cursor, and its `rowcount` says how many rows were changed. If it's 0, look the order up to find out why.
+done: "The code ran" and "it happened" are two different facts, and only one of them is worth telling a customer.
+@ fill 20m | What the model gets to hear
+Every tool goes through `run_tool`. It returns a dict with `content`, the text for the model, and `is_error`, which is `True` or `False`. Write the four cases:
+
+- The tool returns text: pass it on.
+- It raises `CantDo`: the tool wrote that message for the model, so pass on `str(error)`, marked as an error. Don't call the tool again.
+- It raises `Busy`: nothing happened, and it'll pass. Wait `error.wait` seconds with `clock.sleep`, and call it again. Three calls in all, and no wait after the last. If the third is busy too, the content is `STILL_BUSY`, marked as an error.
+- It raises any other `Exception`: you don't know what it did, so don't call it again. `log(error)` writes the details down and gives you a number. The content is `BROKEN` with that number in it, marked as an error. Nothing from the error itself may reach the model.
+```
+STILL_BUSY = ("Nothing was done. The system is busy, and it has been "
+              "tried three times. Tell the customer to come back "
+              "later.")
+BROKEN = ("The tool broke, and it may have made the change or not. "
+          "Don't call it again. An engineer has it, as number "
+          "{number}.")
+
+
+class CantDo(Exception):
+    """The tool refuses. Its message is written for the model."""
+
+
+class Busy(Exception):
+    def __init__(self, wait):
+        super().__init__(f"busy, wait {wait}")
+        self.wait = wait  # in seconds
+
+
+def run_tool(tool, args, clock, log):
+-|    # <- write the other three cases
+-|    return {"content": tool(**args), "is_error": False}
++|    for call in range(3):
++|        try:
++|            return {"content": tool(**args), "is_error": False}
++|        except CantDo as error:
++|            return {"content": str(error), "is_error": True}
++|        except Busy as error:
++|            if call < 2:
++|                clock.sleep(error.wait)
++|        except Exception as error:
++|            text = BROKEN.format(number=log(error))
++|            return {"content": text, "is_error": True}
++|    return {"content": STILL_BUSY, "is_error": True}
+//////
+class Clock:
+    def __init__(self):
+        self.waits = []
+
+    def sleep(self, seconds):
+        self.waits.append(seconds)
+
+
+def go(*script, number=4711, **args):
+    """One tool that follows a script. Gives back everything that happened."""
+    clock, calls, logged, script = Clock(), [], [], list(script)
+
+    def tool(**given):
+        calls.append(given)
+        if len(calls) > 20:
+            raise SystemExit("not yet  the tool was called more than 20 times")
+        line = script.pop(0) if len(script) > 1 else script[0]
+        if isinstance(line, Exception):
+            raise line
+        return line
+
+    def log(error):
+        logged.append(error)
+        return number
+
+    try:
+        result = run_tool(tool, args, clock, log)
+    except Exception as error:
+        result = f"it raised {type(error).__name__}"
+    return {"result": result, "calls": len(calls), "waits": clock.waits, "logged": len(logged), "args": calls[-1] if calls else None}
+
+
+def wanted(content, is_error, calls=1, waits=(), logged=0, args=None):
+    return {"result": {"content": content, "is_error": is_error}, "calls": calls, "waits": list(waits), "logged": logged, "args": args or {}}
+
+
+check("it works", go("Refunded $49.90.", order="7731"), wanted("Refunded $49.90.", False, args={"order": "7731"}))
+check("it says something with 'error' in it, and that's fine", go("The customer reports error 57."), wanted("The customer reports error 57.", False))
+check("it refuses", go(CantDo("Nothing was refunded. It needs a person.")), wanted("Nothing was refunded. It needs a person.", True))
+check("busy once, and then it works", go(Busy(2), "ok then", item="lamp"), wanted("ok then", False, 2, [2], args={"item": "lamp"}))
+check("busy twice, and then it works", go(Busy(2), Busy(7), "ok then"), wanted("ok then", False, 3, [2, 7]))
+check("busy three times", go(Busy(3), Busy(5), Busy(9), "too late"), wanted(STILL_BUSY, True, 3, [3, 5]))
+check("busy, and then it refuses", go(Busy(4), CantDo("Nothing was done.")), wanted("Nothing was done.", True, 2, [4]))
+secret = ConnectionError("postgres://refunds:hunter2@10.0.0.7 closed the connection")
+check("it breaks", go(secret), wanted(BROKEN.format(number=4711), True, logged=1))
+check("it breaks in another way", go(KeyError("cents"), "it would work now", number=12), wanted(BROKEN.format(number=12), True, logged=1))
+check("a timeout isn't 'busy'", go(TimeoutError(), "it would work now"), wanted(BROKEN.format(number=4711), True, logged=1))
+check("busy, and then it breaks", go(Busy(1), secret, "too late"), wanted(BROKEN.format(number=4711), True, 2, [1], 1))
+```
+hint: A `for` loop with three rounds, and a `try` inside it. Three of the four cases `return` from inside the loop. The order of the `except` lines matters: Python takes the first one that fits.
+done: The model hears about three of these four cases, and about none of your passwords. The fourth, a busy system, mostly gets settled before it hears anything.
+@ bug 30m | Fix the pull request
+These are the two tools from "Read this code". Fix what you found.
+
+`find_orders` gets one more input, `month=""`, like `"2026-03"`. It still shows 20 orders at most, the newest first. When there are more, it adds a last line with how many there are in all, and says that `month` finds the others.
+
+`refund` always returns a sentence for the model:
+
+- If the order isn't this customer's, nothing is refunded, and the message has "no order" in it. It doesn't let on that the order belongs to another customer.
+- If the reason isn't in `REASONS`, nothing is refunded. The message tells the model to ask the customer, and it has none of the reasons in it.
+- Three functions below the line do the rest: `reserve`, `settle` and `ask_a_person`. Read what each one says about itself. If a person has to decide, the message has the number of the request in it, and doesn't mention the limit.
+- `bank.refund(order, cents, key)` returns `"paid"`, `"pending"` or `"failed"`. Record that, and put the same word in the message.
+- If the bank call raises an error, you don't know whether the money went. Leave the refund as it is, so that the next call asks again with the same key. The message has "don't know" in it, and nothing from the error.
+```
+LIMIT = 200  # dollars
+REASONS = ("damaged", "late", "wrong item", "changed mind")
+
+
+-|def find_orders(db, customer):
+-|    rows = db.execute(
+-|        """SELECT id, day, item FROM orders
+-|           WHERE customer = ?
+-|           ORDER BY day DESC LIMIT 20""", (customer,))
+-|    return "\n".join(f"{id} {day} {item}"
+-|                     for id, day, item in rows)
++|def find_orders(db, customer, month=""):
++|    rows = db.execute(
++|        """SELECT id, day, item FROM orders
++|           WHERE customer = ? AND day LIKE ?
++|           ORDER BY day DESC""",
++|        (customer, month + "%")).fetchall()
++|    lines = [f"{id} {day} {item}"
++|             for id, day, item in rows[:20]]
++|    if len(rows) > 20:
++|        lines.append(f"These are the newest 20 of {len(rows)}. "
++|                     "To see others, give a month, like 2026-03.")
++|    return "\n".join(lines) or "There are no orders to show."
+
+
+def refund(db, bank, customer, order, dollars, reason):
+-|    if dollars > LIMIT:
+-|        return f"Too much. Send ${LIMIT} or less."
+-|    if reason not in REASONS:
+-|        return "Unknown reason. Use one like 'damaged'."
+-|    try:
+-|        bank.refund(order, cents=int(dollars * 100))
+-|        db.execute(
+-|            """INSERT INTO refunds (order_id, cents)
+-|               VALUES (?, ?)""", (
+-|                   order, int(dollars * 100)))
+-|        return "ok"
+-|    except Exception as error:
+-|        return f"Error: {error!r}. Please try again."
++|    mine = db.execute(
++|        "SELECT 1 FROM orders WHERE id = ? AND customer = ?",
++|        (order, customer)).fetchone()
++|    if mine is None:
++|        return ("Nothing was refunded. This customer has "
++|                f"no order {order}. Call find_orders.")
++|    if reason not in REASONS:
++|        return ("Nothing was refunded. That isn't one of our "
++|                "reasons. Ask the customer what happened.")
++|    cents = round(dollars * 100)
++|    key = reserve(db, order, cents)
++|    if key is None:
++|        number = ask_a_person(db, order, cents)
++|        return ("Nothing was refunded. A person has to decide, "
++|                f"and they have it as request {number}. Tell "
++|                "the customer. Your part is done.")
++|    try:
++|        answer = bank.refund(order, cents, key)
++|    except Exception:
++|        return ("The bank didn't answer, so we don't know "
++|                "whether the money went. Call refund once "
++|                "more, with the same order and amount.")
++|    settle(db, key, answer)
++|    return (f"The bank says {answer}: ${cents / 100:.2f} "
++|            f"for order {order}. Tell the customer that.")
+//////
+import sqlite3
+
+# ---- Three functions to use ----
+
+
+def reserve(db, order, cents):
+    """Writes the refund down before it's sent, and returns its key.
+
+    Returns None if the order's refunds would come to more than
+    LIMIT, if a person has the order already, or if the amount
+    isn't above zero. If the same refund was sent before and the
+    bank never answered, you get the same key again.
+    """
+    row = db.execute(
+        """SELECT key FROM refunds WHERE order_id = ? AND cents = ?
+           AND status = 'unknown'""", (order, cents)).fetchone()
+    if row:
+        return row[0]
+    (count,) = db.execute(
+        "SELECT COUNT(*) FROM refunds WHERE order_id = ?",
+        (order,)).fetchone()
+    key = f"{order}-{count + 1}"
+    added = db.execute(
+        """INSERT INTO refunds (key, order_id, cents, status)
+           SELECT :key, :order, :cents, 'unknown'
+           WHERE :cents > 0
+             AND :cents + (SELECT COALESCE(SUM(cents), 0) FROM refunds
+                           WHERE order_id = :order
+                             AND status != 'failed') <= :most
+             AND NOT EXISTS (SELECT 1 FROM requests
+                             WHERE order_id = :order)""",
+        {"key": key, "order": order, "cents": cents,
+         "most": LIMIT * 100})
+    return key if added.rowcount == 1 else None
+
+
+def settle(db, key, status):
+    """Records what the bank said: "paid", "pending" or "failed"."""
+    db.execute("UPDATE refunds SET status = ? WHERE key = ?",
+               (status, key))
+
+
+def ask_a_person(db, order, cents):
+    """Opens a request, and returns its number.
+
+    An order has one request. Ask again, and you get the same number.
+    """
+    db.execute("""INSERT OR IGNORE INTO requests (order_id, cents)
+                  VALUES (?, ?)""", (order, cents))
+    return db.execute("SELECT id FROM requests WHERE order_id = ?",
+                      (order,)).fetchone()[0]
+
+
+# ---- A bad day ----
+class Bank:
+    """It pays once for each key. Without a key, it pays every time."""
+
+    def __init__(self, *script):
+        self.script, self.seen, self.sent, self.calls = list(script), {}, [], 0
+
+    def refund(self, order, cents, key=None):
+        self.calls += 1
+        what = self.script.pop(0) if self.script else "paid"
+        if what == "lost on the way there":
+            raise TimeoutError("refunds-db.internal:5432 user=refunds password=hunter2")
+        if key is not None and key in self.seen:
+            answer = self.seen[key]
+        else:
+            answer = "paid" if what == "lost on the way back" else what
+            self.seen[key] = answer
+            if answer != "failed":
+                self.sent.append((order, cents))
+        if what == "lost on the way back":
+            raise TimeoutError("refunds-db.internal:5432 user=refunds password=hunter2")
+        return answer
+
+
+def shop():
+    db = sqlite3.connect(":memory:", isolation_level=None)
+    db.execute("CREATE TABLE orders (id INTEGER PRIMARY KEY, customer TEXT, day TEXT, item TEXT)")
+    db.execute("CREATE TABLE refunds (key TEXT UNIQUE, order_id INTEGER, cents INTEGER, status TEXT)")
+    db.execute("CREATE TABLE requests (id INTEGER PRIMARY KEY, order_id INTEGER UNIQUE, cents INTEGER)")
+    db.execute("INSERT INTO requests VALUES (640, 1, 90000)")
+    db.executemany("INSERT INTO orders VALUES (?, ?, ?, ?)", [(7731, "Ana", "2026-05-02", "kettle"), (8102, "Ana", "2026-06-09", "desk"), (9001, "Ben", "2026-06-11", "sofa")])
+    db.executemany("INSERT INTO orders VALUES (?, 'Cho', ?, 'gloves')", [(100 + n, f"2026-{1 + n // 9:02}-{1 + 3 * (n % 9):02}") for n in range(47)])
+    db.executemany("INSERT INTO orders VALUES (?, 'Dee', ?, 'paper')", [(300 + n, f"2026-04-{1 + n:02}") for n in range(20)])
+    return db
+
+
+def statuses(db):
+    return [row[0] for row in db.execute("SELECT status FROM refunds ORDER BY rowid")]
+
+
+db = shop()
+lines = find_orders(db, "Dee").split("\n")
+check("20 orders: the first line and the number of lines", (lines[0], len(lines)), ("319 2026-04-20 paper", 20))
+lines = find_orders(db, "Cho").split("\n")
+check("47 orders: it shows the newest 20 and one line more", (lines[0], lines[19][:3], len(lines)), ("146 2026-06-04 gloves", "127", 21))
+check("the last line says how many there are, and how to see the others", "47" in lines[-1] and "month" in lines[-1].lower(), True)
+lines = find_orders(db, "Cho", month="2026-01").split("\n")
+check("and it works: the orders from January", (len(lines), lines[-1]), (9, "100 2026-01-01 gloves"))
+check("another customer's orders stay out of it", "sofa" in find_orders(db, "Ana", month="2026-06"), False)
+
+db, bank = shop(), Bank()
+said = refund(db, bank, "Ana", 7731, 19.99, "damaged")
+check("a small refund: the bank sent", bank.sent, [(7731, 1999)])
+check("the message has the bank's word in it", "paid" in str(said).lower(), True)
+check("and it's in the table", db.execute("SELECT order_id, cents, status FROM refunds").fetchall(), [(7731, 1999, "paid")])
+
+db, bank = shop(), Bank()
+said = refund(db, bank, "Ana", 9001, 20, "damaged")
+check("another customer's order: the bank sent", bank.sent, [])
+check("the message has 'no order' in it", "no order" in said.lower(), True)
+check("and it's the same as for an order that doesn't exist", said.replace("9001", "9999"), refund(db, bank, "Ana", 9999, 20, "damaged"))
+refund(db, bank, "Ana", 9001, 480, "damaged")
+check("and a person doesn't get a request for a stranger's order", db.execute("SELECT COUNT(*) FROM requests WHERE order_id != 1").fetchone()[0], 0)
+
+db, bank = shop(), Bank()
+said = refund(db, bank, "Ana", 7731, 20, "broken in the post").lower()
+check("a reason that isn't on the list: the bank sent", bank.sent, [])
+check("the model is told to ask the customer", "ask" in said and "customer" in said, True)
+check("and it isn't given a reason to copy", [r for r in REASONS if r in said], [])
+
+db, bank = shop(), Bank()
+said = [refund(db, bank, "Ana", 8102, dollars, "damaged") for dollars in (480, 200, 200, 80)]
+check("$480, and then in pieces: the bank sent", bank.sent, [])
+check("a person has it, once, with the whole amount", db.execute("SELECT id, order_id, cents FROM requests WHERE order_id != 1").fetchall(), [(641, 8102, 48000)])
+check("each message has the request's number", ["641" in text for text in said], [True] * 4)
+check("and doesn't mention the limit", ["200" in text for text in said], [False] * 4)
+
+db, bank = shop(), Bank()
+for dollars in (150, 50, 30):
+    refund(db, bank, "Ana", 8102, dollars, "late")
+check("$150, $50 and then $30 on one order: the bank sent", bank.sent, [(8102, 15000), (8102, 5000)])
+refund(db, bank, "Ana", 7731, 30, "late")
+check("another order has a limit of its own", bank.sent[-1], (7731, 3000))
+
+db, bank = shop(), Bank()
+for dollars in (-300, 480):
+    refund(db, bank, "Ana", 8102, dollars, "late")
+check("minus $300, and then $480: the bank sent", bank.sent, [])
+
+for word in ("pending", "failed"):
+    db, bank = shop(), Bank(word)
+    said = refund(db, bank, "Ana", 7731, 49.90, "late").lower()
+    check(f"the bank says {word}: so does the message", word in said and "paid" not in said, True)
+    check("and so does the table", statuses(db), [word])
+
+db, bank = shop(), Bank("failed")
+refund(db, bank, "Ana", 8102, 200, "late")
+refund(db, bank, "Ana", 8102, 200, "late")
+check("it failed, and the next try works: the bank sent", bank.sent, [(8102, 20000)])
+
+for how in ("lost on the way there", "lost on the way back"):
+    db, bank = shop(), Bank(how)
+    said = refund(db, bank, "Ana", 8102, 120, "late")
+    check(f"no answer ({how}): the message has \"don't know\" in it", "don't know" in said.lower().replace("’", "'"), True)
+    check("and nothing from the error", [w for w in ("hunter2", "Timeout", "internal") if w in said], [])
+    check("the table doesn't claim to know either", statuses(db), ["unknown"])
+    check("one call to the tool is one call to the bank", bank.calls, 1)
+    refund(db, bank, "Ana", 8102, 120, "late")
+    check("the model asks again: the bank sent it", bank.sent, [(8102, 12000)])
+    check("and now the table knows", statuses(db), ["paid"])
+    refund(db, bank, "Ana", 8102, 120, "late")
+    check("another $120 is a new refund, over the limit, so the bank still sent", bank.sent, [(8102, 12000)])
+```
+hint: Go in this order: whose order is it, is the reason one that we have, `reserve`, and then the bank. Everything before `reserve` can return without having changed anything. Only the call to the bank belongs inside the `try`.
+done: The tool now has five ways to say that something didn't happen, and each says whose turn it is. The model can still try $200 after $480. It just doesn't get anywhere.
+@ build 45m | One tool that edits text
+A coding agent's most used tool. `edit(text, old, new)` replaces `old` with `new` if it can only mean one place. It returns a dict:
+
+- `text`: the text afterwards. If nothing was changed, it's exactly the text that came in.
+- `changed`: `True` or `False`
+- `lines`: a list of line numbers, counted from 1
+- `say`: the message for the model. Every number in `lines` is in it.
+
+The cases, in this order:
+
+- `old` is empty, or the same as `new`: nothing is changed, and `lines` is empty.
+- `old` is in the text once: replace it. Leave every other character as it was, tabs and line endings included. `lines` has the line where `old` started. `say` has `new` in it.
+- It's there more than once: nothing is changed. `lines` has each line where it starts, even if two of them overlap. A line is listed once.
+- It isn't there: nothing is changed. Maybe the model got the spaces wrong. So compare whole lines, without the spaces and tabs at either end of each. `lines` has every line where `old` would then fit. If there's none, it's empty.
+
+Whenever nothing was changed, `say` starts with "Nothing was changed".
+```
+def edit(text: str, old: str, new: str) -> dict:
+-|    return {}  # <- write this part
++|    def answer(after, lines, say):
++|        if after == text:
++|            say = "Nothing was changed. " + say
++|        where = ", ".join(map(str, lines))
++|        return {"text": after, "changed": after != text,
++|                "lines": lines, "say": say.format(where=where)}
++|
++|    if not old:
++|        return answer(text, [], "`old` is empty.")
++|    if old == new:
++|        return answer(text, [], "`old` and `new` are the same.")
++|
++|    places, at = [], text.find(old)
++|    while at >= 0:
++|        places.append(at)
++|        at = text.find(old, at + 1)
++|    lines = sorted({text.count("\n", 0, at) + 1 for at in places})
++|    if len(places) == 1:
++|        at = places[0]
++|        after = text[:at] + new + text[at + len(old):]
++|        done = answer(after, lines, "Edited line {where}: ")
++|        done["say"] += new or "(nothing, it was deleted)"
++|        return done
++|    if places:
++|        return answer(text, lines, (
++|            "It's there more than once, from line {where}. "
++|            "Send more of the lines around the one you mean."))
++|
++|    have = [line.strip() for line in text.split("\n")]
++|    want = [line.strip() for line in old.split("\n")]
++|    near = [i + 1 for i in range(len(have) - len(want) + 1)
++|            if have[i:i + len(want)] == want]
++|    if near:
++|        return answer(text, near, (
++|            "Line {where} differs only in its spaces. Copy it "
++|            "exactly."))
++|    return answer(text, [], "It isn't there. Read the file again.")
+//////
+def look(result, *keys):
+    result = result if isinstance(result, dict) else {}
+    return {key: result.get(key, "missing") for key in keys}
+
+
+def refused(text, old, new, lines):
+    """Nothing may change, and the message has to say so."""
+    got = edit(text, old, new)
+    check("  nothing changed, and these lines", look(got, "text", "changed", "lines"), {"text": text, "changed": False, "lines": lines})
+    check("  it says so first", str(got.get("say"))[:19], "Nothing was changed")
+    check("  and gives the line numbers", [n for n in lines if str(n) not in got["say"]], [])
+
+
+def edited(text, old, new, after, line):
+    got = edit(text, old, new)
+    check("  the text, and the line", look(got, "text", "changed", "lines"), {"text": after, "changed": True, "lines": [line]})
+    check("  the message has the line and the new text", str(line) in got["say"] and new in got["say"] and not got["say"].startswith("Nothing"), True)
+
+
+CODE = "def total(items):\n    t = 0\n    for i in items:\n        t += i.price\n    return t\n"
+print("one place:")
+edited(CODE, "i.price", "i.price * i.count", CODE.replace("i.price", "i.price * i.count"), 4)
+print("two lines, one place:")
+edited(CODE, "t = 0\n    for i in items:", "t = 0\n    for i in reversed(items):", CODE.replace("in items", "in reversed(items)"), 2)
+print("curly braces in the new text:")
+edited(CODE, "return t", "return {t}", CODE.replace("return t", "return {t}"), 5)
+print("deleting:")
+edited(CODE, "    t = 0\n", "", CODE.replace("    t = 0\n", ""), 2)
+MAKE = "build:\n\tgo build\n\ntest:\n\tgo test\n"
+print("a Makefile, with tabs:")
+edited(MAKE, "go build", "go build -v", "build:\n\tgo build -v\n\ntest:\n\tgo test\n", 2)
+print("Windows line endings, and spaces at the end:")
+edited("a = 1  \r\nb = 2\r\nc = 3\t\r\n", "b = 2", "b = 5", "a = 1  \r\nb = 5\r\nc = 3\t\r\n", 2)
+print("the new text has the old one in it:")
+edited("x = 1", "x", "xx", "xx = 1", 1)
+
+print("nothing to look for:")
+refused(CODE, "", "hello", [])
+print("nothing to change:")
+refused(CODE, "return t", "return t", [])
+print("nothing to change, and it isn't there either:")
+refused(CODE, "zebra", "zebra", [])
+print("in three places:")
+refused("ok\nx = 1\ny = 2\nx = 1\nz = 3\nx = 1\n", "x = 1", "x = 9", [2, 4, 6])
+print("two lines, in two places:")
+refused("ok\na\nb\nc\na\nb\n", "a\nb", "z", [2, 5])
+print("two that overlap:")
+refused("a\nb\na\nb\na\n", "a\nb\na", "z", [1, 3])
+print("twice on the same line:")
+refused("one\nx = x + 1\n", "x", "y", [2])
+print("the spaces are wrong:")
+refused(CODE, "t += i.price\nreturn t", "return 0", [4])
+print("the spaces are wrong, and it would fit twice:")
+refused("if a:\n    go()\nif b:\n\tgo()\n", "  go()  ", "stop()", [2, 4])
+print("a piece of a line isn't a whole line:")
+refused("a  = 1\n", "a = 1", "a = 2", [])
+refused("\tvalue = 10\n", "    value = 1", "value = 2", [])
+print("it isn't there at all:")
+refused(CODE, "zebra", "horse", [])
+```
+hint: `text.find(old, at + 1)` in a loop finds overlapping places too, which `count` doesn't. The number of line breaks before a place, plus one, is its line. For the last case, split both into lines, `strip` each one, and slide the short list along the long one.
+done: That's the idea behind Claude Code's edit tool as well: refuse unless there's one place, and say what to do about the others. The demo from "Now read a real one" gets at least five of these cases wrong.

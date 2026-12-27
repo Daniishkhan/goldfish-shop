@@ -165,15 +165,15 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** Claude Code's Stop hook and Aider run your checks in their loop, and both stop sending the agent back after a while. `terraform plan` and Kubernetes' `dryRun` do the same for infrastructure.
 - **Paper:** *SWE-bench* (Jimenez et al., 2023): real bugs from real repos, marked by the project's own tests.
 
-### 15. Errors that teach
+### 15. An error is an instruction
 *Tool design, from the model's side.*
-- **Opener:** The agent calls the booking API nine times and gets `Error 400` nine times. The date format was wrong. The API knew that, and didn't say.
-- **Primitive:** Tools shaped like the job and not like your API. Errors that say what was wrong, what would be right and what to try next. Results cut to size, with a note that they were cut.
-- **Sum:** Say the model recovers from "Error 400" 30% of the time, and from "dates look like 2027-03-14" 80% of the time. After two retries: 51% against 96%.
-- **Exercises:** 1. Rewrite one error message until the model gets through. 2. Find the tool that says "ok" when nothing happened. 3. Build one `edit_file` to replace five small tools, with an error for text that appears twice.
-- **Out loud:** You have a REST API with 40 endpoints: how do you give it to an agent? What goes into an error meant for a model, and not for a person?
-- **In the wild:** Every serious coding agent has its own carefully shaped edit tool.
-- **Paper:** *SWE-agent* (Yang et al., 2024): the same model does far better with tools designed for it.
+- **Opener:** A retailer's support agent may refund up to $200 without asking a person. The team rewrites every error message to say what to do next, and failed calls fall from 22% to 3%. In the same month the agent pays out $432,000 in refunds above its limit, and no person has approved any of it.
+- **Primitive:** An error in three parts: what happened, what's true, and the one next step. Tools shaped like the job and not like your API. Results that say what changed, and lists that say they were cut. The hole: a message that gets the model past a typo also gets it past a rule. So the code counts the order and not the call, a person gets the request, and the message says that the model's part is done.
+- **Sum:** An agent may refund $200 without a person. Of 90,000 requests a month, 4% are for more, at $480 on average. The error says that $200 is the most, so one time in four (an assumption) the agent sends the refund in pieces: 2,700 calls, every one of them allowed, and $432,000 that no person approved.
+- **Exercises:** 1. Choose how many orders a tool may show. 2. Find the tool that says "cancelled" when nothing happened. 3. Fill in `run_tool`, which decides what the model hears when a tool is busy, refuses or breaks. 4. Fix the pull request with the two refund tools. 5. Build `edit(text, old, new)`, which refuses unless there's one place that it can mean.
+- **Out loud:** Our agent has a tool called `issue_refund` that returns "OK" or "error": make it safe to use. We have a REST API with 40 endpoints: how do you give it to an agent?
+- **In the wild:** Claude's `is_error`, MCP's `isError`, LangGraph's `ToolNode`, and the fixed sentence that the OpenAI Agents SDK sends. Claude Code's edit tool wants the old text to be in the file exactly once.
+- **Paper:** *SWE-agent* (Yang et al., 2024): with commands made for it, the same model fixed 18% of a set of real bugs, against 11% with an ordinary shell.
 
 ### 16. Sixty tools is too many
 *MCP, and showing tools a few at a time.*
@@ -622,7 +622,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 12 | *Don't Break the Cache* (2026) | Caching cut the cost of agent runs by 41% to 80%, with three providers |
 | 13 | *ReAct* (Yao et al., 2022) | Reasoning and acting in turns |
 | 14 | *SWE-bench* (Jimenez et al., 2023) | Real bugs, marked by the project's own tests |
-| 15 | *SWE-agent* (Yang et al., 2024) | An interface made for the agent matters as much as the model |
+| 15 | *SWE-agent* (Yang et al., 2024) | The same model with commands made for it: 18% of a set of real bugs fixed, against 11% with an ordinary shell |
 | 18 | *Lost in the Middle* (Liu et al., 2023) | Recall is U-shaped: the middle of a long context gets missed |
 | 20 | *The Probabilistic Relevance Framework: BM25 and Beyond* (Robertson and Zaragoza, 2009) | Rare words count for more, and long pages for less. **Proposed** |
 | 21 | *Reciprocal Rank Fusion* (Cormack et al., 2009) | 1 / (k + rank) beats tuning scores against each other |

@@ -780,6 +780,66 @@
     "made": "edd849dd539d6a8f"
   },
   {
+    "id": "15.1",
+    "chapter": "15. An error is an instruction",
+    "title": "How many orders to show?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/15_an_error_is_an_instruction/1_how_many_orders_to_show.py",
+    "solution": "solutions/15_an_error_is_an_instruction/1_how_many_orders_to_show.py",
+    "hint": "The tenth customer has 22 orders, so that's the least you can show. How many times does 90 go into 2,500?",
+    "done": "Anything from 22 to 27. You choose the cut from what most customers have and what you'll pay. The other two get a list that's been cut, so the note under it isn't optional.",
+    "made": "9a5ac981ebb1b808"
+  },
+  {
+    "id": "15.2",
+    "chapter": "15. An error is an instruction",
+    "title": "Cancelled, it said",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/15_an_error_is_an_instruction/2_cancelled_it_said.py",
+    "solution": "solutions/15_an_error_is_an_instruction/2_cancelled_it_said.py",
+    "hint": "`db.execute(...)` gives you a cursor, and its `rowcount` says how many rows were changed. If it's 0, look the order up to find out why.",
+    "done": "\"The code ran\" and \"it happened\" are two different facts, and only one of them is worth telling a customer.",
+    "made": "f746a50401b94cf9"
+  },
+  {
+    "id": "15.3",
+    "chapter": "15. An error is an instruction",
+    "title": "What the model gets to hear",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/15_an_error_is_an_instruction/3_what_the_model_gets_to_hear.py",
+    "solution": "solutions/15_an_error_is_an_instruction/3_what_the_model_gets_to_hear.py",
+    "hint": "A `for` loop with three rounds, and a `try` inside it. Three of the four cases `return` from inside the loop. The order of the `except` lines matters: Python takes the first one that fits.",
+    "done": "The model hears about three of these four cases, and about none of your passwords. The fourth, a busy system, mostly gets settled before it hears anything.",
+    "made": "45e973e98b672f54"
+  },
+  {
+    "id": "15.4",
+    "chapter": "15. An error is an instruction",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/15_an_error_is_an_instruction/4_fix_the_pull_request.py",
+    "solution": "solutions/15_an_error_is_an_instruction/4_fix_the_pull_request.py",
+    "hint": "Go in this order: whose order is it, is the reason one that we have, `reserve`, and then the bank. Everything before `reserve` can return without having changed anything. Only the call to the bank belongs inside the `try`.",
+    "done": "The tool now has five ways to say that something didn't happen, and each says whose turn it is. The model can still try $200 after $480. It just doesn't get anywhere.",
+    "made": "e353b7ff4f219f69"
+  },
+  {
+    "id": "15.5",
+    "chapter": "15. An error is an instruction",
+    "title": "One tool that edits text",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/15_an_error_is_an_instruction/5_one_tool_that_edits_text.py",
+    "solution": "solutions/15_an_error_is_an_instruction/5_one_tool_that_edits_text.py",
+    "hint": "`text.find(old, at + 1)` in a loop finds overlapping places too, which `count` doesn't. The number of line breaks before a place, plus one, is its line. For the last case, split both into lines, `strip` each one, and slide the short list along the long one.",
+    "done": "That's the idea behind Claude Code's edit tool as well: refuse unless there's one place, and say what to do about the others. The demo from \"Now read a real one\" gets at least five of these cases wrong.",
+    "made": "fbb326547385dbb5"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

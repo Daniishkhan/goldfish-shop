@@ -65,7 +65,7 @@
 14|verifier|Code that checks an agent's work without asking the agent: a test, a type checker, a count that has to match. It catches work that the model says is finished and isn't.|verifier,verifiers
 14|verification loop|Check the work, show the model what failed, let it try again, and stop after a few tries. Mistakes get fixed before a person ever sees them.|verification loop,verification loops
 14|dry run|Finding out what a change would do without doing it. You see that a command would delete 40,000 rows while there's still time to say no.|dry run,dry runs
-15|actionable error|An error message that says what was wrong and what to do about it, with an example. The model can then correct itself, and doesn't send the same mistake again.|actionable error,actionable errors
+15|actionable error|An error message that says what happened, what's true now and what to do next. The model can then correct itself, and doesn't send the same mistake again.|actionable error,actionable errors
 15|truncation|Cutting off a long result and saying how much was cut. If you don't say so, the model takes the part that it sees for the whole thing.|truncation
 16|Model Context Protocol|An agreed way, called MCP for short, for a program to offer tools to any agent. You connect a system once, and don't have to write it again for each agent.|Model Context Protocol,MCP
 16|namespace|A prefix on a tool's name that says which system it belongs to, like "billing" or "crm". Two systems can then both have a "search" without getting mixed up.|namespace,namespaces
