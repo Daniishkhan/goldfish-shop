@@ -114,6 +114,9 @@
 28|time travel|Going back to an earlier checkpoint of a job, to look at it or to go on from there in another way.|time travel
 28|fork|A second version of a job that starts from an old checkpoint with something changed. The first one stays as it was, so you can compare them.|fork,forks
 28|subgraph|A whole graph used as one step in another. It keeps its own details to itself, so that the outer one stays easy to read.|subgraph,subgraphs
+29|contract test|A test that says what a part has to do, whoever wrote it. Run it on the old one and on the new one before you swap them, and you find out what the new one doesn't do while there's still time.|contract test,contract tests
+29|durability mode|LangGraph's setting for when a save counts: before the next step, while it runs, or when the run ends. It decides how much a crash can lose.|durability mode,durability modes,durability
+29|delta|Only what changed since the last save, and not the whole thing again. A long job then takes up as much room as what it wrote, but you need all the pieces to put it back together.|delta,deltas
 30|workflow|The code that decides what a job does next. It may be run from the top any number of times, so it doesn't touch the outside world itself.|workflow,workflows
 30|event history|The list of what a job asked for and what came back, in order. It's only ever added to. Whatever a crashed job had in its memory can be worked out from it again.|event history
 30|activity|A step of a workflow that touches the outside world, like calling a model or charging a card. Its result is written down, so that after a crash it isn't done again.|activity,activities

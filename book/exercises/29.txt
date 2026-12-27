@@ -1,0 +1,649 @@
+@ number 5m | How often should it save everything?
+A job reads 200 records of 2 KB and saves after each one. It saves only what changed, and now and then it saves the whole state, so that there's a place to start from. To get the state back after a crash, you load the last whole one and add the changes that came after it.
+
+Set `WHOLE_EVERY` so that a job writes 2,000 KB at most, and a crash never has more than 40 changes to add up.
+```
+-|WHOLE_EVERY = 5  # <- change this number
++|WHOLE_EVERY = 30  # <- change this number
+
+STEPS, KB = 200, 2
+
+
+def written(every: int) -> int:
+    """KB in the database when the job is done."""
+    changes = STEPS * KB
+    whole = sum(n * KB for n in range(every, STEPS + 1, every))
+    return changes + whole
+
+
+print(f"written: {written(WHOLE_EVERY):,} KB,",
+      f"and up to {WHOLE_EVERY - 1} changes to add up")
+//////
+check("the job writes 2,000 KB at most", written(WHOLE_EVERY) <= 2000, True)
+check("a crash has 40 changes to add up, at most", WHOLE_EVERY - 1 <= 40, True)
+```
+hint: A small number writes the whole state again and again. A large one leaves a long list to add up. Try 20 and then 50, and see which of the two limits each one breaks.
+done: Saving only what changed doesn't make the cost go away. It moves some of it from every step to the day of the crash, and you choose how much.
+@ bug 15m | The clean-up that empties live jobs
+The disk is filling up, so each night `clean_up` deletes a job's old saves and keeps the newest. A row in `saves` is either `whole`, with all the notes so far, or a `change`, with only the new ones. `load` puts them together.
+
+After the first night, jobs that were waiting for an answer have lost nearly all their notes, and there was no error.
+
+Fix `clean_up` so that `load` gives the same notes as before. Delete every row of this job that `load` doesn't need, and leave other jobs alone. Each job's first row is a `whole` one.
+```
+import json
+
+
+def load(db, job):
+    notes = []
+    for kind, value in db.execute(
+            """SELECT kind, value FROM saves
+               WHERE job = ? ORDER BY n""", (job,)):
+        new = json.loads(value)
+        notes = new if kind == "whole" else notes + new
+    return notes
+
+
+def clean_up(db, job):
+-|    db.execute("""
+-|        DELETE FROM saves WHERE job = :job AND n < (
+-|          SELECT max(n) FROM saves WHERE job = :job)
+-|    """, {"job": job})
++|    db.execute("""
++|        DELETE FROM saves WHERE job = :job AND n < (
++|          SELECT max(n) FROM saves
++|          WHERE job = :job AND kind = 'whole')
++|    """, {"job": job})
+//////
+import sqlite3
+
+
+def saved(**jobs):
+    db = sqlite3.connect(":memory:", isolation_level=None)
+    db.execute("CREATE TABLE saves (job TEXT, n INTEGER, kind TEXT, value TEXT)")
+    for job, kinds in jobs.items():
+        notes = []
+        for n, kind in enumerate(kinds, 1):
+            new = [f"{job}{n}"]
+            notes += new
+            db.execute("INSERT INTO saves VALUES (?, ?, ?, ?)", (job, n, "whole" if kind == "W" else "change", json.dumps(notes if kind == "W" else new)))
+    return db
+
+
+def rows(db, job):
+    return [n for (n,) in db.execute("SELECT n FROM saves WHERE job = ? ORDER BY n", (job,))]
+
+
+db = saved(a="WccWcc", b="Wccccccc", c="WcW")
+before = {job: load(db, job) for job in "abc"}
+clean_up(db, "a")
+check("job a still has all its notes", load(db, "a"), before["a"])
+check("and only the rows that it needs", rows(db, "a"), [4, 5, 6])
+check("job b hasn't been touched", rows(db, "b"), [1, 2, 3, 4, 5, 6, 7, 8])
+clean_up(db, "b")
+check("job b has one whole save, so it needs every row", load(db, "b"), before["b"])
+clean_up(db, "c")
+check("job c ended on a whole save, so one row is enough", (load(db, "c"), rows(db, "c")), (before["c"], [3]))
+clean_up(db, "a")
+check("cleaning twice changes nothing", load(db, "a"), before["a"])
+```
+hint: The newest row is a change. What does `load` need, to make sense of it? Look for the newest row of the other kind.
+done: Once you save only changes, the newest row can't stand alone. That's why LangGraph's Postgres saver refuses to prune a thread that uses `DeltaChannel`.
+@ fill local 20m | Port a job from its description
+A bank decides on loans. This is the job, as a colleague wrote it on the whiteboard:
+
+- `score` and `fraud` both start at once. Each of them adds one note to `notes`.
+- When both are done, `ask` stops, and shows a person the notes. The question is `state["notes"]` itself.
+- The answer goes into `ok`. If it's `True`, `sign` runs next. If it's `False`, `refuse` does. Then the job is over.
+
+Fill in the state's reducer, `ask`, and the wiring. The steps `score`, `fraud`, `sign` and `refuse` are ready to use. Then write `deliver`, which hands one message to the graph. A message is either `{"start": {...}}` or `{"ok": True}` (or `False`). The queue may deliver the start twice, even after the job is over, and the second one mustn't change anything.
+```
+from operator import add
+from typing import Annotated, TypedDict
+
+from langgraph.graph import START, StateGraph
+from langgraph.types import Command, interrupt
+
+
+class State(TypedDict):
+-|    notes: list  # <- two steps write to this at once
++|    notes: Annotated[list, add]
+    ok: bool
+
+
+def ask(state):
+-|    return {"ok": True}  # <- stop, and wait for a person
++|    return {"ok": interrupt(state["notes"])}
+
+
+def build(saver, score, fraud, sign, refuse):
+    g = StateGraph(State)
+    for step in (score, fraud, ask, sign, refuse):
+        g.add_node(step.__name__, step)
+-|    g.add_edge(START, "score")  # <- and the rest
++|    g.add_edge(START, "score")
++|    g.add_edge(START, "fraud")
++|    g.add_edge(["score", "fraud"], "ask")
++|    g.add_conditional_edges(
++|        "ask", lambda s: "sign" if s["ok"] else "refuse")
+    return g.compile(checkpointer=saver)
+
+
+def deliver(graph, job, message):
+    config = {"configurable": {"thread_id": job}}
+-|    return graph.invoke(message["start"], config)  # always?
++|    if "ok" in message:
++|        answer = Command(resume=message["ok"])
++|        return graph.invoke(answer, config)
++|    known = graph.get_state(config).values
++|    start = None if known else message["start"]
++|    return graph.invoke(start, config)
+//////
+from langgraph.checkpoint.memory import InMemorySaver
+
+ran = []
+
+
+def step(name, **update):
+    def run(state):
+        ran.append(name)
+        return dict(update)
+
+    run.__name__ = name
+    return run
+
+
+STEPS = [
+    step("score", notes=["score 710"]),
+    step("fraud", notes=["no fraud found"]),
+    step("sign"),
+    step("refuse"),
+]
+
+
+def tell(graph, job, message):
+    """What the job says. A crash is an answer too."""
+    try:
+        result = deliver(graph, job, message)
+    except Exception as error:
+        return f"{type(error).__name__}: {str(error)[:90]}"
+    if "__interrupt__" not in result:
+        return "over", sorted(result["notes"])
+    asked = result["__interrupt__"][0].value
+    return "asks", sorted(asked) if isinstance(
+        asked, list
+    ) else asked
+
+
+BOTH = ["no fraud found", "score 710"]
+saver = InMemorySaver()
+start = {"start": {"notes": []}}
+check(
+    "it asks a person, with both notes",
+    tell(build(saver, *STEPS), "loan-1", start),
+    ("asks", BOTH),
+)
+check("so far these have run", sorted(ran), ["fraud", "score"])
+check(
+    "the start comes again: still the same question",
+    tell(build(saver, *STEPS), "loan-1", start),
+    ("asks", BOTH),
+)
+check("and nothing ran twice", sorted(ran), ["fraud", "score"])
+check(
+    "a yes, on another worker",
+    tell(build(saver, *STEPS), "loan-1", {"ok": True}),
+    ("over", BOTH),
+)
+check("so it's signed", ran[2:], ["sign"])
+check(
+    "the start comes a third time, after the end",
+    tell(build(saver, *STEPS), "loan-1", start),
+    ("over", BOTH),
+)
+check("and nothing happens", ran[2:], ["sign"])
+ran.clear()
+tell(build(saver, *STEPS), "loan-2", start)
+check(
+    "a second loan has questions of its own",
+    sorted(ran),
+    ["fraud", "score"],
+)
+check(
+    "a no",
+    tell(build(saver, *STEPS), "loan-2", {"ok": False}),
+    ("over", BOTH),
+)
+check("so it's refused, and not signed", ran[2:], ["refuse"])
+```
+hint: Two edges can leave `START`. To wait for both, `add_edge` takes a list as its first argument. For `deliver`, `graph.get_state(config).values` is empty if the thread is new, and `invoke(None, config)` carries on with one that isn't.
+done: The drawing took five lines. The part that a port gets wrong is the last function: what one more delivery of the same message does.
+@ bug local 35m | Fix the pull request
+This is the worker from "Read this code". It gives the right answer on a quiet day, and the checks below are a bad one.
+
+`handle` gets one message at a time: `{"dispute": "4417", "customer": "C7", "amount": 800, "records": [17, 18, 19]}` to start a dispute, or `{"dispute": "4417", "customer": "C7", "ok": True}` with a person's answer. Every message can come twice, at any time, and a worker that dies is replaced by one that gets the same message again.
+
+These are ready to use, and all of them outlive a worker:
+
+- `bank.record(n)` reads a record. `bank.pay(amount, key)` pays, and ignores a key that it has seen before.
+- `letters.send(dispute, text)` writes to the customer. A second copy does no harm.
+- `archive.put(dispute, notes)` keeps the finished notes for the auditor. `archive.has(dispute)` says whether they're there.
+- `saver.delete_thread(thread_id)` deletes everything that LangGraph saved for a thread.
+
+A finished dispute has its notes in the archive and nothing in the saver, and no late message starts it again. A payment has to be saved before the letter is written.
+```
+-|import uuid
+from operator import add
+from typing import Annotated, TypedDict
+
+from langgraph.graph import START, StateGraph
+from langgraph.types import Command, interrupt
+
+
+class State(TypedDict):
+    dispute: str
+    amount: int
+    todo: list
+    notes: Annotated[list, add]
+    ok: bool
+
+
+def build(saver, bank, letters):
+    def look(state):
+        first, *rest = state["todo"]
+        return {"todo": rest, "notes": [bank.record(first)]}
+
+    def ask(state):
+        return {"ok": interrupt(f"Pay ${state['amount']}?")}
+
+    def pay(state):
+-|        bank.pay(state["amount"], key=str(uuid.uuid4()))
++|        key = f"pay-{state['dispute']}"
++|        bank.pay(state["amount"], key=key)
+        return {"notes": [f"paid ${state['amount']}"]}
+
+    def mail(state):
+        letters.send(state["dispute"], state["notes"][-1])
+        return {"notes": ["wrote to the customer"]}
+
+    g = StateGraph(State)
+    for step in (look, ask, pay, mail):
+        g.add_node(step)
+    g.add_edge(START, "look")
+    g.add_conditional_edges(
+        "look", lambda s: "look" if s["todo"] else "ask")
+    g.add_conditional_edges(
+        "ask", lambda s: "pay" if s["ok"] else "mail")
+    g.add_edge("pay", "mail")
+    return g.compile(checkpointer=saver)
+
+
+def handle(message, saver, bank, letters, archive):
++|    dispute = message["dispute"]
++|    if archive.has(dispute):
++|        saver.delete_thread(dispute)
++|        return
+    graph = build(saver, bank, letters)
+-|    customer = message["customer"]
+-|    job = {"configurable": {"thread_id": customer}}
++|    job = {"configurable": {"thread_id": dispute}}
+    if "ok" in message:
+        step = Command(resume=message["ok"])
++|    elif graph.get_state(job).values:
++|        step = None
+    else:
+-|        step = {"dispute": message["dispute"], "notes": [],
++|        step = {"dispute": dispute, "notes": [],
+                "amount": message["amount"],
+                "todo": message["records"]}
+-|    graph.invoke(step, job)
++|    result = graph.invoke(step, job, durability="sync")
++|    if "__interrupt__" not in result:
++|        archive.put(dispute, result["notes"])
++|        saver.delete_thread(dispute)
+//////
+import threading
+import time
+
+from langgraph.checkpoint.memory import InMemorySaver
+
+
+class Died(BaseException):
+    """The worker's process is gone."""
+
+
+class Saver(InMemorySaver):
+    """Each save takes a moment, as when a disk is busy."""
+
+    def put(self, *what):
+        time.sleep(0.02)
+        return super().put(*what)
+
+    def delete_thread(self, thread_id):
+        super().delete_thread(thread_id)
+        self.deleted()
+
+    def threads(self):
+        found = self.storage.items()
+        return sorted(
+            n for n, saves in found if any(saves.values())
+        )
+
+
+class World:
+    """The bank, the letters and the archive."""
+
+    def __init__(self):
+        (
+            self.saver,
+            self.paid,
+            self.keys,
+            self.read,
+            self.sent,
+            self.kept,
+        ) = Saver(), [], set(), [], [], {}
+        self.die_in, self.saved_at_letter = "", None
+        self.saver.deleted = lambda: self.dies("delete")
+
+    def dies(self, where):
+        if self.die_in == where:
+            self.die_in = ""
+            raise Died
+
+    def record(self, n):
+        self.read.append(n)
+        return f"record {n}"
+
+    def pay(self, amount, key):
+        if key not in self.keys:
+            self.keys.add(key)
+            self.paid.append(amount)
+        self.dies("pay")
+
+    def send(self, dispute, text):
+        self.saved_at_letter = False
+        for name in self.saver.threads():
+            job = {"configurable": {"thread_id": name}}
+            saved = self.saver.get_tuple(job).checkpoint
+            notes = saved["channel_values"].get("notes", [])
+            self.saved_at_letter |= "paid $800" in notes
+        self.sent.append(dispute)
+        self.dies("letter")
+
+    def put(self, dispute, notes):
+        self.kept[dispute] = list(notes)
+        self.dies("archive")
+
+    def has(self, dispute):
+        return dispute in self.kept
+
+    def tell(self, **message):
+        """If the worker dies, the next one gets it again."""
+        for _ in range(3):
+            try:
+                return handle(
+                    message, self.saver, self, self, self
+                )
+            except Died:
+                continue
+            except Exception as error:
+                name = type(error).__name__
+                print(
+                    f"handle raised {name}: {error}".split(
+                        "\n"
+                    )[0]
+                )
+                return
+
+
+START_1 = {
+    "dispute": "4417",
+    "customer": "C7",
+    "amount": 800,
+    "records": [17, 18, 19],
+}
+START_2 = {
+    "dispute": "4418",
+    "customer": "C7",
+    "amount": 55,
+    "records": [20],
+}
+READ = ["record 17", "record 18", "record 19"]
+DONE = READ + ["paid $800", "wrote to the customer"]
+
+w = World()
+w.tell(**START_1)
+check("nothing is paid before a person says yes", w.paid, [])
+w.tell(dispute="4417", customer="C7", ok=True)
+check("a quiet day: it's paid", w.paid, [800])
+check(
+    "the payment was saved before the letter was written",
+    w.saved_at_letter,
+    True,
+)
+check("the auditor's copy", w.kept, {"4417": DONE})
+check("and nothing is left in the saver", w.saver.threads(), [])
+
+w = World()
+w.tell(**START_1)
+w.tell(**START_1)
+check(
+    "the start comes twice: each record is read once",
+    w.read,
+    [17, 18, 19],
+)
+w.tell(dispute="4417", customer="C7", ok=True)
+check(
+    "and the notes are the same as on a quiet day",
+    w.kept,
+    {"4417": DONE},
+)
+w.tell(dispute="4417", customer="C7", ok=True)
+w.tell(**START_1)
+check(
+    "both come again after the end: records read",
+    w.read,
+    [17, 18, 19],
+)
+check("paid", w.paid, [800])
+check("the saver is still empty", w.saver.threads(), [])
+
+w = World()
+w.tell(**START_1)
+w.tell(**START_2)
+w.tell(dispute="4418", customer="C7", ok=False)
+check(
+    "one customer, two disputes, and a no to the second: paid",
+    w.paid,
+    [],
+)
+check(
+    "the second one's notes",
+    w.kept,
+    {"4418": ["record 20", "wrote to the customer"]},
+)
+w.tell(dispute="4417", customer="C7", ok=True)
+check("then a yes to the first: paid", w.paid, [800])
+check("the first one's notes", w.kept.get("4417"), DONE)
+
+for where, name in (
+    ("pay", "just after it paid"),
+    ("letter", "just after the letter"),
+    ("archive", "just after the archive"),
+    ("delete", "just after it deleted the thread"),
+):
+    w = World()
+    w.tell(**START_1)
+    w.die_in = where
+    w.tell(dispute="4417", customer="C7", ok=True)
+    check(f"the worker dies {name}: paid", w.paid, [800])
+    check("and the auditor's copy", w.kept, {"4417": DONE})
+    check("and what's left in the saver", w.saver.threads(), [])
+```
+hint: Start with the names: what identifies a dispute, and what identifies its payment? Then ask what `handle` should do if the archive already has this dispute, or if the saver does. The last two lines of `handle` are new: first the archive, and then the delete.
+done: The graph itself was nearly right. What was missing is everything that LangGraph leaves to whoever calls it: a name for the job, what a second delivery does, when a save counts, and when to delete.
+@ build 40m | Which promises does it break?
+Write the test that you'd run on any runner before you move a job to it. `new_runner(world, disk)` starts a worker. Workers that get the same `disk` share what they've saved, and a new `{}` is an empty disk.
+
+`worker.send(job, start=[1, 2])` starts a job with two records. `worker.send(job, ok=True)` gives a person's answer. Both return `"waiting"` if the job is waiting for a person, or the list of its notes if it's over. An undisturbed job with the records 1 and 2 returns `"waiting"`, and after a yes it returns `["read 1", "read 2", "paid", "mailed"]`. After a no it returns the same without `"paid"`.
+
+The `world` counts: `world.paid` is a list with the job's name for each payment. Set `world.die_in = "mail"`, and the next worker to reach the letter raises `Died`, once. After that, that worker is gone, so go on with a new one on the same disk.
+
+`broken_promises(new_runner, new_world)` returns a set with the names of the promises that this runner breaks:
+
+- `"yes"`: an undisturbed job with a yes gives the right notes, and pays once
+- `"no"`: after a no, the notes are right and nothing is paid
+- `"start twice"`: the start comes twice, then a yes, and the notes are right
+- `"yes twice"`: the yes comes twice, and it's paid once
+- `"jobs apart"`: two jobs wait at the same time, on one worker. The first gets a yes and the second a no, and both end with the right notes
+- `"crash"`: the worker dies at the letter. The next one gets the same yes, the notes are right, and it was paid once
+
+Use a new world and a new disk for each promise. A runner that raises an error during a test (other than the `Died` that you asked for) breaks that promise.
+```
+def broken_promises(new_runner, new_world) -> set[str]:
+-|    return set()  # <- write this part
++|    done = ["read 1", "read 2", "paid", "mailed"]
++|    refused = ["read 1", "read 2", "mailed"]
++|
++|    def yes(world, start):
++|        worker = start()
++|        worker.send("a", start=[1, 2])
++|        return (worker.send("a", ok=True) == done
++|                and world.paid == ["a"])
++|
++|    def no(world, start):
++|        worker = start()
++|        worker.send("a", start=[1, 2])
++|        return (worker.send("a", ok=False) == refused
++|                and world.paid == [])
++|
++|    def start_twice(world, start):
++|        worker = start()
++|        worker.send("a", start=[1, 2])
++|        worker.send("a", start=[1, 2])
++|        return worker.send("a", ok=True) == done
++|
++|    def yes_twice(world, start):
++|        worker = start()
++|        worker.send("a", start=[1, 2])
++|        worker.send("a", ok=True)
++|        worker.send("a", ok=True)
++|        return world.paid == ["a"]
++|
++|    def jobs_apart(world, start):
++|        worker = start()
++|        worker.send("a", start=[1, 2])
++|        worker.send("b", start=[1, 2])
++|        return (worker.send("a", ok=True) == done
++|                and worker.send("b", ok=False) == refused)
++|
++|    def crash(world, start):
++|        worker = start()
++|        worker.send("a", start=[1, 2])
++|        world.die_in = "mail"
++|        try:
++|            worker.send("a", ok=True)
++|        except Died:
++|            worker = start()
++|        return (worker.send("a", ok=True) == done
++|                and world.paid == ["a"])
++|
++|    broken = set()
++|    for test in (yes, no, start_twice, yes_twice,
++|                 jobs_apart, crash):
++|        world, disk = new_world(), {}
++|        try:
++|            kept = test(world, lambda: new_runner(world, disk))
++|        except Exception:
++|            kept = False
++|        if not kept:
++|            broken.add(test.__name__.replace("_", " "))
++|    return broken
+//////
+import copy
+
+
+class Died(BaseException):
+    """The worker's process is gone."""
+
+
+class World:
+    def __init__(self):
+        self.paid, self.die_in = [], ""
+
+    def mail(self):
+        if self.die_in == "mail":
+            self.die_in = ""
+            raise Died
+
+
+class Runner:
+    """A small runner, with one thing wrong with it, or nothing."""
+
+    fault = ""
+
+    def __init__(self, world, disk):
+        self.world, self.disk, self.memory = world, disk, {}
+
+    def send(self, job, start=None, ok=None):
+        fault = self.fault
+        name = "all" if fault == "one thread for all" else job
+        if fault == "gives each answer to the newest job":
+            name = self.disk["newest"] = job if start is not None else self.disk["newest"]
+        disk = self.memory if fault == "only in memory" else self.disk
+        if name in disk and not (fault == "starts again" and start is not None):
+            step, state = copy.deepcopy(disk[name])
+        elif name in disk:  # it adds the new input to the old state, as LangGraph does
+            step, state = "read", {**copy.deepcopy(disk[name][1]), "todo": list(start)}
+        else:
+            step, state = "read", {"todo": list(start), "notes": []}
+        if ok is not None and fault == "a yes always pays" and step == "end" and ok:
+            self.world.paid.append(job)
+        if ok is not None and step == "ask":
+            state["ok"] = ok
+        while step != "end":
+            if step == "read":
+                state["notes"].append(f"read {state['todo'].pop(0)}")
+                step = "read" if state["todo"] else "ask"
+            elif step == "ask":
+                if "ok" not in state:
+                    break
+                step = "pay" if state["ok"] or fault == "never hears a no" else "mail"
+            elif step == "pay":
+                self.world.paid.append(job)
+                state["notes"].append("paid")
+                step = "mail"
+            else:
+                self.world.mail()
+                state["notes"].append("mailed")
+                step = "end"
+            if not (fault == "saves late" and step == "mail"):
+                disk[name] = copy.deepcopy((step, state))
+        if fault == "breaks on the second yes" and ok and getattr(self, "said", False):
+            raise RuntimeError("this job is over")
+        self.said = bool(ok)
+        if step == "ask":
+            return "waiting"
+        return state["notes"][:-1] if fault == "loses the last note" else state["notes"]
+
+
+def runner(name):
+    return type("Runner", (Runner,), {"fault": name})
+
+
+for fault, wanted in (
+    ("", set()),
+    ("starts again", {"start twice"}),
+    ("a yes always pays", {"yes twice"}),
+    ("never hears a no", {"no", "jobs apart"}),
+    ("saves late", {"crash"}),
+    ("only in memory", {"crash"}),
+    ("one thread for all", {"jobs apart"}),
+    ("breaks on the second yes", {"yes twice"}),
+    ("gives each answer to the newest job", {"jobs apart"}),
+    ("loses the last note", {"yes", "no", "start twice", "jobs apart", "crash"}),
+):
+    check(f"a runner that {fault}" if fault else "a runner with nothing wrong", broken_promises(runner(fault), World), wanted)
+```
+hint: Write one small function for each promise, which returns `True` if it was kept. Then one loop runs them all, each with a new world and a new disk, inside a `try`. For the crash, catch `Died`, start a second worker on the same disk, and send the same yes.
+done: You now have a list that doesn't care whose runner it is. Run it on the old one, on the new one, and on every new version of the library.

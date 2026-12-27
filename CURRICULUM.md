@@ -304,14 +304,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** LangGraph's `get_state_history` and `update_state`, which adds a new checkpoint and leaves the old ones where they were. In the same thread, the newest branch is then the one that the next caller gets. Temporal's reset ends the old run. The Claude Agent SDK forks the conversation and not the files.
 - **Paper:** *ACRFence* (Zheng et al., 2026): an agent that's set back to a checkpoint makes up a new ID for its payment, so a pretend bank pays twice. It happened in 10 runs out of 10.
 
-### 29. Your runner beside LangGraph
-*What maps, what it adds, and when a graph is the wrong shape.*
-- **Opener:** In the design review, somebody asks why you're using a framework for this. The honest answer is "everyone does", and that doesn't get past a senior engineer.
-- **Primitive:** The same job on both, line by line. What it adds: streaming, storage, tools for looking inside. When a graph is the wrong shape.
-- **Sum:** The state grows by 2 KB a step. Save all of it after each of 200 steps and you've written 40 MB. Save only what changed: 0.4 MB.
-- **Exercises:** 1. Change the real graph's reducer, and run it. 2. Fill in the table of what maps to what. 3. Port the approval job from chapter 27 to LangGraph.
-- **Out loud:** Would you use LangGraph here, or write it yourself? What would make you take it out again?
-- **In the wild:** Checkpoints that grow with every message are a known cost. `DeltaChannel` (in beta) saves only the changes.
+### 29. Same graph, different promises
+*Your runner beside LangGraph: what maps, what it adds, and what it leaves to you.*
+- **Opener:** A bank moves its dispute agent from a small runner of its own to LangGraph. The graph and the answers are the same, and every test passes. 10,000 jobs a day leave 4 GB of notes, but the database grows by 402 GB a day, and on the fifth day its 2 TB disk is full.
+- **Primitive:** The contract test: what you lean on, written down as tests, and run on both runners. The same job on each, line by line. Then what LangGraph leaves to you: a checkpointer, a start that comes twice, a save before the next step, one worker for each job. The hole: small steps, a growing list, full copies and a history that's kept. The ways out: delete when it's done, bigger steps, and saving only what changed.
+- **Sum:** An agent job reads 200 records of 2 KB, one a step, and all of its state is saved after every step. That's 40 MB for 400 KB of notes. At 10,000 jobs a day it's 402 GB a day, and a 2 TB disk is full on day 5. Save only what changed, and it's 4 GB a day, before the full copies.
+- **Exercises:** 1. Choose how often to save the whole state. 2. Find the bug: a nightly clean-up that empties live jobs. 3. Port a loan job to LangGraph from its description. 4. Fix the pull request from the review. 5. Build `broken_promises`, which says what's wrong with any runner.
+- **Out loud:** Two engineers wrote our agent runner, and one has left: should we move it to LangGraph? The database is at 2 TB after a week: what happened?
+- **In the wild:** LangGraph saves in the background unless you pass `durability="sync"`, keeps every checkpoint until you delete the thread, and takes the same input twice as something new. `DeltaChannel` (in beta) saves only the changes. It has a suite of contract tests for checkpointers.
 
 ## Part 5. Primitives II: durable execution
 
@@ -700,6 +700,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 26 | checkpoint, thread, checkpointer |
 | 27 | interrupt |
 | 28 | time travel, fork, subgraph |
+| 29 | contract test, durability mode, delta |
 | 30 | workflow, activity, event history, replay, durable execution |
 | 31 | determinism, non-determinism error |
 | 32 | idempotency key, exponential backoff, jitter, at-least-once |

@@ -1692,6 +1692,66 @@
     "made": "1aafb0cf7c9b790d"
   },
   {
+    "id": "29.1",
+    "chapter": "29. Same graph, different promises",
+    "title": "How often should it save everything?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/29_same_graph_different_promises/1_how_often_should_it_save_everything.py",
+    "solution": "solutions/29_same_graph_different_promises/1_how_often_should_it_save_everything.py",
+    "hint": "A small number writes the whole state again and again. A large one leaves a long list to add up. Try 20 and then 50, and see which of the two limits each one breaks.",
+    "done": "Saving only what changed doesn't make the cost go away. It moves some of it from every step to the day of the crash, and you choose how much.",
+    "made": "f1349cb2f7e9b7ef"
+  },
+  {
+    "id": "29.2",
+    "chapter": "29. Same graph, different promises",
+    "title": "The clean-up that empties live jobs",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/29_same_graph_different_promises/2_the_clean_up_that_empties_live_jobs.py",
+    "solution": "solutions/29_same_graph_different_promises/2_the_clean_up_that_empties_live_jobs.py",
+    "hint": "The newest row is a change. What does `load` need, to make sense of it? Look for the newest row of the other kind.",
+    "done": "Once you save only changes, the newest row can't stand alone. That's why LangGraph's Postgres saver refuses to prune a thread that uses `DeltaChannel`.",
+    "made": "495c242812a901b4"
+  },
+  {
+    "id": "29.3",
+    "chapter": "29. Same graph, different promises",
+    "title": "Port a job from its description",
+    "kind": "fill",
+    "local": true,
+    "file": "exercises/29_same_graph_different_promises/3_port_a_job_from_its_description.py",
+    "solution": "solutions/29_same_graph_different_promises/3_port_a_job_from_its_description.py",
+    "hint": "Two edges can leave `START`. To wait for both, `add_edge` takes a list as its first argument. For `deliver`, `graph.get_state(config).values` is empty if the thread is new, and `invoke(None, config)` carries on with one that isn't.",
+    "done": "The drawing took five lines. The part that a port gets wrong is the last function: what one more delivery of the same message does.",
+    "made": "69b28f26c473aed3"
+  },
+  {
+    "id": "29.4",
+    "chapter": "29. Same graph, different promises",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": true,
+    "file": "exercises/29_same_graph_different_promises/4_fix_the_pull_request.py",
+    "solution": "solutions/29_same_graph_different_promises/4_fix_the_pull_request.py",
+    "hint": "Start with the names: what identifies a dispute, and what identifies its payment? Then ask what `handle` should do if the archive already has this dispute, or if the saver does. The last two lines of `handle` are new: first the archive, and then the delete.",
+    "done": "The graph itself was nearly right. What was missing is everything that LangGraph leaves to whoever calls it: a name for the job, what a second delivery does, when a save counts, and when to delete.",
+    "made": "2a76c6a7730c5ffd"
+  },
+  {
+    "id": "29.5",
+    "chapter": "29. Same graph, different promises",
+    "title": "Which promises does it break?",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/29_same_graph_different_promises/5_which_promises_does_it_break.py",
+    "solution": "solutions/29_same_graph_different_promises/5_which_promises_does_it_break.py",
+    "hint": "Write one small function for each promise, which returns `True` if it was kept. Then one loop runs them all, each with a new world and a new disk, inside a `try`. For the crash, catch `Died`, start a second worker on the same disk, and send the same yes.",
+    "done": "You now have a list that doesn't care whose runner it is. Run it on the old one, on the new one, and on every new version of the library.",
+    "made": "c22e017a429e87d0"
+  },
+  {
     "id": "30.1",
     "chapter": "30. Rebuild the state from history",
     "title": "The worst second to die",
