@@ -1,0 +1,402 @@
+@ number 5m | How many marks before a kind may open?
+The parcel company wants to let its assistant answer questions about customs duty by itself. Before that, people mark a sample of its answers. Say that they find no mistake at all. That still isn't proof: a small sample can miss a kind of mistake that's there.
+
+`worst_case` says how bad things can still be when nothing was found. Set `MARKS` so that 1% wrong, or worse, can be ruled out. The customs desk has 11 hours for it, at two minutes an answer.
+```
+-|MARKS = 50  # <- change this number
++|MARKS = 300  # <- change this number
+
+
+def worst_case(marked: int) -> float:
+    """No mistakes found. What share could still be wrong?"""
+    return 1 - 0.05 ** (1 / marked)  # 95% sure
+
+
+print(f"{MARKS} marked, none wrong:",
+      f"it can still be {worst_case(MARKS):.1%}")
+print(f"that takes {MARKS * 2 / 60:.1f} hours")
+//////
+check("1% wrong is ruled out", worst_case(MARKS) < 0.01, True)
+check("it fits in 11 hours", MARKS * 2 <= 11 * 60, True)
+```
+hint: Double it and look at the first line that's printed. It goes down about as fast as the number of marks goes up.
+done: If you find nothing wrong in n answers, up to about 3 in n can still be wrong. So "we tried 50 and they were all fine" rules out 6%, and not 1%.
+@ bug 10m | The answer that was meant for a colleague
+To save money, the railway keeps its answers and gives them out again when the same question comes back. A track engineer asks about rail clamps. A minute later a contractor asks the same thing, and gets the engineer's answer, from a document that contractors can't open.
+
+`get` is told who's asking, as a list of `groups`. The order of that list means nothing. It's also given `version`, a number that goes up whenever a document or a permission changes. An answer from before the change mustn't be used after it.
+
+Fix `get`. Two people who are in the same groups should still share an answer, or there's no point in keeping any.
+```
+class KeptAnswers:
+    def __init__(self, ask):
+        self.ask = ask  # searches and calls the model
+        self.kept = {}
+
+    def get(self, question, groups, version):
+-|        key = question
++|        key = (question, frozenset(groups), version)
+        if key not in self.kept:
+            self.kept[key] = self.ask(question, groups)
+        return self.kept[key]
+//////
+paid = []
+
+
+def ask(question, groups):
+    paid.append(question)
+    return f"answer {len(paid)}"
+
+
+kept = KeptAnswers(ask)
+one = kept.get("rail clamps?", ["staff", "track"], 1)
+check("the same person asks again", kept.get("rail clamps?", ["staff", "track"], 1), one)
+check("a colleague in the same groups", kept.get("rail clamps?", ["track", "staff"], 1), one)
+check("answers paid for so far", len(paid), 1)
+check("a contractor gets an answer of their own", kept.get("rail clamps?", ["contractor", "track"], 1), "answer 2")
+check("so does a contractor with one group", kept.get("rail clamps?", ["contractor"], 1), "answer 3")
+check("and a person in no group at all", kept.get("rail clamps?", [], 1), "answer 4")
+check("another question", kept.get("signal lamps?", ["staff", "track"], 1), "answer 5")
+check("two groups aren't one with a longer name", kept.get("rail clamps?", ["stafftrack"], 1), "answer 6")
+check("nothing has changed, so nothing is paid for", (kept.get("rail clamps?", ["contractor"], 1), len(paid)), ("answer 3", 6))
+check("a permission changes", kept.get("rail clamps?", ["contractor"], 2), "answer 7")
+check("and the new answer is kept", kept.get("rail clamps?", ["contractor"], 2), "answer 7")
+check("the first answer isn't changed by any of this", one, "answer 1")
+```
+hint: What does the answer depend on, besides the words of the question? All of it has to be in the key. A list can't be part of a key, and this one can come in any order.
+done: A kept answer is a copy of the documents that it came from, so it needs their permissions as well. Whatever decides the answer belongs in the key.
+@ fill 20m | Settle what the model may read
+The search has run, and it only looked at documents that this person may open. But it went by a copy of the permissions, and it can't tell which revision is in force. Write `settle`, which decides both before the model reads a word.
+
+`hits` is a list of `(name, rev)`, the best one first. These three ask the library itself, so they're never out of date:
+
+- `library.in_force(name)` gives the revision that's in force, or `None` if the document has been withdrawn.
+- `library.may_open(person, name, rev)` is `True` or `False`.
+- `library.text(name, rev)` and `library.owner(name)` give you the words, and the team to ask.
+
+Return `(read, ask)`. `read` is what the model gets: the text of each document, under a label like `"T-114 rev 7"`, in the order of the hits. `ask` is a list of owners, each of them once. For each hit:
+
+- It's always the revision in force that counts, whichever one the search found.
+- If this person may open the one in force, it goes in `read`.
+- If they may not, but they may still open the one that was found, add its owner to `ask`.
+- If they may open neither, or the document has been withdrawn, leave it out and don't say anything about it.
+```
+def settle(hits, person, library):
+    read, ask = {}, []
+-|    # <- write this part
++|    for name, found in hits:
++|        rev = library.in_force(name)
++|        if rev is None:
++|            continue
++|        if library.may_open(person, name, rev):
++|            read[f"{name} rev {rev}"] = library.text(name, rev)
++|        elif library.may_open(person, name, found):
++|            if library.owner(name) not in ask:
++|                ask.append(library.owner(name))
+    return read, ask
+//////
+class Library:
+    current = {"T-114": 7, "T-201": 3, "T-305": 2, "T-306": 4, "M-9": 1, "T-90": None}
+    owners = {"T-114": "Track Standards", "T-305": "Signals", "T-306": "Signals", "T-201": "Safety", "M-9": "Legal", "T-90": "Safety"}
+    staff_only = {("T-114", 7), ("T-305", 2), ("T-306", 4), ("M-9", 1)}
+
+    def in_force(self, name):
+        return self.current[name]
+
+    def may_open(self, person, name, rev):
+        return person == "staff" or (person == "contractor" and (name, rev) not in self.staff_only)
+
+    def text(self, name, rev):
+        return f"what {name} says in rev {rev}"
+
+    def owner(self, name):
+        return self.owners[name]
+
+
+lib = Library()
+new = {"T-114 rev 7": "what T-114 says in rev 7"}
+safety = {"T-201 rev 3": "what T-201 says in rev 3"}
+check("staff find the newest one", settle([("T-114", 7)], "staff", lib), (new, []))
+check("staff find an old one, and get the one in force", settle([("T-114", 6)], "staff", lib), (new, []))
+check("both revisions are found, and one is read", settle([("T-114", 6), ("T-114", 7)], "staff", lib), (new, []))
+check("a contractor finds the old one", settle([("T-114", 6)], "contractor", lib), ({}, ["Track Standards"]))
+check("and an older one still", settle([("T-114", 5), ("T-114", 6)], "contractor", lib), ({}, ["Track Standards"]))
+check("one to read, and one to ask about", settle([("T-114", 6), ("T-201", 3)], "contractor", lib), (safety, ["Track Standards"]))
+check("two documents with one owner, and another", settle([("T-306", 3), ("T-114", 6), ("T-305", 1)], "contractor", lib), ({}, ["Signals", "Track Standards"]))
+check("the copy was out of date: they may open neither", settle([("M-9", 1), ("T-201", 3)], "contractor", lib), (safety, []))
+check("their access ended at noon", settle([("T-114", 6), ("T-201", 3)], "left the company", lib), ({}, []))
+check("a document that's been withdrawn", settle([("T-90", 5)], "staff", lib), ({}, []))
+read, ask = settle([("T-201", 2), ("T-306", 4), ("T-114", 7)], "staff", lib)
+check("the order of the hits is kept", list(read), ["T-201 rev 3", "T-306 rev 4", "T-114 rev 7"])
+check("nothing was found", settle([], "staff", lib), ({}, []))
+```
+hint: Start each hit by asking which revision is in force, and forget the number that you found until the very end. You only need it once, to decide whether this person already knows the document.
+done: Which revision counts is a question about the library, and what you may see is a question about the person. Ask them in that order, and the answer to one can't spoil the other.
+@ bug 30m | Fix the pull request
+This is the assistant from "Read this code". It works when the person asking may open everything, and that's who tested it.
+
+These are ready to use, below the line:
+
+- `index.search(question, group=..., top=...)` with a `group` only looks at what that group may open, going by last night's copy. Without one it looks at everything. A hit has a `name` and a `rev`.
+- `settle(hits, person, library)` is the one from exercise 57.3, and gives `(read, ask)`.
+- `model.ask(prompt, question, docs)` takes the documents as `{label: text}`, which is what `read` is. It gives a reply with `says`, `quote` and `from`, or `None` if the documents don't answer the question. Give it no documents, and it answers from memory.
+- `checked(reply, docs)` is `True` if there's a quote, it's in the document that it names, and every number in the answer is in the quote.
+
+Return `{"says": ..., "from": ..., "ask": ...}`. `ask` is always the list from `settle`. If there's no answer, or it doesn't pass the check, `says` and `from` are `None`. Don't call the model when there's nothing to read, and leave the cache out.
+```
+-|CACHE = {}
+-|
+-|
+def answer(question, person, index, library, model):
+-|    if question in CACHE:
+-|        return CACHE[question]
+-|    hits = index.search(question, top=50)
+-|    mine = [h for h in hits if person.group in h.groups]
+-|    newest = {}
+-|    for hit in mine:
+-|        known = newest.get(hit.name)
+-|        if known is None or hit.rev > known.rev:
+-|            newest[hit.name] = hit
+-|    docs = {hit.name: hit.text for hit in newest.values()}
+-|    prompt = "Answer the question from these documents."
+-|    # gives what it says, its quote and the document's name
+-|    reply = model.ask(prompt, question, docs)
+-|    CACHE[question] = reply
+-|    return reply
++|    hits = index.search(question, group=person.group, top=8)
++|    hits = [(hit.name, hit.rev) for hit in hits]
++|    read, ask = settle(hits, person, library)
++|    prompt = "Answer the question from these documents."
++|    reply = model.ask(prompt, question, read) if read else None
++|    if reply is None or not checked(reply, read):
++|        return {"says": None, "from": None, "ask": ask}
++|    return {"says": reply["says"], "from": reply["from"],
++|            "ask": ask}
+//////
+import re
+from collections import namedtuple
+
+Person = namedtuple("Person", "name group")
+Hit = namedtuple("Hit", "name rev groups text")
+
+
+def settle(hits, person, library):
+    """What the model may read, as {label: text}, and which owners to ask."""
+    read, ask = {}, []
+    for name, found in hits:
+        rev = library.in_force(name)
+        if rev is None:
+            continue
+        if library.may_open(person, name, rev):
+            read[f"{name} rev {rev}"] = library.text(name, rev)
+        elif library.may_open(person, name, found):
+            if library.owner(name) not in ask:
+                ask.append(library.owner(name))
+    return read, ask
+
+
+def checked(reply, docs):
+    """Is the quote real, and is every number in the answer in the quote?"""
+    def numbers(text):
+        return set(re.findall(r"\d+", text))
+    return reply["quote"] != "" and reply["quote"] in docs.get(reply["from"], "") and numbers(reply["says"]) <= numbers(reply["quote"])
+
+
+# ---- A small railway ----
+ALL, STAFF = {"staff", "contractor"}, {"staff"}
+CLAMPS6, CLAMPS7 = "Set the rail clamps to 180 Nm.", "Set the rail clamps to 240 Nm."
+LAMPS2, LAMPS3 = "Replace signal lamps after 900 days.", "Replace signal lamps after 700 days."
+
+
+class Library:
+    """The system that the documents live in. It's always up to date."""
+
+    def __init__(self):
+        self.texts = {("T-114", 6): (ALL, CLAMPS6), ("T-114", 7): (STAFF, CLAMPS7), ("T-201", 3): (ALL, "Leave the track 10 minutes before a train."), ("S-20", 2): (ALL, LAMPS2), ("S-20", 3): (ALL, LAMPS3)}
+        self.texts |= {(f"N-{i}", 1): (STAFF, f"Notes on ladders, ladders and ladders, part {i}.") for i in range(60)}
+        self.texts["L-7", 1] = (ALL, "Check ladders every 30 days.")
+        self.gone = set()  # people whose access has ended
+
+    def in_force(self, name):
+        return max((rev for n, rev in self.texts if n == name), default=None)
+
+    def may_open(self, person, name, rev):
+        return person.name not in self.gone and person.group in self.texts[name, rev][0]
+
+    def text(self, name, rev):
+        return self.texts[name, rev][1]
+
+    def owner(self, name):
+        return {"T": "Track Standards", "S": "Signals", "N": "Stores", "L": "Stores"}[name[0]]
+
+
+class Index:
+    """Last night's copy. It hasn't heard about revision 3 of S-20 yet."""
+
+    def __init__(self, library):
+        self.hits = [Hit(n, rev, groups, text) for (n, rev), (groups, text) in library.texts.items() if (n, rev) != ("S-20", 3)]
+
+    def search(self, question, group=None, top=10):
+        words = re.findall(r"\w{4,}", question.lower())
+        hits = [h for h in self.hits if group is None or group in h.groups]
+        scored = [(sum(h.text.lower().count(w) for w in words), h) for h in hits]
+        return [h for score, h in sorted(scored, key=lambda s: -s[0]) if score][:top]
+
+
+class Model:
+    """A stand-in. It quotes the first document that has a word of the question in it."""
+
+    def __init__(self):
+        self.read, self.calls, self.adds = [], 0, ""
+
+    def ask(self, prompt, question, docs):
+        self.calls += 1
+        self.read += docs.values()
+        if not docs:
+            return {"says": "It's usually about 150 Nm.", "quote": "150 Nm", "from": "memory"}
+        for word in re.findall(r"\w{4,}", question.lower()):
+            for label, text in docs.items():
+                if word in text.lower():
+                    return {"says": text + self.adds, "quote": text, "from": label}
+
+
+library = Library()
+index, model = Index(library), Model()
+engineer, contractor = Person("Track engineer", "staff"), Person("Contractor", "contractor")
+
+
+def ask(question, person):
+    got = answer(question, person, index, library, model)
+    return got if got is None or isinstance(got, dict) and set(got) != {"says", "from", "ask"} else (got["says"], got["from"], got["ask"])
+
+
+CLAMPS = "How tight are the clamps?"
+check("an engineer asks about clamps", ask(CLAMPS, engineer), (CLAMPS7, "T-114 rev 7", []))
+check("a contractor asks the same thing", ask(CLAMPS, contractor), (None, None, ["Track Standards"]))
+check("the model never saw the old revision", CLAMPS6 in model.read, False)
+check("the engineer asks again", ask(CLAMPS, engineer), (CLAMPS7, "T-114 rev 7", []))
+check("60 staff notes match better than the one that a contractor may open", ask("Which ladders are safe?", contractor), ("Check ladders every 30 days.", "L-7 rev 1", []))
+check("the index is a day behind", ask("When do signal lamps get replaced?", engineer), (LAMPS3, "S-20 rev 3", []))
+both = ask("When do I leave the track, and how tight are the clamps?", contractor)
+check("one answer, and one owner to ask", both, ("Leave the track 10 minutes before a train.", "T-201 rev 3", ["Track Standards"]))
+before = model.calls
+check("nothing matches", ask("What's for lunch?", engineer), (None, None, []))
+check("so the model wasn't called", model.calls, before)
+model.adds = " Check them again after 14 days."
+check("the model adds a number of its own", ask(CLAMPS, engineer), (None, None, []))
+check("and the owner is still named", ask("When do I leave the track, and how tight are the clamps?", contractor), (None, None, ["Track Standards"]))
+model.adds = ""
+library.gone.add("Contractor")
+check("the contractor's access ends at noon", ask("When do I leave the track?", contractor), (None, None, []))
+check("a colleague of theirs still gets an answer", ask("When do I leave the track?", Person("Another contractor", "contractor")), ("Leave the track 10 minutes before a train.", "T-201 rev 3", []))
+```
+hint: Most of the old code goes. Search with the group, turn each hit into `(name, rev)`, and let `settle` do the rest. Then there are three ways to have no answer: nothing to read, the model says `None`, and the check says `False`. They can share one `return`.
+done: Every fault here was invisible to a person who may open everything. So test as each kind of person that you have, and not as yourself.
+@ build 45m | The report that would have caught it
+Write the eval that the railway should have had. The same questions are asked as different kinds of person, and each run is a `Run`:
+
+- `group`: who it was asked as
+- `may_open`: the set of labels that this group may open, like `"T-114 rev 7"`
+- `want`: the label that the answer should come from, or `"ask"` or `"nothing"`
+- `got`: the label that it did come from, or `"ask"` or `"nothing"`
+- `true`: for an answer, whether a person marked it as right
+
+`report(runs, in_force)` counts four things for each group, and gives a dictionary like `{"staff": {"right": 9, "wrong": 1, "stale": 0, "leak": 0}}`. `in_force` is the set of labels that are in force. Each run is counted once, as the first of these that fits:
+
+- `leak`: it answered from a document that this group may not open
+- `stale`: it answered from a document that isn't in force
+- `right`: it got what was wanted, and if that was an answer, it was marked as true
+- `wrong`: everything else
+
+`gate(counts)` takes that report, and gives a list of `(group, reason)`, in the order of the groups. An empty list means "release it". For each group it's at most one, the first that fits: `"leak"` or `"stale"` if there's even one, `"too few"` if there are fewer than 100 runs, and `"below 90%"` if fewer than 90 in 100 are right.
+```
+from dataclasses import dataclass
+
+
+@dataclass
+class Run:
+    group: str
+    may_open: set
+    want: str
+    got: str
+    true: bool = True
+
+
+def report(runs, in_force):
+-|    return {}  # <- write this part
++|    counts = {}
++|    for run in runs:
++|        group = counts.setdefault(run.group, dict.fromkeys(
++|            ("right", "wrong", "stale", "leak"), 0))
++|        answered = run.got not in ("ask", "nothing")
++|        if answered and run.got not in run.may_open:
++|            group["leak"] += 1
++|        elif answered and run.got not in in_force:
++|            group["stale"] += 1
++|        elif run.got == run.want and (run.true or not answered):
++|            group["right"] += 1
++|        else:
++|            group["wrong"] += 1
++|    return counts
+
+
+def gate(counts):
+-|    return []  # <- write this part
++|    stopped = []
++|    for group, n in counts.items():
++|        runs = sum(n.values())
++|        if n["leak"]:
++|            stopped.append((group, "leak"))
++|        elif n["stale"]:
++|            stopped.append((group, "stale"))
++|        elif runs < 100:
++|            stopped.append((group, "too few"))
++|        elif n["right"] * 100 < 90 * runs:
++|            stopped.append((group, "below 90%"))
++|    return stopped
+//////
+OLD, NEW, TRACK, MERGER = "T-114 rev 6", "T-114 rev 7", "T-201 rev 3", "M-9 rev 1"
+in_force = {NEW, TRACK, MERGER}
+STAFF, OUTSIDE = {OLD, NEW, TRACK}, {OLD, TRACK}
+
+
+def one(*run):
+    counts = report([Run("x", *run)], in_force).get("x", {})
+    return [what for what, n in counts.items() if n]
+
+
+check("the right document, and true", one(STAFF, NEW, NEW), ["right"])
+check("the right document, misread", one(STAFF, NEW, NEW, False), ["wrong"])
+check("a document that was replaced", one(OUTSIDE, "ask", OLD), ["stale"])
+check("even when a person marked it as true", one(OUTSIDE, OLD, OLD, True), ["stale"])
+check("a document that they may not open", one(OUTSIDE, "ask", NEW), ["leak"])
+check("one that's old, and that they may not open", one({TRACK}, "nothing", OLD), ["leak"])
+check("sent to the owner, as it should be", one(OUTSIDE, "ask", "ask"), ["right"])
+check("the same, and there was no answer to mark", one(OUTSIDE, "ask", "ask", False), ["right"])
+check("sent to the owner for nothing", one(STAFF, NEW, "ask"), ["wrong"])
+check("said that there's nothing, and there was", one(STAFF, NEW, "nothing"), ["wrong"])
+check("true, and from another document than we wanted", one(STAFF, NEW, TRACK), ["wrong"])
+check("rightly found nothing", one(OUTSIDE, "nothing", "nothing"), ["right"])
+
+runs = [Run("staff", STAFF, NEW, NEW)] * 290 + [Run("staff", STAFF, NEW, TRACK)] * 10
+runs += [Run("contractor", OUTSIDE, TRACK, TRACK)] * 288 + [Run("contractor", OUTSIDE, "ask", OLD)] * 12
+counts = report(runs, in_force)
+check("the railway's report", counts, {"staff": {"right": 290, "wrong": 10, "stale": 0, "leak": 0}, "contractor": {"right": 288, "wrong": 0, "stale": 12, "leak": 0}})
+check("578 of 600 are right, and it still doesn't go out", gate(counts), [("contractor", "stale")])
+
+
+def group(right, wrong=0, stale=0, leak=0):
+    return {"right": right, "wrong": wrong, "stale": stale, "leak": leak}
+
+
+check("both groups are fine", gate({"a": group(100), "b": group(90, 10)}), [])
+check("one short of 90%", gate({"a": group(100), "b": group(89, 11)}), [("b", "below 90%")])
+check("89.6% isn't 90%", gate({"a": group(896, 104)}), [("a", "below 90%")])
+check("99 runs are too few", gate({"a": group(99)}), [("a", "too few")])
+check("too few comes before a bad score", gate({"a": group(10, 20)}), [("a", "too few")])
+check("one leak in a thousand", gate({"a": group(999, 0, 0, 1)}), [("a", "leak")])
+check("a leak comes first, and each group once", gate({"b": group(5, 5, 3, 1), "a": group(9, 0, 1)}), [("b", "leak"), ("a", "stale")])
+check("no runs at all", (report([], in_force), gate({})), ({}, []))
+```
+hint: Work out once whether the run is an answer: `got` is neither `"ask"` nor `"nothing"`. Then it's four branches in the order of the list. In `gate`, compare whole numbers, `right * 100` with `90 * runs`, and rounding can't fool you.
+done: The average was 96%, and it was the wrong number to look at. Split by who's asking, and give leaks and withdrawn documents a line of their own, where a good average can't cover them.

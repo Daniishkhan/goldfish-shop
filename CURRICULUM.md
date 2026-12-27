@@ -598,14 +598,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** Google's non-abstract design, Amazon's readiness review, Kubernetes' questionnaire, and two guides for candidates. They disagree about doing sums early. OpenAI and LinkedIn have both written about an assistant like this one.
 - **Paper:** *A Proof for the Queuing Formula: L = λW* (Little, 1961): how many are inside is how fast they arrive, times how long they stay. *(Proposed: not in either plan.)*
 
-### 57. Two designs, worked through
-*A support agent, and document Q&A.*
-- **Opener:** Both of these look easy on a whiteboard. In the first, 60 customers a day get a confident wrong answer. In the second, one client can search another client's contracts.
-- **Primitive:** The method, twice, from first question to cost. Where each design has to give an answer to "how do you know it's right?"
-- **Sum:** 5,000 questions a day, 60% answered without a person, 2% of those wrong: 60 wrong answers a day, all of them confident.
-- **Exercises:** 1. Change how sure the agent must be before it answers by itself. 2. Find the hole: one customer can see another's contract. 3. Write the eval plan for the support agent, on one page.
-- **Out loud:** Design a support agent that can give refunds. Design Q&A over ten million documents, in Arabic and English.
-- **In the wild:** Permissions on documents have to be applied in the search, and not in the prompt.
+### 57. Settle it before the model reads
+*Two designs worked through: a support assistant, and questions over ten million documents.*
+- **Opener:** A railway company's assistant answers from 10 million documents. It only searches what each person may open, the newest revision wins, and every answer quotes its source. In its first quarter it gives 2,600 answers from withdrawn work instructions, all of them to contractors, and every quote is real.
+- **Primitive:** The method from chapter 56, twice. Ordinary code settles who's asking, what they may see, which version is in force and whether this kind of question is open, before the model reads a word. The hole: filter by person and then take the newest, and "newest" becomes "the newest that you can see". So settle the revision first, for everyone, and ask about the person second. Whoever can't open the one in force gets its owner's name, and never the old text.
+- **Sum:** Contractors ask 1,000 questions a day about work instructions, and 4% of those are about one whose newest revision they can't open. That's 40 answers a day from a withdrawn document, and 2,600 in a quarter of 65 working days.
+- **Exercises:** 1. Choose how many answers to mark before a kind of question may open. 2. Find the bug: a kept answer goes to a person who may not see it. 3. Fill in `settle`, which decides what the model may read. 4. Fix the pull request from the review. 5. Build the report that asks as each kind of person, and the gate that reads it.
+- **Out loud:** Design a support assistant that can give refunds. Design questions over ten million documents, in Arabic and English, for people who may not all see everything.
+- **In the wild:** Bedrock's managed knowledge bases filter by a copy of the permissions and then ask the source again. Azure AI Search filters by a copy. A filter outside the vector query runs afterwards in Elasticsearch and OpenSearch. As far as their documentation says, which revision is in force is left to you.
 
 ### 58. Three big designs
 *A week-long research agent, a coding-agent runtime, and a workflow engine for agents.*

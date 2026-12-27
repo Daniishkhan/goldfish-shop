@@ -3396,6 +3396,66 @@
     "made": "e6c566bbc8c59bc9"
   },
   {
+    "id": "57.1",
+    "chapter": "57. Settle it before the model reads",
+    "title": "How many marks before a kind may open?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/57_settle_it_before_the_model_reads/1_how_many_marks_before_a_kind_may_open.py",
+    "solution": "solutions/57_settle_it_before_the_model_reads/1_how_many_marks_before_a_kind_may_open.py",
+    "hint": "Double it and look at the first line that's printed. It goes down about as fast as the number of marks goes up.",
+    "done": "If you find nothing wrong in n answers, up to about 3 in n can still be wrong. So \"we tried 50 and they were all fine\" rules out 6%, and not 1%.",
+    "made": "aa6efadb70326b98"
+  },
+  {
+    "id": "57.2",
+    "chapter": "57. Settle it before the model reads",
+    "title": "The answer that was meant for a colleague",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/57_settle_it_before_the_model_reads/2_the_answer_that_was_meant_for_a_colleague.py",
+    "solution": "solutions/57_settle_it_before_the_model_reads/2_the_answer_that_was_meant_for_a_colleague.py",
+    "hint": "What does the answer depend on, besides the words of the question? All of it has to be in the key. A list can't be part of a key, and this one can come in any order.",
+    "done": "A kept answer is a copy of the documents that it came from, so it needs their permissions as well. Whatever decides the answer belongs in the key.",
+    "made": "16e94234ed97f2e3"
+  },
+  {
+    "id": "57.3",
+    "chapter": "57. Settle it before the model reads",
+    "title": "Settle what the model may read",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/57_settle_it_before_the_model_reads/3_settle_what_the_model_may_read.py",
+    "solution": "solutions/57_settle_it_before_the_model_reads/3_settle_what_the_model_may_read.py",
+    "hint": "Start each hit by asking which revision is in force, and forget the number that you found until the very end. You only need it once, to decide whether this person already knows the document.",
+    "done": "Which revision counts is a question about the library, and what you may see is a question about the person. Ask them in that order, and the answer to one can't spoil the other.",
+    "made": "064ec4ca7099725b"
+  },
+  {
+    "id": "57.4",
+    "chapter": "57. Settle it before the model reads",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/57_settle_it_before_the_model_reads/4_fix_the_pull_request.py",
+    "solution": "solutions/57_settle_it_before_the_model_reads/4_fix_the_pull_request.py",
+    "hint": "Most of the old code goes. Search with the group, turn each hit into `(name, rev)`, and let `settle` do the rest. Then there are three ways to have no answer: nothing to read, the model says `None`, and the check says `False`. They can share one `return`.",
+    "done": "Every fault here was invisible to a person who may open everything. So test as each kind of person that you have, and not as yourself.",
+    "made": "3dd55fba9b74c069"
+  },
+  {
+    "id": "57.5",
+    "chapter": "57. Settle it before the model reads",
+    "title": "The report that would have caught it",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/57_settle_it_before_the_model_reads/5_the_report_that_would_have_caught_it.py",
+    "solution": "solutions/57_settle_it_before_the_model_reads/5_the_report_that_would_have_caught_it.py",
+    "hint": "Work out once whether the run is an answer: `got` is neither `\"ask\"` nor `\"nothing\"`. Then it's four branches in the order of the list. In `gate`, compare whole numbers, `right * 100` with `90 * runs`, and rounding can't fool you.",
+    "done": "The average was 96%, and it was the wrong number to look at. Split by who's asking, and give leaks and withdrawn documents a line of their own, where a good average can't cover them.",
+    "made": "3efc7b16870e97ac"
+  },
+  {
     "id": "59.1",
     "chapter": "59. Break it before they do",
     "title": "How far apart is far enough?",
