@@ -2076,6 +2076,66 @@
     "made": "16b2b379e873524a"
   },
   {
+    "id": "35.1",
+    "chapter": "35. Talk to a running job",
+    "title": "How long may a case stand still?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/35_talk_to_a_running_job/1_how_long_may_a_case_stand_still.py",
+    "solution": "solutions/35_talk_to_a_running_job/1_how_long_may_a_case_stand_still.py",
+    "hint": "Put the ten times in order. One of them isn't like the others: that supervisor went to lunch.",
+    "done": "A freeze needs an end, because some people never come back to the page. Choose it for the people who are reading, and let the one at lunch start again.",
+    "made": "4fbf915cdf4067e6"
+  },
+  {
+    "id": "35.2",
+    "chapter": "35. Talk to a running job",
+    "title": "The question that changed the answer",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/35_talk_to_a_running_job/2_the_question_that_changed_the_answer.py",
+    "solution": "solutions/35_talk_to_a_running_job/2_the_question_that_changed_the_answer.py",
+    "hint": "Two lines are in the wrong method. `page` can keep its `return` as it is.",
+    "done": "If a message changes something that anyone relies on later, it belongs in the history. A query isn't there, so whatever it changes lasts until the next deploy.",
+    "made": "910d23488f76c82a"
+  },
+  {
+    "id": "35.3",
+    "chapter": "35. Talk to a running job",
+    "title": "Yes, no, or silence until Thursday",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/35_talk_to_a_running_job/3_yes_no_or_silence_until_thursday.py",
+    "solution": "solutions/35_talk_to_a_running_job/3_yes_no_or_silence_until_thursday.py",
+    "hint": "Write `outcome` first. The other two can call it, before they add a row and again afterwards.",
+    "done": "The timer is one more sender, and it follows the same rule as a person. The order of the rows decides, so there's never a second answer to explain.",
+    "made": "fe77f39233413aa2"
+  },
+  {
+    "id": "35.4",
+    "chapter": "35. Talk to a running job",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/35_talk_to_a_running_job/4_fix_the_pull_request.py",
+    "solution": "solutions/35_talk_to_a_running_job/4_fix_the_pull_request.py",
+    "hint": "Start with `approve`. Give it a `check_approve` that compares `shown` with `self.fees`, and let `approve` keep a copy of what was shown. Then `next_step` can pay for the copy. Raise `Refused` only in the `check_` methods: once a message is in the history, it's too late to refuse it.",
+    "done": "A yes now carries what it's a yes to, and the job pays for exactly that. Everything that a person relies on is in the history, and everything that's refused isn't.",
+    "made": "fc343131aaf34fe2"
+  },
+  {
+    "id": "35.5",
+    "chapter": "35. Talk to a running job",
+    "title": "Two people for the big ones",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/35_talk_to_a_running_job/5_two_people_for_the_big_ones.py",
+    "solution": "solutions/35_talk_to_a_running_job/5_two_people_for_the_big_ones.py",
+    "hint": "Write `next_step` early. The other methods can ask it whether the case is decided. For the yeses, keep a list of names, and empty it when the proposal changes.",
+    "done": "Two names on a case aren't worth much if they read different versions of it. Here both of them said yes to the same thing, and the history can prove it.",
+    "made": "12c7b48fc51f13bf"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

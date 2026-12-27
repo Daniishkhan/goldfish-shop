@@ -363,13 +363,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** `workflow.sleep` for up to years, and Temporal's Schedules, which skip a run that overlaps unless you say otherwise. The limits elsewhere: 15 minutes in SQS, a year in Step Functions, 24.8 days in a browser's `setTimeout`.
 
 ### 35. Talk to a running job
-*Signals, queries, updates and long-lived workflows.*
-- **Opener:** An hour into a report that takes three, the customer wants euros and not dollars. The only controls are "wait" and "kill it and start again".
-- **Primitive:** Three ways in: tell it something (signal), ask it something (query), ask it to change and wait for the answer (update). A workflow that lives as long as the customer does.
-- **Sum:** Polling "is it approved yet?" every 5 seconds for three days is 51,840 requests. A signal is one.
-- **Exercises:** 1. Pick signal, query or update for five messages. 2. Find the bug: a query that changes something. 3. Build an approval that takes a yes, a no, or silence until Thursday.
-- **Out loud:** Signal or update for an approval, and why? Two people approve at the same time: what happens?
-- **In the wild:** Signals, queries and updates in Temporal. LangGraph does the first with a resume, and the second by reading the state.
+*Signals, queries, updates, and a yes that says to what.*
+- **Opener:** A supervisor reads $180 and goes on to approve it. In between, the customer writes again and the agent raises the refund. The bank pays $1,860. No message was lost, and each one arrived once and in the right order.
+- **Primitive:** Three ways in, built on a history: tell it something (signal), ask it something (query), ask for a change and hear what became of it (update). An approval that carries what the person saw, and a payment made from a copy of it. A job that lives as long as the customer does.
+- **Sum:** A supervisor has a case open for 12 minutes before saying yes, and a waiting case changes once every four hours on average. Then 4.9% of the yeses are for something else than what was read. At 2,000 approvals a day, that's 98, every day.
+- **Exercises:** 1. Choose how long a case may stand still. 2. Find the bug: a query that changes something. 3. Fill in an approval that takes a yes, a no, or silence until Thursday. 4. Fix the pull request from the review. 5. Build an approval that needs two people for the big ones.
+- **Out loud:** 2,000 refunds a day need a person's approval: how would you build it? The amount changes while they're reading: what now?
+- **In the wild:** Signals, queries and updates in Temporal. LangGraph's `interrupt` and `Command(resume=...)`. `send` and `recv` in DBOS, signals and awakeables in Restate, external events in Azure's Durable Functions.
+- **Paper:** *Loopjacking* (Kumar, 2026): a yes to one action, used for another. *(Proposed: not in either plan.)*
 
 ### 36. Undo in reverse
 *Sagas, compensation and child workflows.*
@@ -635,6 +636,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 25 | *Pregel* (Malewicz et al., 2010) | Super-steps and message passing: the model underneath LangGraph |
 | 26 | *A first order approximation to the optimum checkpoint interval* (Young, 1974) | How often to save: √(2 × the time a save takes × the time between crashes). **Proposed** |
 | 28 | *ACRFence* (Zheng et al., 2026) | Set an agent back to a checkpoint and it does the same thing again under a new ID, so the other side can't tell that it's a repeat. **Proposed** |
+| 35 | *Loopjacking* (Kumar, 2026) | A person approves one action, and the system uses the yes for another. **Proposed** |
 | 36 | *Sagas* (Garcia-Molina and Salem, 1987) | A long job undone in reverse, one explicit step at a time |
 | 39 | *Leases* (Gray and Cheriton, 1989) | Permission that expires by itself. **Proposed** |
 | 40 | *Building Effective Agents* (Anthropic, 2024, essay) | Workflows against agents, and the simplest thing that works |
@@ -706,7 +708,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 32 | idempotency key, exponential backoff, jitter, at-least-once |
 | 33 | schedule-to-start, start-to-close, schedule-to-close, heartbeat, cancellation |
 | 34 | durable timer, schedule, overlap policy, watermark |
-| 35 | signal, query, entity workflow |
+| 35 | signal, query, Temporal update, entity workflow |
 | 36 | saga, compensation, child workflow, parent close policy |
 | 37 | worker versioning, patching, continue-as-new |
 | 38 | activity boundary, hybrid runtime |

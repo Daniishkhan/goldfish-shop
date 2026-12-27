@@ -1,0 +1,501 @@
+@ number 5m | How long may a case stand still?
+The dull fix for a yes that arrives too late is to freeze the case. From the moment that a person opens it, the customer's messages wait. If no answer has come after `FREEZE_MINUTES`, the case thaws, takes in what was waiting, and has to be read again.
+
+Here's how long ten supervisors took from opening a case to answering it. Set `FREEZE_MINUTES` so that at least nine of the ten can finish, and no customer waits longer than half an hour.
+```
+-|FREEZE_MINUTES = 10  # <- change this number
++|FREEZE_MINUTES = 28  # <- change this number
+
+took = [4, 7, 26, 9, 12, 13, 190, 15, 18, 22]  # in minutes
+
+finished = [t for t in took if t <= FREEZE_MINUTES]
+print(f"{len(finished)} of {len(took)} could finish")
+print(f"a customer waits {FREEZE_MINUTES} minutes at most")
+//////
+check("supervisors who can finish, of ten", sum(t <= FREEZE_MINUTES for t in took) >= 9, True)
+check("no customer waits longer than half an hour", FREEZE_MINUTES <= 30, True)
+```
+hint: Put the ten times in order. One of them isn't like the others: that supervisor went to lunch.
+done: A freeze needs an end, because some people never come back to the page. Choose it for the people who are reading, and let the one at lunch start again.
+@ bug 10m | The question that changed the answer
+`page` is a query, so it isn't written in the history. But it writes down who is reading the case, and after a deploy that's forgotten. Then a second supervisor is told that the case is theirs.
+
+`take` is an update, and updates are in the history. Move the work to where it survives:
+
+- `take(who)` makes `who` the reader if there isn't one yet. It returns the name of whoever has the case.
+- `page(who)` changes nothing. It returns `amount`, `reader`, and `yours`, which is `True` if `who` is the reader.
+```
+class Case:
+    def __init__(self):
+        self.fees = 3
+        self.reader = None
+
+    def add_fees(self, count):  # a signal
+        self.fees += count
+
+    def take(self, who):  # an update
+-|        return who
++|        if self.reader is None:
++|            self.reader = who
++|        return self.reader
+
+    def page(self, who):  # a query
+-|        if self.reader is None:
+-|            self.reader = who
+        return {
+            "amount": self.fees * 60,
+            "reader": self.reader,
+            "yours": self.reader == who,
+        }
+//////
+def rebuild(history):
+    case = Case()
+    for name, value in history:
+        getattr(case, name)(value)
+    return case
+
+
+def page(amount, reader, yours):
+    return {"amount": amount, "reader": reader, "yours": yours}
+
+
+case = Case()
+before = dict(vars(case))
+check("the case is free, and Omar looks at it", case.page("Omar"), page(180, None, False))
+check("looking has changed nothing", dict(vars(case)), before)
+check("Ines takes it, and is told who has it", case.take("Ines"), "Ines")
+check("Omar tries to take it, and is told", case.take("Omar"), "Ines")
+check("Ines takes it a second time", case.take("Ines"), "Ines")
+check("Ines looks", case.page("Ines"), page(180, "Ines", True))
+check("Omar looks", case.page("Omar"), page(180, "Ines", False))
+
+history = [("take", "Omar"), ("add_fees", 2), ("take", "Ines")]
+case = rebuild(history)
+check("after a deploy, Omar still has the case", case.page("Omar"), page(300, "Omar", True))
+check("and Ines doesn't", case.page("Ines"), page(300, "Omar", False))
+```
+hint: Two lines are in the wrong method. `page` can keep its `return` as it is.
+done: If a message changes something that anyone relies on later, it belongs in the history. A query isn't there, so whatever it changes lasts until the next deploy.
+@ fill 20m | Yes, no, or silence until Thursday
+Write the three functions behind an approval that a person may never answer. `history` is a list of rows, and each row is `(name, value)`. Three kinds of row can decide a case: `("approve", who)`, `("refuse", who)` and `("deadline", None)`. The first of them in the list counts, and the later ones don't. The list has other rows in it as well.
+
+- `outcome(history)` returns the row that decided, or `None` if none has.
+- `answer(history, name, who)` is an update. If the case is undecided, it adds `(name, who)`. If it's decided, it adds nothing. Either way it returns the row that decided, so that the person hears what counts.
+- `time_is_up(history)` is called when the timer goes off. It adds the deadline, unless the case is decided. It returns the row that decided.
+```
+def outcome(history):
+-|    return None  # <- write this part
++|    for name, value in history:
++|        if name in ("approve", "refuse", "deadline"):
++|            return (name, value)
++|    return None
+
+
+def answer(history, name, who):
+-|    return None  # <- write this part
++|    if outcome(history) is None:
++|        history.append((name, who))
++|    return outcome(history)
+
+
+def time_is_up(history):
+-|    return None  # <- write this part
++|    return answer(history, "deadline", None)
+//////
+start = [("add_fees", 28), ("reminder", "Ines")]
+
+history = list(start)
+check("an open case has no outcome", outcome(history), None)
+check("and asking adds no row", history, start)
+check("Ines approves, and hears", answer(history, "approve", "Ines"), ("approve", "Ines"))
+check("Omar refuses a minute later, and hears", answer(history, "refuse", "Omar"), ("approve", "Ines"))
+check("Ines clicks twice, and hears", answer(history, "approve", "Ines"), ("approve", "Ines"))
+check("then the timer goes off", time_is_up(history), ("approve", "Ines"))
+check("the history has one answer in it", history, [*start, ("approve", "Ines")])
+
+history = list(start)
+check("Omar refuses first", answer(history, "refuse", "Omar"), ("refuse", "Omar"))
+check("so Ines can't approve", answer(history, "approve", "Ines"), ("refuse", "Omar"))
+check("and that history has", history, [*start, ("refuse", "Omar")])
+
+history = list(start)
+check("silence until Thursday", time_is_up(history), ("deadline", None))
+check("a yes on Friday", answer(history, "approve", "Ines"), ("deadline", None))
+check("the timer goes off twice", time_is_up(history), ("deadline", None))
+check("and the history has", history, [*start, ("deadline", None)])
+
+old = [("reminder", "Omar"), ("refuse", "Omar"), ("add_fees", 1), ("approve", "Ines"), ("deadline", None)]
+check("an old history where three rows want to decide", outcome(old), ("refuse", "Omar"))
+check("an empty history", outcome([]), None)
+```
+hint: Write `outcome` first. The other two can call it, before they add a row and again afterwards.
+done: The timer is one more sender, and it follows the same rule as a person. The order of the rows decides, so there's never a second answer to explain.
+@ bug 30m | Fix the pull request
+This is the job from "Read this code". Rewrite it so that it survives a bad day.
+
+The server is below the line. For each signal or update it calls `check_<name>` first, if the class has one, with the same arguments. If that raises `Refused("why")`, nothing is written, and the sender is told why. Otherwise the message goes in the history, and then the method is called. After a deploy, the job is made again and the whole history is played to it, without the checks.
+
+What the checks below will send:
+
+- `approve(by, shown)`: `shown` is the list of fees that the person had in front of them. If it isn't what the job proposes now, the yes is refused.
+- `refuse(by)`. Once there's an answer, any other answer is refused.
+- `add_fees(fees)`: may arrive twice. A fee that's there already isn't added again.
+- `time_up()`: silence is a no.
+- `open(who)`: a new signal. The first person to open a case is its reader.
+- `page(who)`: returns `{"fees": ..., "reader": ...}` and changes nothing.
+
+`next_step()` returns `"wait"`, `"close"`, or `("pay", amount, key)`. It pays for what was approved, at $60 a fee, even if more fees come in after the yes. The key is `refund-` and the case number.
+```
+-|import uuid
+-|
+-|
+class RefundJob:
+    """One refund. Its messages are in the history."""
+
+    def __init__(self, case, fees):
+        self.case = case
+-|        self.fees = fees  # their dates, $60 each
++|        self.fees = list(fees)  # their dates, $60 each
+        self.answer = None
++|        self.approved = None  # what was said yes to
+        self.reader = None
+
+    def add_fees(self, fees):  # a signal
+-|        self.fees += fees
++|        for fee in fees:
++|            if fee not in self.fees:
++|                self.fees.append(fee)
+
+-|    def approve(self, by):  # a signal
+-|        self.answer = "yes"
++|    def open(self, who):  # a signal
++|        self.reader = self.reader or who
+
+-|    def refuse(self, by):  # a signal
+-|        self.answer = "no"
++|    def check_approve(self, by, shown):
++|        self.check_refuse(by)
++|        if shown != self.fees:
++|            raise Refused(f"it's ${len(self.fees) * 60} now")
++|
++|    def approve(self, by, shown):  # an update
++|        self.answer = "yes"
++|        self.approved = list(shown)
++|
++|    def check_refuse(self, by):
++|        if self.answer:
++|            raise Refused(f"it's already a {self.answer}")
++|
++|    def refuse(self, by):  # an update
++|        self.answer = "no"
+
+    def time_up(self):  # a signal, from a 3-day timer
+-|        self.answer = self.answer or "yes"
++|        self.answer = self.answer or "no"
+
+    def page(self, who):  # a query
+-|        self.reader = self.reader or who
+-|        return {"fees": self.fees, "reader": self.reader}
++|        return {"fees": list(self.fees), "reader": self.reader}
+
+    def next_step(self):  # after every message
+        if self.answer is None:
+            return "wait"
+        if self.answer == "no":
+            return "close"
+-|        amount = len(self.fees) * 60
+-|        return ("pay", amount, str(uuid.uuid4()))
++|        amount = len(self.approved) * 60
++|        return ("pay", amount, f"refund-{self.case}")
+//////
+import json
+
+
+class Refused(Exception):
+    pass
+
+
+class Server:
+    """Keeps the history, and one copy of the job in memory until the next deploy."""
+
+    def __init__(self, case, fees):
+        self.start, self.history, self.paid = json.dumps([case, fees]), [], {}
+        self.deploy()
+
+    def deploy(self):
+        self.job = RefundJob(*json.loads(self.start))
+        for row in self.history:
+            name, args = json.loads(row)
+            self.attempt(name, args)
+
+    def attempt(self, name, args):
+        try:
+            return getattr(self.job, name)(*args)
+        except Refused as error:
+            return f"error: {name} raised Refused after it was written: {error}"
+        except Exception as error:
+            return f"error: {type(error).__name__}: {error}"
+
+    def send(self, name, *args):
+        row = json.dumps([name, args])
+        try:
+            if hasattr(self.job, "check_" + name):
+                getattr(self.job, "check_" + name)(*json.loads(row)[1])
+        except Refused:
+            return "refused"
+        except Exception as error:
+            return f"error: {type(error).__name__}: {error}"
+        self.history.append(row)
+        said = self.attempt(name, json.loads(row)[1])
+        return said if isinstance(said, str) and said.startswith("error") else "written"
+
+    def ask(self, who="Ines"):
+        said = self.attempt("page", [who])
+        return json.loads(json.dumps(said))
+
+    def fees(self, who="Ines"):
+        said = self.ask(who)
+        return said["fees"] if isinstance(said, dict) else said
+
+    def step(self):
+        """Carries out the next step. The bank ignores a key that it has seen before."""
+        what = self.attempt("next_step", [])
+        if isinstance(what, tuple) and what[0] == "pay":
+            self.paid.setdefault(what[2], what[1])
+            return "pay"
+        return what
+
+
+THREE = ["1 Oct", "1 Nov", "1 Dec"]
+
+s = Server(812, THREE)
+check("a new case", s.step(), "wait")
+check("the page shows", s.ask(), {"fees": THREE, "reader": None})
+check("Ines approves what she read", s.send("approve", "Ines", s.fees()), "written")
+check("the job wants to", s.step(), "pay")
+check("the bank has paid", s.paid, {"refund-812": 180})
+s.deploy()
+s.step()
+check("a deploy straight after the payment: the bank has paid", s.paid, {"refund-812": 180})
+
+s = Server(813, THREE)
+seen = s.fees()
+s.send("add_fees", ["1 Sep"])
+check("the case changed while Ines was reading, so that yes is", s.send("approve", "Ines", seen), "refused")
+check("and the job goes on", s.step(), "wait")
+check("a yes that was refused isn't in the history", len(s.history), 1)
+s.deploy()
+check("nor is it there after a deploy", s.step(), "wait")
+check("Ines reads it again, and approves", s.send("approve", "Ines", s.fees()), "written")
+s.step()
+check("the bank has paid", s.paid, {"refund-813": 240})
+
+s = Server(814, THREE)
+seen = s.fees()
+s.send("add_fees", ["1 Sep"])
+s.deploy()
+check("the same with a deploy in between", s.send("approve", "Ines", seen), "refused")
+
+s = Server(815, THREE)
+s.send("approve", "Ines", s.fees())
+s.send("add_fees", ["1 Aug", "1 Sep"])
+s.step()
+check("more fees come in just after the yes: the bank has paid", s.paid, {"refund-815": 180})
+s.deploy()
+s.step()
+check("and after a deploy", s.paid, {"refund-815": 180})
+
+s = Server(816, THREE)
+s.send("add_fees", ["1 Sep"])
+s.send("add_fees", ["1 Sep"])
+check("a message that came twice", s.fees(), [*THREE, "1 Sep"])
+s.send("add_fees", ["1 Dec", "1 Aug"])
+check("one with an old fee and a new one", s.fees(), [*THREE, "1 Sep", "1 Aug"])
+
+s = Server(817, THREE)
+s.send("approve", "Ines", s.fees())
+check("Omar refuses after Ines's yes", s.send("refuse", "Omar"), "refused")
+check("Ines clicks twice", s.send("approve", "Ines", s.fees()), "refused")
+check("it's still a yes", s.step(), "pay")
+
+s = Server(818, THREE)
+check("Omar refuses", s.send("refuse", "Omar"), "written")
+check("Ines approves after Omar's no", s.send("approve", "Ines", s.fees()), "refused")
+check("it's still a no", s.step(), "close")
+
+s = Server(819, THREE)
+s.send("time_up")
+check("three days of silence", s.step(), "close")
+check("a yes on day four", s.send("approve", "Ines", s.fees()), "refused")
+
+s = Server(820, THREE)
+s.send("approve", "Ines", s.fees())
+s.send("time_up")
+check("the timer goes off after a yes", s.step(), "pay")
+
+s = Server(821, THREE)
+s.ask("Omar")
+check("a look at the page gives the case no reader", s.ask("Omar"), {"fees": THREE, "reader": None})
+s.send("open", "Ines")
+s.send("open", "Omar")
+s.deploy()
+check("Ines opened it first, and there was a deploy", s.ask("Omar"), {"fees": THREE, "reader": "Ines"})
+```
+hint: Start with `approve`. Give it a `check_approve` that compares `shown` with `self.fees`, and let `approve` keep a copy of what was shown. Then `next_step` can pay for the copy. Raise `Refused` only in the `check_` methods: once a message is in the history, it's too late to refuse it.
+done: A yes now carries what it's a yes to, and the job pays for exactly that. Everything that a person relies on is in the history, and everything that's refused isn't.
+@ build 30m | Two people for the big ones
+Refunds of more than $1,000 need a yes from two different people. Build the class, for the same kind of server as before: it calls `check_yes` or `check_no` first, and a message is only written if they don't raise `Refused`.
+
+A proposal is a dict, like `{"amount": 1860, "to": "account 77"}`.
+
+- `Approval(proposal)` starts with that proposal and no answers.
+- `change(proposal)` replaces it. A yes to the old one doesn't count for the new one, so if anything in it is different, start collecting again. If it's the same, keep the answers. Once the case is decided, a change is ignored.
+- `yes(who, shown)` counts one yes. `check_yes` refuses it if the case is decided, if `shown` isn't the present proposal, or if this person has said yes to it already.
+- `no(who)` ends the case, and one is enough. `check_no` refuses it if the case is decided.
+- `next_step()` returns `"wait"`, `"close"`, or `("pay", proposal)`.
+
+The case is decided once there's a no, or as many yeses as it needs: one up to and including $1,000, and two above that.
+```
+class Refused(Exception):
+    pass
+
+
+class Approval:
+    def __init__(self, proposal):
+-|        pass  # <- write this class
++|        self.proposal = proposal
++|        self.people = []
++|        self.refused = False
++|
++|    def next_step(self):
++|        if self.refused:
++|            return "close"
++|        needed = 2 if self.proposal["amount"] > 1000 else 1
++|        if len(self.people) >= needed:
++|            return ("pay", self.proposal)
++|        return "wait"
++|
++|    def change(self, proposal):
++|        if self.next_step() != "wait":
++|            return
++|        if proposal != self.proposal:
++|            self.proposal = proposal
++|            self.people = []
++|
++|    def check_yes(self, who, shown):
++|        self.check_no(who)
++|        if shown != self.proposal:
++|            raise Refused("it has changed since you read it")
++|        if who in self.people:
++|            raise Refused("you've said yes already")
++|
++|    def yes(self, who, shown):
++|        self.people.append(who)
++|
++|    def check_no(self, who):
++|        if self.next_step() != "wait":
++|            raise Refused("this case is decided")
++|
++|    def no(self, who):
++|        self.refused = True
+//////
+import json
+
+
+class Server:
+    def __init__(self, proposal):
+        self.start, self.history = json.dumps(proposal), []
+        self.deploy()
+
+    def deploy(self):
+        self.job = Approval(json.loads(self.start))
+        for row in self.history:
+            name, args = json.loads(row)
+            self.attempt(name, args)
+
+    def attempt(self, name, args):
+        try:
+            return getattr(self.job, name)(*args)
+        except Exception as error:
+            return f"error: {type(error).__name__}: {error}"
+
+    def send(self, name, *args):
+        row = json.dumps([name, args])
+        if name in ("yes", "no"):
+            said = "error: there's no check_" + name
+            try:
+                getattr(self.job, "check_" + name)(*json.loads(row)[1])
+            except Refused:
+                return "refused"
+            except Exception as error:
+                return f"{said} that works: {type(error).__name__}"
+        self.history.append(row)
+        said = self.attempt(name, json.loads(row)[1])
+        return said if isinstance(said, str) and said.startswith("error") else "written"
+
+    def step(self):
+        before = self.attempt("next_step", [])
+        self.deploy()  # it has to be the same after a replay
+        after = self.attempt("next_step", [])
+        return after if before == after else f"{before} before a deploy, and {after} after it"
+
+
+def money(amount, to="account 77"):
+    return {"amount": amount, "to": to}
+
+
+s = Server(money(180))
+check("a small one waits", s.step(), "wait")
+check("Ines says yes", s.send("yes", "Ines", money(180)), "written")
+check("and one is enough", s.step(), ("pay", money(180)))
+check("Omar says yes to a case that's decided", s.send("yes", "Omar", money(180)), "refused")
+check("or no", s.send("no", "Omar"), "refused")
+s.send("change", money(5000))
+check("a change that comes too late", s.step(), ("pay", money(180)))
+
+s = Server(money(1000))
+s.send("yes", "Ines", money(1000))
+check("exactly $1,000 needs one", s.step(), ("pay", money(1000)))
+s = Server(money(1001))
+s.send("yes", "Ines", money(1001))
+check("$1,001 needs two", s.step(), "wait")
+
+s = Server(money(1860))
+s.send("yes", "Ines", money(1860))
+check("Ines says yes twice", s.send("yes", "Ines", money(1860)), "refused")
+check("which is still one person", s.step(), "wait")
+check("Omar says yes", s.send("yes", "Omar", money(1860)), "written")
+check("and now it's two", s.step(), ("pay", money(1860)))
+
+s = Server(money(1860))
+s.send("yes", "Ines", money(1860))
+s.send("change", money(1860, "account 99"))
+check("another account, and Omar's page is old", s.send("yes", "Omar", money(1860)), "refused")
+check("Omar reads it again and says yes", s.send("yes", "Omar", money(1860, "account 99")), "written")
+check("but Ines's yes was to the old account", s.step(), "wait")
+check("so Ines is asked again", s.send("yes", "Ines", money(1860, "account 99")), "written")
+check("and the money goes to the new one", s.step(), ("pay", money(1860, "account 99")))
+
+s = Server(money(1860))
+s.send("yes", "Ines", money(1860))
+s.send("change", money(1860))
+s.send("yes", "Omar", money(1860))
+check("a change that changes nothing keeps the first yes", s.step(), ("pay", money(1860)))
+
+s = Server(money(1860))
+s.send("yes", "Ines", money(1860))
+s.send("change", money(900))
+check("it gets smaller, and the old yes doesn't count for it", s.step(), "wait")
+s.send("yes", "Omar", money(900))
+check("one new yes is enough", s.step(), ("pay", money(900)))
+
+s = Server(money(1860))
+s.send("yes", "Ines", money(1860))
+check("one no", s.send("no", "Omar"), "written")
+check("ends it", s.step(), "close")
+check("a yes after that", s.send("yes", "Omar", money(1860)), "refused")
+s.send("change", money(180))
+check("and a change doesn't open it again", s.step(), "close")
+```
+hint: Write `next_step` early. The other methods can ask it whether the case is decided. For the yeses, keep a list of names, and empty it when the proposal changes.
+done: Two names on a case aren't worth much if they read different versions of it. Here both of them said yes to the same thing, and the history can prove it.
