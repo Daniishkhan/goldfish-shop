@@ -300,6 +300,66 @@
     "made": "e35b791526fbc6ec"
   },
   {
+    "id": "6.1",
+    "chapter": "6. Let others run while you wait",
+    "title": "Ten seconds, and no refusals",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/06_let_others_run_while_you_wait/1_ten_seconds_and_no_refusals.py",
+    "solution": "solutions/06_let_others_run_while_you_wait/1_ten_seconds_and_no_refusals.py",
+    "hint": "Turn the provider's number round: calls at once = calls per minute × seconds per call ÷ 60.",
+    "done": "Any number from 20 to 25 will do. The limit per minute tells you how many can be open at once, as soon as you know how long one takes.",
+    "made": "0b7ddde06abe5e9c"
+  },
+  {
+    "id": "6.2",
+    "chapter": "6. Let others run while you wait",
+    "title": "The pause that stopped everybody else",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/06_let_others_run_while_you_wait/2_the_pause_that_stopped_everybody_else.py",
+    "solution": "solutions/06_let_others_run_while_you_wait/2_the_pause_that_stopped_everybody_else.py",
+    "hint": "There are two things to change, because `pause` is a plain function. What does a function need before it can say \"I'm waiting, let the others run\"? And what does its caller have to write?",
+    "done": "The question that failed waits as long as before, and it waits by itself. The linter wouldn't have found this one, because the sleep was in a plain function.",
+    "made": "818a5f33624dcd5f"
+  },
+  {
+    "id": "6.3",
+    "chapter": "6. Let others run while you wait",
+    "title": "50 calls and one budget",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/06_let_others_run_while_you_wait/3_50_calls_and_one_budget.py",
+    "solution": "solutions/06_let_others_run_while_you_wait/3_50_calls_and_one_budget.py",
+    "hint": "Between the `if` and the first `await`, nothing else can run. So that's where the money has to go. For the last two rules, think of a block that runs whether the call worked or not.",
+    "done": "Check and reserve with no `await` in between, then correct it when you know the price. In one program that needs no lock. With several, the same thing is one `UPDATE` in a database.",
+    "made": "056b531610ec7f5b"
+  },
+  {
+    "id": "6.4",
+    "chapter": "6. Let others run while you wait",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/06_let_others_run_while_you_wait/4_fix_the_pull_request.py",
+    "solution": "solutions/06_let_others_run_while_you_wait/4_fix_the_pull_request.py",
+    "hint": "Start with `ask`: which errors, a time limit for each try, and what happens after the last one? Then `one`: let it return its answer. `gather` gives you a list in the order that you asked, with the errors in their places.",
+    "done": "Every contract now has something beside its name, and it's its own. The limit is still one for each bundle, and that's fine until three customers come at once.",
+    "made": "41f871b71794ff9c"
+  },
+  {
+    "id": "6.5",
+    "chapter": "6. Let others run while you wait",
+    "title": "Your own event loop",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/06_let_others_run_while_you_wait/5_your_own_event_loop.py",
+    "solution": "solutions/06_let_others_run_while_you_wait/5_your_own_event_loop.py",
+    "hint": "Keep two lists: the jobs that haven't started, and a heap of `(when, n, job)`. Each time round, fill the free places first. Then take the one that's due first, set the clock, and `send` it the time. The very first `send` to a generator has to be `None`. Look at the clock again after the job has run, because it may have moved.",
+    "done": "That's an event loop, with a semaphore in it. Real ones wait for the network as well. But the rule is the same: a job runs until it says that it's waiting.",
+    "made": "9833ebdb24efd958"
+  },
+  {
     "id": "7.1",
     "chapter": "7. It isn't finished until it says so",
     "title": "How long is the longest good answer?",

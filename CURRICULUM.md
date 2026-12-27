@@ -75,14 +75,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** Pydantic models, which turn up as tool schemas, graph state and API bodies alike. FastAPI, strict structured outputs from Claude and OpenAI, LangGraph's state, Temporal's data converters.
 - **Paper:** *Parse, don't validate* (Alexis King, 2019): don't only look at the data, turn it into a type that can't hold the bad value. It's an essay. *(Proposed: not in either plan.)*
 
-### 6. Pause and resume
-*The Python you need: generators and async.*
-- **Opener:** Someone adds one `time.sleep(1)` to a retry helper. The service handles 200 requests at a time in a single event loop, and now all 200 stop whenever one of them retries.
-- **Primitive:** `yield` as a place to stop and be sent something; a tiny scheduler; then `async`, `await`, `gather` and cancelling. Replay in chapter 30 stands on this.
-- **Sum:** 100 API calls of 2 seconds: 200 seconds one by one, 2 seconds all at once, 20 seconds with a limit of ten at a time.
-- **Exercises:** 1. Change the concurrency limit until it takes 10 seconds. 2. Find the bug: a `time.sleep` that blocks the event loop. 3. Build a scheduler that runs three generators in turn.
-- **Out loud:** What does `await` really do? When does async not help at all?
-- **In the wild:** Temporal's Python workflows run on an event loop of their own, so that the same code replays the same way.
+### 6. Let others run while you wait
+*Generators, async, and the one line that stops 200 requests.*
+- **Opener:** One Python program answers 200 lawyers at a time. A developer adds `time.sleep(1)` to the code that retries a failed call. One evening one call in 20 fails, and a minute later the whole service is taken for dead and restarted.
+- **Primitive:** `yield` as a place to stop and be sent something; a tiny scheduler; then `async`, `await`, `gather`, a semaphore, time limits and cancelling. Between two awaits, your code has the whole service to itself. Replay in chapter 30 stands on `send`.
+- **Sum:** 200 questions at a time, 10 seconds each: 20 calls finish every second. One in 20 fails, and each failure blocks the event loop for one second. So the loop has to sleep for 1 second in every second, and there's no time left for the other 19.
+- **Exercises:** 1. Change the number of calls at once until 100 of them take 10 seconds and the provider allows it. 2. Find the bug: a pause that stops every other request. 3. Fill in the reserve, so that 50 calls can't walk past one budget. 4. Fix the pull request that summarises a customer's bundle. 5. Build a scheduler that runs generators on a clock, with a limit on how many are open.
+- **Out loud:** A customer uploads 500 contracts and waits for the summaries: how do you build it, how many calls do you run at once, and what happens when they close the page? When does async not help at all?
+- **In the wild:** asyncio, Node.js, and FastAPI's plain `def`. LangGraph's local server raises an error at a blocking call. Temporal's Python workflows run on an event loop of their own, so that the same code replays the same way.
 
 ## Part 2. One call
 
@@ -665,7 +665,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 3 | embedding, dot product, cosine similarity, nearest neighbour, floor, vector index |
 | 4 | attention, attention head, causal mask, prefill, decode, KV cache |
 | 5 | type hint, dataclass, boundary validation, coercion, schema |
-| 6 | generator, coroutine, event loop |
+| 6 | generator, coroutine, event loop, semaphore |
 | 7 | stop reason, streaming, server-sent events, time to first token |
 | 8 | system prompt, prompt template, few-shot example, prompt version |
 | 9 | structured output, constrained decoding, repair loop |

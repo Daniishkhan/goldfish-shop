@@ -36,6 +36,7 @@
 6|generator|A Python function that can hand back a value, wait where it is, and carry on later from the same line. It lets you work through a long list without holding all of it.|generator,generators
 6|coroutine|A Python function, written with "async def", that can wait for something slow and let other work go on in the meantime. A hundred slow calls can then share one program.|coroutine,coroutines
 6|event loop|The part of Python that runs coroutines in turn. When one is waiting, it runs another. If one of them never waits, all the others are stuck.|event loop
+6|semaphore|A counter that lets only so many jobs through at once. The rest wait in line until one comes out. It keeps your hundred calls from all reaching a provider that takes ten.|semaphore,semaphores
 7|streaming|Getting the model's answer piece by piece, while it's still being written. A person who's waiting can start to read, and your code can tell that the model hasn't stopped.|streaming,Streaming,stream
 7|stop reason|The field in a model's reply that says why it stopped: it had finished, it ran out of room, or it wants a tool. Without checking it, you could save half an answer as if it were a whole one.|stop reason,stop reasons
 7|server-sent events|A simple way for a server to send a browser one message after another over a single open connection. It's how most model answers arrive piece by piece.|server-sent events,SSE

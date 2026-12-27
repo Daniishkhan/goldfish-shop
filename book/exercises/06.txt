@@ -1,0 +1,534 @@
+@ number 5m | Ten seconds, and no refusals
+100 contracts, and each call takes 2 seconds. The provider lets you make 750 calls a minute.
+
+Set `AT_ONCE` so that all 100 are done within 10 seconds, and you never go over what the provider allows.
+```
+import math
+
+-|AT_ONCE = 10  # <- change this number
++|AT_ONCE = 24  # <- change this number
+
+CALLS, SECONDS, ALLOWED = 100, 2, 750  # allowed in each minute
+
+took = math.ceil(CALLS / AT_ONCE) * SECONDS
+per_minute = AT_ONCE * 60 / SECONDS
+print(f"{AT_ONCE} at once: done after {took} seconds,",
+      f"at {per_minute:.0f} calls a minute")
+//////
+check("done within 10 seconds", took <= 10, True)
+check("the provider allows it", per_minute <= ALLOWED, True)
+```
+hint: Turn the provider's number round: calls at once = calls per minute × seconds per call ÷ 60.
+done: Any number from 20 to 25 will do. The limit per minute tells you how many can be open at once, as soon as you know how long one takes.
+@ bug 10m | The pause that stopped everybody else
+A call to the model fails now and then with `Overloaded`. This code pauses and tries again, three tries in all, and then lets the error out. That part is right, and so are the pauses.
+
+But while one question pauses, all the other questions in the program stand still. Change that, and keep everything else as it is.
+
+(On your own machine, a thread would do it too. In the browser Python has no second thread, so find the way without one.)
+```
+import asyncio
+import time
+
+
+class Overloaded(Exception):
+    pass
+
+
+-|def pause(seconds):
+-|    time.sleep(seconds)
++|async def pause(seconds):
++|    await asyncio.sleep(seconds)
+
+
+async def ask(model, question):
+    for wait in (0.1, 0.2, None):
+        try:
+            return await model.ask(question)
+        except Overloaded:
+            if wait is None:
+                raise
+-|            pause(wait)
++|            await pause(wait)
+//////
+def really_sleep(seconds):
+    """What time.sleep does on your machine. In a browser, Python's own one lets the others run."""
+    end = time.perf_counter() + seconds
+    while time.perf_counter() < end:
+        pass
+
+
+time.sleep = really_sleep
+
+
+class Model:
+    def __init__(self, failures):
+        self.failures, self.asked = failures, []
+
+    async def ask(self, question):
+        self.asked.append(time.perf_counter())
+        await asyncio.sleep(0.01)
+        if len(self.asked) <= self.failures:
+            raise Overloaded("too many requests")
+        return f"an answer to {question!r}"
+
+
+async def beside(job):
+    """Runs the job, and counts how often another one got its turn before it was over."""
+    turns = 0
+    job = asyncio.ensure_future(job)
+    while not job.done():
+        await asyncio.sleep(0.01)
+        turns += 1
+    return job, turns
+
+
+class NotYet(Exception):
+    """Carries a wrong result out of asyncio before it's shown."""
+
+
+def say(what, got, wanted):
+    if got != wanted:
+        raise NotYet(what, got, wanted)
+    check(what, got, wanted)
+
+
+async def main():
+    model = Model(failures=0)
+    say("nothing fails: the answer", await ask(model, "notice?"), "an answer to 'notice?'")
+
+    model = Model(failures=2)
+    job, turns = await beside(ask(model, "notice?"))
+    say("it fails twice: the answer", job.exception() or job.result(), "an answer to 'notice?'")
+    first, second, third = model.asked
+    say("it paused for about 0.1 seconds after the first failure", second - first >= 0.1, True)
+    say("and for about 0.2 after the second", third - second >= 0.2, True)
+    say("while it paused, another job had its turn (8 times or more)", turns >= 8, True)
+
+    model = Model(failures=9)
+    job, _ = await beside(ask(model, "notice?"))
+    say("it keeps failing: what comes out", type(job.exception()), Overloaded)
+    say("after this many tries", len(model.asked), 3)
+
+
+try:
+    asyncio.run(main())
+except NotYet as wrong:
+    check(*wrong.args)
+```
+hint: There are two things to change, because `pause` is a plain function. What does a function need before it can say "I'm waiting, let the others run"? And what does its caller have to write?
+done: The question that failed waits as long as before, and it waits by itself. The linter wouldn't have found this one, because the sleep was in a plain function.
+@ fill 15m | 50 calls and one budget
+A call costs `MOST` cents at most, and you only know the real price when the answer is in. This code looks at the budget, waits, and pays. When 50 questions arrive together, all of them look before any of them has paid.
+
+Change `ask` so that `budget.left` never goes below zero, however many calls there are at once:
+
+- Reserve `MOST` before the call, and return `None` without calling the model if there isn't that much left.
+- Afterwards, only `reply.cents` has been spent. The rest goes back.
+- A call that raises an error has cost nothing, so all of it goes back, and the error still comes out.
+
+The calls still have to run at the same time.
+```
+import asyncio
+
+MOST = 4  # cents: no single call costs more
+
+
+class Budget:
+    def __init__(self, cents):
+        self.left = cents
+
+
+async def ask(model, question, budget):
+    """The answer, or None if there's no money left."""
+    if budget.left < MOST:
+        return None
+-|    reply = await model.ask(question)
+-|    budget.left -= reply.cents
+-|    return reply.text
++|    budget.left -= MOST
++|    spent = 0
++|    try:
++|        reply = await model.ask(question)
++|        spent = reply.cents
++|        return reply.text
++|    finally:
++|        budget.left += MOST - spent
+//////
+from types import SimpleNamespace
+
+
+class Model:
+    def __init__(self, budget, cents, broken=()):
+        self.budget, self.cents, self.broken = budget, cents, broken
+        self.calls = self.open = self.most_open = 0
+        self.lowest = budget.left
+
+    async def ask(self, question):
+        self.calls += 1
+        self.open += 1
+        self.most_open = max(self.most_open, self.open)
+        self.lowest = min(self.lowest, self.budget.left)
+        await asyncio.sleep(0.01)
+        self.open -= 1
+        self.lowest = min(self.lowest, self.budget.left)
+        if question in self.broken:
+            raise ConnectionError("the provider hung up")
+        return SimpleNamespace(text=f"answer {question}", cents=self.cents)
+
+
+async def ask_together(count, cents, budget, broken=()):
+    model = Model(budget, cents, broken)
+    answers = await asyncio.gather(*(ask(model, n, budget) for n in range(count)), return_exceptions=True)
+    return model, answers
+
+
+class NotYet(Exception):
+    """Carries a wrong result out of asyncio before it's shown."""
+
+
+def say(what, got, wanted):
+    if got != wanted:
+        raise NotYet(what, got, wanted)
+    check(what, got, wanted)
+
+
+async def main():
+    budget = Budget(41)
+    model, answers = await ask_together(50, 4, budget)
+    say("50 questions, 41 cents, 4 each: calls made", model.calls, 10)
+    say("cents left", budget.left, 1)
+    say("it never went below zero", min(model.lowest, budget.left) >= 0, True)
+    say("the first and the last answer", (answers[0], answers[-1]), ("answer 0", None))
+    say("they ran at the same time", model.most_open, 10)
+
+    budget = Budget(30)
+    model, answers = await ask_together(3, 1, budget)
+    say("3 questions that cost 1 cent each: cents left", budget.left, 27)
+    say("while they ran, this much was still free", model.lowest <= 18, True)
+
+    budget = Budget(4)
+    say("exactly enough for one call", await ask(Model(budget, 3), 7, budget), "answer 7")
+    model = Model(budget, 3)
+    say("and then not enough for another", (await ask(model, 8, budget), model.calls, budget.left), (None, 0, 1))
+
+    budget = Budget(12)
+    model, answers = await ask_together(3, 2, budget, broken=(1,))
+    say("one of three fails: what came back", [type(a).__name__ for a in answers], ["str", "ConnectionError", "str"])
+    say("and it cost nothing", budget.left, 8)
+
+
+try:
+    asyncio.run(main())
+except NotYet as wrong:
+    check(*wrong.args)
+```
+hint: Between the `if` and the first `await`, nothing else can run. So that's where the money has to go. For the last two rules, think of a block that runs whether the call worked or not.
+done: Check and reserve with no `await` in between, then correct it when you know the price. In one program that needs no lock. With several, the same thing is one `UPDATE` in a database.
+@ bug 30m | Fix the pull request
+This is the code that you reviewed. Fix what has to be fixed before Monday. `contracts` is a dict of names and texts.
+
+- `summarise_all` returns a dict with every contract's name, in any order. Beside it is its own summary, or the exception that stopped it.
+- `Overloaded` and a call that takes longer than `PATIENCE` are worth another try, after each of the waits in `WAITS`. So that's four tries at most, and then the last error is the result (`Overloaded` or `TimeoutError`). Any other error is the result at once.
+- While one contract waits to be tried again, everything else goes on.
+- A contract only goes ahead if there's room for its `PRICE` in the budget, and it keeps that share even if it fails. The others get `NoMoney`.
+- When the customer leaves, `summarise_all` is cancelled. It has to stop then, and call the model no more.
+
+There are still at most `LIMIT` calls at once. The checks set shorter waits than these.
+```
+import asyncio
+import time
+
+LIMIT = 20         # calls at once
+WAITS = (1, 2, 4)  # seconds, after a failed try
+PATIENCE = 60      # seconds, for one try
+PRICE = 4          # cents, at most, for one contract
+
+
+class Overloaded(Exception):
+    """The provider is busy. Try again in a while."""
+
+
+class NoMoney(Exception):
+    """There's no room in the budget for this one."""
+
+
+async def ask(model, contract):
+-|    for wait in WAITS:
+-|        try:
+-|            return await model.ask(contract)
+-|        except:
+-|            time.sleep(wait)
++|    for wait in (*WAITS, None):
++|        try:
++|            async with asyncio.timeout(PATIENCE):
++|                return await model.ask(contract)
++|        except (Overloaded, TimeoutError):
++|            if wait is None:
++|                raise
++|            await asyncio.sleep(wait)
+
+
+async def summarise_all(model, contracts, budget):
+    """Each contract's name, with its summary or error."""
+    slots = asyncio.Semaphore(LIMIT)
+-|    spent, answers = 0, []
++|    spent = 0
+
+    async def one(contract):
+        nonlocal spent
+        if spent + PRICE > budget:
+            raise NoMoney
++|        spent += PRICE
+        async with slots:
+-|            answers.append(await ask(model, contract))
+-|        spent += PRICE
++|            return await ask(model, contract)
+
+-|    await asyncio.gather(
+-|        *(one(c) for c in contracts.values()),
+-|        return_exceptions=True)
++|    answers = await asyncio.gather(
++|        *(one(c) for c in contracts.values()),
++|        return_exceptions=True)
+    return dict(zip(contracts, answers))
+//////
+def really_sleep(seconds):
+    """What time.sleep does on your machine. In a browser, Python's own one lets the others run."""
+    end = time.perf_counter() + seconds
+    while time.perf_counter() < end:
+        pass
+
+
+time.sleep = really_sleep
+WAITS, PATIENCE = (0.05, 0.1, 0.15), 0.4
+
+
+class Model:
+    """What it does with a contract is in the contract's text: how long it takes, and what goes wrong."""
+
+    def __init__(self):
+        self.tries, self.open, self.most_open = {}, 0, 0
+
+    async def ask(self, contract):
+        name, seconds, *trouble = contract.split()
+        self.tries.setdefault(name, []).append(time.perf_counter())
+        self.open += 1
+        self.most_open = max(self.most_open, self.open)
+        try:
+            await asyncio.sleep(float(seconds))
+        finally:
+            self.open -= 1
+        if trouble and trouble[0] == "too-long":
+            raise ValueError("the contract is too long for the model")
+        if trouble and trouble[0] == "busy" and len(self.tries[name]) <= int(trouble[1]):
+            raise Overloaded
+        return f"a summary of {name}"
+
+
+def shown(result):
+    return {name: a if isinstance(a, str) else type(a).__name__ for name, a in sorted(result.items())}
+
+
+def bundle(*texts):
+    return {text.split()[0]: text for text in texts}
+
+
+async def run(contracts, budget=10_000):
+    model = Model()
+    return model, shown(await summarise_all(model, contracts, budget))
+
+
+class NotYet(Exception):
+    """Carries a wrong result out of asyncio before it's shown."""
+
+
+def say(what, got, wanted):
+    if got != wanted:
+        raise NotYet(what, got, wanted)
+    check(what, got, wanted)
+
+
+async def main():
+    model, got = await run(bundle("A 0.06", "B 0.01", "C 0.03"))
+    say("three contracts, and the first is the slowest", got, {n: f"a summary of {n}" for n in "ABC"})
+
+    model, got = await run(bundle("A 0.01 too-long", "B 0.01", "C 0.03"))
+    say("the first one is too long for the model", got, {"A": "ValueError", "B": "a summary of B", "C": "a summary of C"})
+    say("it was tried this many times", len(model.tries["A"]), 1)
+
+    model, got = await run(bundle("A 0.01 busy 3", "B 0.01"))
+    say("the provider is busy three times", got, {"A": "a summary of A", "B": "a summary of B"})
+    times = model.tries["A"]
+    say("it was tried this many times", len(times), 4)
+    pauses = [later - earlier for earlier, later in zip(times, times[1:])]
+    say("it waited 0.05, 0.1 and 0.15 seconds in between", [p >= w for p, w in zip(pauses, WAITS)], [True] * 3)
+
+    model, got = await run(bundle("A 0.01 busy 99", "B 0.01"))
+    say("the provider stays busy", got, {"A": "Overloaded", "B": "a summary of B"})
+    say("it was tried this many times", len(model.tries["A"]), 4)
+
+    turns, job = 0, asyncio.ensure_future(run(bundle("A 0.01 busy 3", "B 0.01")))
+    while not job.done():
+        await asyncio.sleep(0.01)
+        turns += 1
+    say("while a contract waits, another job gets its turn (12 times or more)", turns >= 12, True)
+
+    start = time.perf_counter()
+    try:
+        async with asyncio.timeout(8):
+            model, got = await run(bundle("A 60", "B 0.01"))
+    except TimeoutError:
+        got = "it was still waiting after 8 seconds"
+    say("a call that hangs", got, {"A": "TimeoutError", "B": "a summary of B"})
+    say("it was tried this many times", len(model.tries["A"]), 4)
+
+    many = bundle(*(f"{n:02} 0.02" for n in range(50)))
+    model, got = await run(many)
+    say("50 contracts: summaries", sum(str(a).startswith("a summary") for a in got.values()), 50)
+    say("calls at once", model.most_open, 20)
+
+    for budget, calls in ((43, 10), (102, 25)):
+        model, got = await run(many, budget)
+        say(f"50 contracts and {budget} cents: calls", sum(map(len, model.tries.values())), calls)
+        say("contracts with no money left, out of 50", (sum(a == "NoMoney" for a in got.values()), len(got)), (50 - calls, 50))
+
+    model = Model()
+    job = asyncio.ensure_future(summarise_all(model, bundle(*(f"{n:02} 0.1" for n in range(30))), 10_000))
+    await asyncio.sleep(0.03)
+    job.cancel()
+    await asyncio.wait([job], timeout=2)
+    say("the customer leaves: summarise_all has stopped", job.done() and job.cancelled(), True)
+    before = sum(map(len, model.tries.values()))
+    await asyncio.sleep(0.2)
+    say("and it called the model no more", (before, sum(map(len, model.tries.values()))), (20, 20))
+
+
+try:
+    asyncio.run(main())
+except NotYet as wrong:
+    check(*wrong.args)
+```
+hint: Start with `ask`: which errors, a time limit for each try, and what happens after the last one? Then `one`: let it return its answer. `gather` gives you a list in the order that you asked, with the errors in their places.
+done: Every contract now has something beside its name, and it's its own. The limit is still one for each bundle, and that's fine until three customers come at once.
+@ build 45m | Your own event loop
+Build the scheduler from the start of the chapter, with the parts that it left out. Each job is a generator, and it sleeps by yielding a number of seconds.
+
+`run(jobs, limit, clock)` returns a list with one result for each job, in the order of `jobs`:
+
+- A job's result is what it returns, or the exception that it raised. One that fails doesn't stop the others.
+- At most `limit` jobs are open, which means started and not finished. The others start in the order of the list, each as soon as there's room.
+- `clock.now` is the time. Move it forward to when the next job wakes up, and never back. Don't really sleep.
+- `yield` gives the job the time at which it carries on.
+- A job may push `clock.now` forward itself. That's what blocking looks like, and it makes the others late.
+- If two are due at the same time, the one that's earlier in `jobs` goes first.
+
+A generator's `return` value is in the `StopIteration` that it ends with: `except StopIteration as end`, and then `end.value`.
+```
+import heapq
+
+
+def run(jobs, limit, clock):
+-|    ...
++|    results = [None] * len(jobs)
++|    line = list(enumerate(jobs))[::-1]  # next one at the end
++|    asleep, started = [], set()
++|    while line or asleep:
++|        while line and len(asleep) < limit:
++|            n, job = line.pop()
++|            heapq.heappush(asleep, (clock.now, n, job))
++|        due, n, job = heapq.heappop(asleep)
++|        clock.now = max(clock.now, due)
++|        woke = clock.now if n in started else None
++|        try:
++|            seconds = job.send(woke)
++|        except StopIteration as end:
++|            results[n] = end.value
++|        except Exception as error:
++|            results[n] = error
++|        else:
++|            started.add(n)
++|            due = clock.now + seconds
++|            heapq.heappush(asleep, (due, n, job))
++|    return results
+//////
+class Clock:
+    def __init__(self, now=0):
+        self.now = now
+
+
+def call(name, *waits, log=None, fails=False):
+    """Sleeps as often as you like, and returns its name and the times at which it carried on."""
+    times = []
+    for wait in waits:
+        times.append((yield wait))
+    if log is not None:
+        log.append(name)
+    if fails:
+        raise ConnectionError(name)
+    return name, times
+
+
+clock = Clock()
+check("no jobs at all", run([], 3, clock), [])
+check("one job that sleeps for 2 seconds and then for 3", run([call("A", 2, 3)], 1, clock), [("A", [2, 5])])
+check("the clock says", clock.now, 5)
+
+clock, log = Clock(100), []
+got = run([call("A", 9, log=log), call("B", 2, log=log), call("C", 4, log=log)], 3, clock)
+check("three at once, from second 100: the results are in the order of the list", got, [("A", [109]), ("B", [102]), ("C", [104])])
+check("and they finished in this order", log, ["B", "C", "A"])
+
+clock = Clock()
+got = run([call("A", 2), call("B", 5), call("C", 2), call("D", 1)], 2, clock)
+check("four jobs, two at a time", got, [("A", [2]), ("B", [5]), ("C", [4]), ("D", [5])])
+clock = Clock()
+run([call(n, 2) for n in range(100)], 10, clock)
+check("100 calls of 2 seconds, ten at a time: seconds", clock.now, 20)
+
+clock = Clock()
+got = run([call("A", 1, fails=True), call("B", 3), call("C", 1)], 2, clock)
+check("the first one fails: what came back", [type(got[0]).__name__, *got[1:]], ["ConnectionError", ("B", [3]), ("C", [2])])
+
+
+def at_once():
+    return "no need to wait"
+    yield
+
+
+check("a job that never waits, and one that returns nothing", run([at_once(), (x for x in (1, 2)), at_once()], 1, Clock()), ["no need to wait", None, "no need to wait"])
+
+clock = Clock()
+
+
+def blocks():
+    yield 1
+    clock.now += 10  # time.sleep(10)
+    woke = yield 1
+    return woke
+
+
+got = run([blocks(), call("B", 2, 1), call("C", 20)], 3, clock)
+check("one blocks for ten seconds, and the others are late", got, [12, ("B", [11, 12]), ("C", [20])])
+
+log = []
+run([call("A", 2, 1, log=log), call("B", 1, 2, log=log), call("C", 3, log=log)], 3, Clock())
+check("all three are due at second 3: they finish in this order", log, ["A", "B", "C"])
+
+open_now = most = 0
+
+
+def counted():
+    global open_now, most
+    open_now += 1
+    most = max(most, open_now)
+    yield 1
+    yield 2
+    open_now -= 1
+
+
+run([counted() for _ in range(9)], 4, Clock())
+check("nine jobs with a limit of 4: the most that were open", most, 4)
+```
+hint: Keep two lists: the jobs that haven't started, and a heap of `(when, n, job)`. Each time round, fill the free places first. Then take the one that's due first, set the clock, and `send` it the time. The very first `send` to a generator has to be `None`. Look at the clock again after the job has run, because it may have moved.
+done: That's an event loop, with a semaphore in it. Real ones wait for the network as well. But the rule is the same: a job runs until it says that it's waiting.
