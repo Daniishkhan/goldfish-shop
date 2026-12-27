@@ -185,10 +185,10 @@
 46|grader|What decides whether a try was right. It can be code, a model or a person, and a grader that's too kind makes every score a lie.|grader,graders
 46|pass@k|The chance that at least one of k tries is right. It's the number to use when something checks the tries and you keep a good one. For a customer who gets one try, it's far too kind.|pass@k
 46|pass^k|The chance that all of k tries are right. It tells you what you can rely on, and it shows up an agent that nearly always works and slips now and then.|pass^k
-47|confidence interval|The range that the real score is probably in, given how few tasks you tried. It stops you from celebrating two points that were luck.|confidence interval,confidence intervals
-47|statistical power|How likely your test is to notice a difference that's really there. If it's low, "we saw no change" means very little.|statistical power
-47|paired comparison|Trying both versions on the same tasks, and looking only at the tasks where they differ. Hard and easy tasks cancel out, so you need fewer of them.|paired comparison,paired comparisons
-47|bootstrap|Finding out how much a score could wobble by drawing from your own results again and again, and working it out each time. You don't need a formula for it.|bootstrap,bootstrapping
+47|confidence interval|The range that the real score is probably in, given how few tasks you tried: "80, but somewhere from 72 to 88". It stops you from celebrating four points that were luck.|confidence interval,confidence intervals
+47|statistical power|How often your test would notice a difference that's really there. If that's one time in nine, "we saw no change" tells you next to nothing.|statistical power
+47|paired comparison|Trying both versions on the same tasks, and looking only at the tasks where they differ. Neither side can get the easier tasks, so you need fewer of them.|paired comparison,paired comparisons
+47|bootstrap|A way to find out how far off a result could be, without a formula. You draw tasks from your own pile, again and again, and work out the result each time. It saves you from collecting a second pile to see how much it moves.|bootstrap,bootstrapping
 48|model judge|A model that reads another model's answers and says which ones are good. It saves you from reading 20,000 of them a day yourself. It makes mistakes of its own, so have people mark some of its work before you believe it.|model judge,model judges,LLM-as-a-judge
 48|position bias|Choosing an answer for its place, and not for what it says. Show a judge the same two answers in both orders. If it changes its mind, you know to throw that verdict away.|position bias
 48|rubric|The list of questions that a marker has to answer, with what counts as a yes for each. It keeps two markers from meaning different things by "good".|rubric,rubrics

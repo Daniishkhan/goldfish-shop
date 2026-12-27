@@ -497,14 +497,15 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** Inspect, promptfoo, LangSmith and τ²-bench all repeat a task. They differ in what they do with a try that crashed, and none can reset a system of yours. promptfoo once served five repeats from its cache.
 - **Paper:** *τ-bench* (Yao et al., 2024): it introduced pass^k, and grades by comparing the whole database. An agent with more than 60% of the shop tasks right got fewer than 25% of them right eight times in a row.
 
-### 47. Is two points real?
-*Noise and sample size.*
-- **Opener:** The new prompt scores 84 and the old one 80, so it ships. Somebody runs the old one again, and it scores 85.
-- **Primitive:** An interval around a score. Comparing on the same tasks, pair by pair. How many you need before you begin.
-- **Sum:** 80 out of 100 means "somewhere from 72 to 88". To tell 80% from 84%, you need about 1,445 tries of each.
-- **Exercises:** 1. Change the number of tasks until the two intervals part. 2. Find the bug: ten tries at one task counted as ten tasks. 3. Build a paired bootstrap.
-- **Out loud:** Your score went up two points: do you ship it? You can only afford 50 tasks: what can you still learn?
-- **In the wild:** Most public leaderboards don't show an interval. Yours can.
+### 47. Run the old one again
+*Noise, sample size, and telling a change from luck.*
+- **Opener:** The old prompt gets 80 of 100 tasks right and the new one gets 84, so it ships on Monday. On Thursday an engineer runs the old prompt once more, with not a word changed, and it gets 84 too.
+- **Primitive:** A margin round a score, and one round a difference. The same tasks for both versions, looked at pair by pair. One number for each task, however often it's tried, and a bootstrap that draws tasks. How many you need before you begin, and one pile to choose on and another to test on.
+- **Sum:** 80 out of 100 means "somewhere from 72 to 88". Two prompts are equally good, and each gets ten tries at 100 tasks. Count that as 1,000 tasks, and the eval finds a winner about one time in four. With a hundred tries each, it's 7 times in 10, and that wrong answer costs $2,000. Count tasks, and it's 1 in 20.
+- **Exercises:** 1. Choose the number of tasks before you begin. 2. Find the bug: ten tries at one task counted as ten tasks. 3. Fill in what was fixed, what broke, and how often coins would do that. 4. Fix the pull request from the review. 5. Build the bootstrap for tasks in families.
+- **Out loud:** Twelve teams change prompts in our assistant every day, and we test them on 300 tasks. Your score went up two points: do you ship it? You can only afford 50 tasks: what can you still learn?
+- **In the wild:** Inspect averages a task's tries before it works out a margin, and has Wilson's interval, the bootstrap and clusters. LangSmith and Braintrust repeat tasks and show what got better and worse, and promptfoo repeats them. The margin of the difference is mostly left to you.
+- **Paper:** *Adding Error Bars to Evals* (Miller, 2024): paired comparisons, margins for questions that come in families, and how many you need, for language models.
 
 ### 48. Grade the grader
 *Model judges, and calibrating them.*
@@ -662,6 +663,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 41 | *Fairness in Serving Large Language Models* (Sheng et al., 2023) | Count the tokens that each client has had, and serve the one with the fewest |
 | 43 | *The Tail at Scale* (Dean and Barroso, 2013) | One slow in a hundred, times 100 machines, is 63% slow. **Proposed** |
 | 44 | *PagedAttention / vLLM* (Kwon et al., 2023) | Gaps in the KV cache's memory limit how many you can serve |
+| 47 | *Adding Error Bars to Evals* (Miller, 2024) | Questions that come in families can make the honest margin three times as wide |
 | 48 | *Judging LLM-as-a-Judge* (Zheng et al., 2023) | Judges favour first place and length |
 | 46, 49 | *τ-bench* (Yao et al., 2024) | Mark a support agent by the database that it leaves behind. Over 60% of the tasks right once, and under 25% right eight times in a row |
 | 50 | *Which Agent Causes Task Failures and When?* (Zhang et al., 2025) | The step that decides a failure is the earliest one that, put right, would have saved the run. The best method found it 14% of the time. **Proposed** |
@@ -742,7 +744,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 44 | model gateway, circuit breaker, hedged request, continuous batching, quantization |
 | 45 | release bundle, container image, canary rollout, row-level security, tenant isolation |
 | 46 | task, trial, grader, pass@k, pass^k |
-| 47 | confidence interval, statistical power, paired comparison, bootstrap |
+| 47 | confidence interval, paired comparison, statistical power, bootstrap |
 | 48 | model judge, position bias, rubric, calibration, false alarm, false pass, Cohen's kappa, faithfulness |
 | 49 | trajectory, outcome grading, component eval |
 | 50 | error analysis, failure mode |

@@ -1,0 +1,339 @@
+@ number 5m | How many tasks before you begin?
+You've tried ten times at each of 100 tasks, and the gains had a standard deviation of 0.286. You'd act on a difference of four points. At half an hour a task, the team can write 450 new ones and no more.
+
+`chance_to_notice` says how often an eval of this size would see a real gain of four points. Set `TASKS` so that it does so four times in five (80%, rounded), within what the team can write.
+```
+from math import sqrt
+from statistics import NormalDist
+
+-|TASKS = 100  # <- change this number
++|TASKS = 420  # <- change this number
+
+SPREAD = 0.286  # the standard deviation of the gains
+GAIN = 0.04     # four points
+
+
+def chance_to_notice(tasks: int) -> float:
+    off = SPREAD / sqrt(tasks)  # how far the result strays
+    return 1 - NormalDist().cdf(1.96 - GAIN / off)
+
+
+print(f"{TASKS} tasks: give or take",
+      f"{100 * 1.96 * SPREAD / sqrt(TASKS):.1f} points")
+print(f"a real gain of 4 is noticed",
+      f"{chance_to_notice(TASKS):.0%} of the time")
+//////
+check("a real gain is noticed 80% of the time, or more", round(chance_to_notice(TASKS), 2) >= 0.80, True)
+check("the team can write that many", TASKS <= 450, True)
+```
+hint: Watch the second line that's printed. Twice the tasks doesn't make the margin half as big. For that you need four times as many.
+done: At 100 tasks, seven real gains in ten would have gone unnoticed. You can know that before you write a single task.
+@ bug 10m | A hundred tasks that became a thousand
+`score` takes the results of an eval: for each task, a list with `True` or `False` for each try. It gives back the score and its margin, both as shares, so 0.08 is 8 points.
+
+The score is right as long as every task had the same number of tries. The margin gets smaller each time you run the same tasks again. Fix both:
+
+- Every task counts the same, however many tries it had.
+- The margin is worked out from one number for each task: 1.96 times their standard deviation, divided by the square root of how many tasks there are.
+```
+from math import sqrt
+from statistics import mean, stdev
+
+
+def score(results: dict[str, list[bool]]):
+-|    tries = [ok for task in results.values() for ok in task]
+-|    margin = 1.96 * stdev(tries) / sqrt(len(tries))
+-|    return mean(tries), margin
++|    shares = [mean(tries) for tries in results.values()]
++|    margin = 1.96 * stdev(shares) / sqrt(len(shares))
++|    return mean(shares), margin
+//////
+def look(results):
+    share, margin = score(results)
+    return round(share, 2), round(margin, 2)
+
+
+def pile(*groups):
+    """Each group: how many tasks, how many tries were right, how many were wrong."""
+    kinds = [kind for kind in groups for _ in range(kind[0])]
+    return {f"task-{i}": [True] * right + [False] * wrong for i, (_, right, wrong) in enumerate(kinds)}
+
+
+check("100 tasks, one try each, 80 right", look(pile((80, 1, 0), (20, 0, 1))), (0.8, 0.08))
+check("the same 100, ten tries each, and every try goes the same way", look(pile((80, 10, 0), (20, 0, 10))), (0.8, 0.08))
+check("and with 100 tries each", look(pile((80, 100, 0), (20, 0, 100))), (0.8, 0.08))
+check("400 tasks, one try each", look(pile((320, 1, 0), (80, 0, 1))), (0.8, 0.04))
+check("half of the tasks are shaky", look(pile((50, 10, 0), (50, 5, 5))), (0.75, 0.05))
+check("one task was tried 50 times and always failed, 49 were tried once", look(pile((49, 1, 0), (1, 0, 50))), (0.98, 0.04))
+```
+hint: Make a list with one share for each task first. `mean` works on a list of `True` and `False`. Then the last two lines only need that list.
+done: The tries still help, because each share is steadier. But the square root gets the number of tasks.
+@ fill 15m | What did it fix, and what did it break?
+`old` and `new` hold one result for each task, by its ID: `{"refund-1": True, …}`. Write `compare(old, new)`. It returns three things:
+
+- the IDs of the tasks that the new version fixed, sorted
+- the IDs of the ones that it broke, sorted
+- how often fair coins would split that unevenly or worse, in either direction, rounded to 3 places. It's never more than 1, and if nothing changed, it's 1.0.
+
+If the two don't have exactly the same tasks, raise a `ValueError`. A missing task may be one that crashed.
+```
+from math import comb
+
+
+def compare(old: dict[str, bool], new: dict[str, bool]):
+-|    return [], [], 1.0  # <- write this part
++|    if old.keys() != new.keys():
++|        raise ValueError("these aren't the same tasks")
++|    fixed = sorted(t for t in old if new[t] and not old[t])
++|    broke = sorted(t for t in old if old[t] and not new[t])
++|    tosses = len(fixed) + len(broke)
++|    most = max(len(fixed), len(broke))
++|    ways = sum(comb(tosses, heads)
++|               for heads in range(most, tosses + 1))
++|    chance = min(1.0, 2 * ways / 2**tosses)
++|    return fixed, broke, round(chance, 3)
+//////
+def runs(right, wrong, fixed, broke):
+    """The new run has its tasks in another order, as it would if they ran at the same time."""
+    kinds = [("r", right, True, True), ("w", wrong, False, False), ("f", fixed, False, True), ("b", broke, True, False)]
+    rows = [(f"{k}{i:02}", o, n) for k, many, o, n in kinds for i in range(many)]
+    return {t: o for t, o, _ in rows}, {t: n for t, _, n in reversed(rows)}
+
+
+def look(*counts):
+    fixed, broke, chance = compare(*runs(*counts))
+    return len(fixed), len(broke), chance
+
+
+check("two were fixed, and one broke", compare(*runs(3, 1, 2, 1))[:2], (["f00", "f01"], ["b00"]))
+check("Monday", look(71, 7, 13, 9), (13, 9, 0.523))
+check("the same split, the other way round", look(71, 7, 9, 13), (9, 13, 0.523))
+check("12 against 2", look(80, 6, 12, 2), (12, 2, 0.013))
+check("the same 12 against 2, in a pile of 1,000", look(900, 86, 12, 2), (12, 2, 0.013))
+check("6 against 0", look(10, 0, 6, 0), (6, 0, 0.031))
+check("3 against 3 is as even as it gets", look(10, 0, 3, 3), (3, 3, 1.0))
+check("nothing changed", look(90, 10, 0, 0), (0, 0, 1.0))
+
+
+def refuses(old, new):
+    try:
+        compare(old, new)
+    except ValueError:
+        return True
+    return False
+
+
+old, new = runs(5, 2, 2, 1)
+check("a task is missing from the new run", refuses(old, {t: ok for t, ok in new.items() if t != "b00"}), True)
+check("a task is missing from the old run", refuses({t: ok for t, ok in old.items() if t != "f00"}, new), True)
+check("as many tasks, but not the same ones", refuses(old, {("x" if t == "b00" else t): ok for t, ok in new.items()}), True)
+```
+hint: Look each task up by its ID in both, and don't rely on the order. For the coins: add up `comb(tosses, heads)` from the bigger of the two counts up to `tosses`, double it, and divide by 2 to the power of `tosses`.
+done: The two lists are worth more than the number. The number says whether to believe it, and the lists say what to do.
+@ bug 30m | Fix the pull request
+This is the check from "Read this code". `run(prompt, task)` tries a task once, and gives `True`, `False`, or `None` if it ran out of time.
+
+Change it so that:
+
+- the wording is chosen on the first half of `tasks`, with `score` as it is, and tested on the second half. The two halves don't mix.
+- running out of time counts as wrong, for both prompts
+- both prompts try each task in the second half `TRIES` times, all of them, before anything is decided
+- the range comes from one number for each task: the new share minus the old one. `margin(numbers)` is below the line, and gives you 1.96 standard errors.
+- it returns the wording and one of `"better"` (the whole range is above 0), `"worse"` (all of it is below) or `"can't tell"`
+```
+-|from math import sqrt
++|from statistics import mean
+
+TRIES = 10
+-|BATCH = 20
+
+
+def score(prompt, tasks, run):
+    got = [run(prompt, task) for task in tasks]
+    return sum(ok is True for ok in got) / len(got)
+
+
+def release_check(old, candidates, tasks, run):
+-|    # try every wording, and go on with the best one
+-|    new = max(candidates,
+-|              key=lambda c: score(c, tasks, run))
+-|    a, b = [], []
+-|    for start in range(0, len(tasks), BATCH):
+-|        for task in tasks[start:start + BATCH]:
+-|            for _ in range(TRIES):
+-|                a.append(run(old, task))
+-|                b.append(run(new, task))
+-|        # running out of time gives None, so leave it out
+-|        a = [got for got in a if got is not None]
+-|        b = [got for got in b if got is not None]
+-|        p, q = sum(a) / len(a), sum(b) / len(b)
+-|        spread = (p * (1 - p) / len(a)
+-|                  + q * (1 - q) / len(b))
+-|        margin = 1.96 * sqrt(spread)
+-|        if abs(q - p) > margin:
+-|            return new, "better" if q > p else "worse"
+-|    return new, "no difference"
++|    half = len(tasks) // 2
++|    choose, test = tasks[:half], tasks[half:]
++|    new = max(candidates,
++|              key=lambda c: score(c, choose, run))
++|    gains = []
++|    for task in test:
++|        a = [run(old, task) is True for _ in range(TRIES)]
++|        b = [run(new, task) is True for _ in range(TRIES)]
++|        gains.append(mean(b) - mean(a))
++|    gain, off = mean(gains), margin(gains)
++|    if gain - off > 0:
++|        return new, "better"
++|    if gain + off < 0:
++|        return new, "worse"
++|    return new, "can't tell"
+//////
+import math
+import statistics
+from collections import Counter
+
+
+def margin(numbers):
+    """1.96 standard errors of the average, from one number for each task."""
+    return 1.96 * statistics.stdev(numbers) / math.sqrt(len(numbers))
+
+
+class Agent:
+    """Each prompt has a list with how many tries in ten it gets right, by task. Below 0 is how many run out of time, and the rest are right."""
+
+    def __init__(self, **right):
+        self.right, self.tried = right, Counter()
+
+    def __call__(self, prompt, task):
+        turn = self.tried[prompt, task] % 10
+        self.tried[prompt, task] += 1
+        n = self.right[prompt][task]
+        return (None if turn < -n else True) if n < 0 else turn < n
+
+
+def attempt(names="B", half=100, **right):
+    agent = Agent(**right)
+    return release_check("A", list(names), list(range(2 * half)), agent), agent
+
+
+# the second hundred of these are the chapter's own: 9 fixed, 4 broken
+FIRST = [10] * 80 + [0] * 20
+OLD = [10, 10, 10, 7, 7, 1, 10, 10, 9, 10] * 4 + [1] * 5 + [0] * 4 + [10] * 34 + [7] * 17
+NEW = [10, 10, 10, 7, 7, 9, 10, 10, 1, 10] * 4 + [9] * 5 + [0] * 4 + [10] * 34 + [7] * 17
+
+got, agent = attempt(A=FIRST + [10] * 60 + [0] * 40, B=FIRST + [10] * 90 + [0] * 10)
+check("30 of 100 tasks fixed, and none broken", got, ("B", "better"))
+check("each prompt tried each task in the second half this often", {agent.tried[p, t] for p in "AB" for t in range(100, 200)}, {10})
+check("it was tested on tasks from the first half", any(agent.tried["A", t] for t in range(100)), False)
+check("30 of 100 tasks broken, and none fixed", attempt(A=FIRST + [10] * 90 + [0] * 10, B=FIRST + [10] * 60 + [0] * 40)[0], ("B", "worse"))
+
+check("9 tasks fixed and 4 broken, ten tries each", attempt(A=FIRST + OLD, B=FIRST + NEW)[0], ("B", "can't tell"))
+check("4 fixed and 9 broken", attempt(A=FIRST + NEW, B=FIRST + OLD)[0], ("B", "can't tell"))
+
+start = [0] * 15 + [10] * 85
+end = [10] * 15 + [10] * 70 + [0] * 15
+check("the first 15 are fixed, and the last 15 are broken", attempt(A=FIRST + start, B=FIRST + end)[0], ("B", "can't tell"))
+
+lucky, steady = [10] * 95 + [0] * 5, [10] * 70 + [0] * 30
+got, agent = attempt("BCD", A=steady + [10] * 80 + [0] * 20, B=[10] * 60 + [0] * 40 + [10] * 100, C=lucky + [10] * 50 + [0] * 50, D=steady + [10] * 99 + [0])
+check("the best wording on the first half is C, and on the second half it's worse", got, ("C", "worse"))
+check("the wordings that weren't chosen saw the second half", any(agent.tried[p, t] for p in "BD" for t in range(100, 200)), False)
+
+slow = [10] * 70 + [-4] * 30  # 4 tries in 10 run out of time
+check("the new one runs out of time on 30 tasks", attempt(A=FIRST + [10] * 60 + [9] * 40, B=FIRST + slow)[0], ("B", "worse"))
+check("the old one does", attempt(A=FIRST + slow, B=FIRST + [10] * 60 + [9] * 40)[0], ("B", "better"))
+check("the new one never answers at all", attempt(A=FIRST + [10] * 60 + [0] * 40, B=FIRST + [-10] * 100)[0], ("B", "worse"))
+check("8 of 100 tasks fixed, and none broken", attempt(A=FIRST + [10] * 80 + [0] * 20, B=FIRST + [10] * 88 + [0] * 12)[0], ("B", "better"))
+check("40 tasks that always worked now work half of the time", attempt(A=FIRST + [10] * 100, B=FIRST + [10] * 60 + [5] * 40)[0], ("B", "worse"))
+check("both are the same", attempt(A=FIRST + OLD, B=FIRST + OLD)[0], ("B", "can't tell"))
+```
+hint: Cut the list in two first. Then loop over the test half once. For each task, make ten tries with each prompt and keep one number. Nothing is decided until that loop is over.
+done: It's shorter than it was, and it says "better" far less often. That's what the two months were missing.
+@ build 30m | The bootstrap, for tasks in families
+Build the comparison that you'd put in your own tools. Some of your tasks belong together, like 20 questions about one contract, and `family` says which: `{"task-1": "contract-A", …}`.
+
+`old` and `new` are `{task: [1, 0, 1, …]}`, one number for each try. They have the same tasks, maybe in another order, and not always as many tries.
+
+`compare(old, new, family, draws, seed)` returns `(gain, low, high)`, as shares:
+
+- Each task's gain is its new share minus its old one, and every task counts the same. `gain` is the average over all the tasks.
+- For one draw, pick whole families at random, as many as there are, and put each one back before you pick the next. Take all the tasks of each family that you picked, as often as you picked it. The result is the average gain over those tasks.
+- `low` and `high` are the ends of the middle 95% of the draws.
+
+Use `random.Random(seed)`, so that it gives the same answer twice. The checks allow for a little luck.
+```
+import random
+
+
+def compare(old, new, family, draws=2_000, seed=47):
+-|    return 0, 0, 0  # <- write this part
++|    def share(tries):
++|        return sum(tries) / len(tries)
++|
++|    families = {}
++|    for task in old:
++|        gain = share(new[task]) - share(old[task])
++|        families.setdefault(family[task], []).append(gain)
++|    piles = [(sum(gains), len(gains))
++|             for gains in families.values()]
++|
++|    def average(piles):
++|        total = sum(gain for gain, _ in piles)
++|        return total / sum(size for _, size in piles)
++|
++|    dice = random.Random(seed)
++|    means = sorted(
++|        average(dice.choices(piles, k=len(piles)))
++|        for _ in range(draws))
++|    cut = draws // 40
++|    return average(piles), means[cut], means[-cut - 1]
+//////
+def runs(*groups):
+    """Each group: how many tasks, then the old and the new tries. The new run comes back in another order."""
+    rows = [(f"task-{i}", old, new) for i, (old, new) in enumerate((o, n) for many, o, n in groups for _ in range(many))]
+    return {t: o for t, o, _ in rows}, {t: n for t, _, n in reversed(rows)}
+
+
+def tries(right, of=10):
+    return [1] * right + [0] * (of - right)
+
+
+def near(got, wanted, by):
+    """What was wanted, if it's close enough. Otherwise what you got."""
+    ok = len(got) == 3 and all(abs(g - w) <= by for g, w in zip(got, wanted))
+    return wanted if ok else tuple(round(g, 3) for g in got)
+
+
+def alone(tasks):
+    return {task: task for task in tasks}
+
+
+ALWAYS, NEVER = tries(10), tries(0)
+old, new = runs((58, ALWAYS, ALWAYS), (4, NEVER, NEVER), (25, tries(7), tries(7)), (9, tries(1), tries(9)), (4, tries(9), tries(1)))
+got = compare(old, new, alone(old))
+check("the chapter's 100 tasks, each in a family of its own", near(got, (0.04, -0.016, 0.096), 0.0085), (0.04, -0.016, 0.096))
+uneven = ({i: tries(i % 5, of=5 + i % 4) for i in range(60)}, {i: tries(i % 6, of=6 + i % 7) for i in range(60)})
+check("60 shaky tasks, with 5 to 12 tries", near(compare(*uneven, alone(uneven[0])), (-0.025, -0.104, 0.055), 0.0065), (-0.025, -0.104, 0.055))
+check("the same call gives the same answer", compare(*uneven, alone(uneven[0])) == compare(*uneven, alone(uneven[0])), True)
+check("two versions that are the same", near(compare(old, old, alone(old)), (0, 0, 0), 1e-9), (0, 0, 0))
+
+old, new = runs((40, ALWAYS, ALWAYS), (50, NEVER, NEVER), (10, NEVER, ALWAYS))
+check("half of the tasks are hard for both, and 10 are fixed", near(compare(old, new, alone(old)), (0.10, 0.05, 0.16), 0.015), (0.10, 0.05, 0.16))
+
+old, new = runs((65, ALWAYS, ALWAYS), (25, NEVER, ALWAYS), (10, ALWAYS, NEVER))
+contract = {f"task-{i}": f"contract-{i // 5}" for i in range(100)}
+check("20 contracts with 5 questions each: 5 fixed and 2 broken, whole", near(compare(old, new, contract), (0.15, -0.10, 0.40), 0.055), (0.15, -0.10, 0.40))
+
+old, new = runs((40, NEVER, ALWAYS), (60, ALWAYS, ALWAYS))
+big = {f"task-{i}": "the big one" if i < 40 else f"contract-{i}" for i in range(100)}
+gain, low, high = compare(old, new, big)
+check("one contract has 40 questions, and all of them are fixed: the gain", round(gain, 3), 0.4)
+check("some draws miss that contract, so the low end is", round(low, 3), 0.0)
+check("and some have it three times, so the high end is", 0.60 <= high <= 0.75 or round(high, 3), True)
+
+old, new = runs((50, tries(1, of=1), tries(5)), (50, tries(0, of=4), tries(5)))
+check("not as many tries on both sides", near(compare(old, new, alone(old)), (0.0, -0.098, 0.098), 0.02), (0.0, -0.098, 0.098))
+```
+hint: Do it in three steps. One gain for each task. A list of gains for each family. Then `dice.choices(families, k=len(families))`, and the average over all the tasks in what you drew. To get the middle 95%, sort the draws and leave out 2.5% at each end.
+done: It works for scores, costs and seconds, with families or without. When a tool prints a margin, you can now ask what it drew.

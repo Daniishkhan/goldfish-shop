@@ -2796,6 +2796,66 @@
     "made": "1759ce137905dc73"
   },
   {
+    "id": "47.1",
+    "chapter": "47. Run the old one again",
+    "title": "How many tasks before you begin?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/47_run_the_old_one_again/1_how_many_tasks_before_you_begin.py",
+    "solution": "solutions/47_run_the_old_one_again/1_how_many_tasks_before_you_begin.py",
+    "hint": "Watch the second line that's printed. Twice the tasks doesn't make the margin half as big. For that you need four times as many.",
+    "done": "At 100 tasks, seven real gains in ten would have gone unnoticed. You can know that before you write a single task.",
+    "made": "d481a8d9962b3995"
+  },
+  {
+    "id": "47.2",
+    "chapter": "47. Run the old one again",
+    "title": "A hundred tasks that became a thousand",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/47_run_the_old_one_again/2_a_hundred_tasks_that_became_a_thousand.py",
+    "solution": "solutions/47_run_the_old_one_again/2_a_hundred_tasks_that_became_a_thousand.py",
+    "hint": "Make a list with one share for each task first. `mean` works on a list of `True` and `False`. Then the last two lines only need that list.",
+    "done": "The tries still help, because each share is steadier. But the square root gets the number of tasks.",
+    "made": "3a6fddb3a4d9146d"
+  },
+  {
+    "id": "47.3",
+    "chapter": "47. Run the old one again",
+    "title": "What did it fix, and what did it break?",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/47_run_the_old_one_again/3_what_did_it_fix_and_what_did_it_break.py",
+    "solution": "solutions/47_run_the_old_one_again/3_what_did_it_fix_and_what_did_it_break.py",
+    "hint": "Look each task up by its ID in both, and don't rely on the order. For the coins: add up `comb(tosses, heads)` from the bigger of the two counts up to `tosses`, double it, and divide by 2 to the power of `tosses`.",
+    "done": "The two lists are worth more than the number. The number says whether to believe it, and the lists say what to do.",
+    "made": "eaca9e29cfb0e8d5"
+  },
+  {
+    "id": "47.4",
+    "chapter": "47. Run the old one again",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/47_run_the_old_one_again/4_fix_the_pull_request.py",
+    "solution": "solutions/47_run_the_old_one_again/4_fix_the_pull_request.py",
+    "hint": "Cut the list in two first. Then loop over the test half once. For each task, make ten tries with each prompt and keep one number. Nothing is decided until that loop is over.",
+    "done": "It's shorter than it was, and it says \"better\" far less often. That's what the two months were missing.",
+    "made": "b3d6fdf6275b80d4"
+  },
+  {
+    "id": "47.5",
+    "chapter": "47. Run the old one again",
+    "title": "The bootstrap, for tasks in families",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/47_run_the_old_one_again/5_the_bootstrap_for_tasks_in_families.py",
+    "solution": "solutions/47_run_the_old_one_again/5_the_bootstrap_for_tasks_in_families.py",
+    "hint": "Do it in three steps. One gain for each task. A list of gains for each family. Then `dice.choices(families, k=len(families))`, and the average over all the tasks in what you drew. To get the middle 95%, sort the draws and leave out 2.5% at each end.",
+    "done": "It works for scores, costs and seconds, with families or without. When a tool prints a margin, you can now ask what it drew.",
+    "made": "a52698135e8dfce6"
+  },
+  {
     "id": "48.1",
     "chapter": "48. Grade the grader",
     "title": "A pile that a rubber stamp can't pass",
