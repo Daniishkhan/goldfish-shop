@@ -61,7 +61,7 @@
 12|prompt cache|The provider's saved work from reading the start of a request. If your next request starts in exactly the same way, and comes within minutes, you pay only a fraction for that part.|prompt cache,prompt caching,prompt caches
 13|agent loop|The cycle that an agent runs in: ask the model, run the tool that it wants, show it the result, and ask again, until something says stop.|agent loop,agent loops
 13|step budget|The most steps, money and time that one job may use. It makes sure that an agent which is stuck stops at a few cents, and not at the end of the weekend.|step budget,step budgets
-13|cycle detection|Noticing that an agent keeps doing the same thing and getting the same result, so that you can stop it before it has used up its budget.|cycle detection
+13|cycle detection|Noticing that an agent is getting nowhere, because it repeats itself or its steps bring nothing new, so that you can stop it before it has used up its budget.|cycle detection
 14|verifier|Code that checks an agent's work without asking the agent: a test, a type checker, a count that has to match. It catches work that the model says is finished and isn't.|verifier,verifiers
 14|verification loop|Check the work, show the model what failed, let it try again, and stop after a few tries. Mistakes get fixed before a person ever sees them.|verification loop,verification loops
 14|dry run|Finding out what a change would do without doing it. You see that a command would delete 40,000 rows while there's still time to say no.|dry run,dry runs

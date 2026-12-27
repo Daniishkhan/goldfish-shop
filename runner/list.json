@@ -720,6 +720,66 @@
     "made": "45057977b85eceb4"
   },
   {
+    "id": "13.1",
+    "chapter": "13. Decide how it ends before you start it",
+    "title": "A limit for the good jobs",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/13_decide_how_it_ends_before_you_start_it/1_a_limit_for_the_good_jobs.py",
+    "solution": "solutions/13_decide_how_it_ends_before_you_start_it/1_a_limit_for_the_good_jobs.py",
+    "hint": "Look at the longest good jobs and not at the average. Which group can you afford to lose, and how many steps does the next one down need?",
+    "done": "A limit comes from the longest good jobs. Every cent that you add for them is also paid by each job that never gets anywhere.",
+    "made": "f125a9be7281d571"
+  },
+  {
+    "id": "13.2",
+    "chapter": "13. Decide how it ends before you start it",
+    "title": "The exit that's never reached",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/13_decide_how_it_ends_before_you_start_it/2_the_exit_thats_never_reached.py",
+    "solution": "solutions/13_decide_how_it_ends_before_you_start_it/2_the_exit_thats_never_reached.py",
+    "hint": "There are three faults. What's in `this` that's new every time? What should an error count as? And when a step does bring news, what should happen to `quiet`?",
+    "done": "Count what's new and not what's the same. An agent that wanders never repeats itself, and it isn't getting anywhere either.",
+    "made": "54375f0be8e37d58"
+  },
+  {
+    "id": "13.3",
+    "chapter": "13. Decide how it ends before you start it",
+    "title": "One budget, many helpers",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/13_decide_how_it_ends_before_you_start_it/3_one_budget_many_helpers.py",
+    "solution": "solutions/13_decide_how_it_ends_before_you_start_it/3_one_budget_many_helpers.py",
+    "hint": "Both are one `UPDATE`. For `reserve`, put the condition in the `WHERE`, and `rowcount` tells you whether a row changed. For `settle`, add to what's there and don't write a number that you worked out before.",
+    "done": "Take the worst price first, and give back the rest. Now it doesn't matter how many loops a job starts, or how often it's tried again.",
+    "made": "10032d04f0b97bda"
+  },
+  {
+    "id": "13.4",
+    "chapter": "13. Decide how it ends before you start it",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/13_decide_how_it_ends_before_you_start_it/4_fix_the_pull_request.py",
+    "solution": "solutions/13_decide_how_it_ends_before_you_start_it/4_fix_the_pull_request.py",
+    "hint": "Write a small function that answers \"cancelled\", \"out of time\" or `None`, and call it in both places. Then take the endings one at a time, and see how far the checks get. Every ending that your code decides on goes through the same last line.",
+    "done": "The eight lines are still there. The rest is about who may end the run, and what it leaves behind when they do.",
+    "made": "5c75d18bcc1be47a"
+  },
+  {
+    "id": "13.5",
+    "chapter": "13. Decide how it ends before you start it",
+    "title": "Would the detector have stopped good runs?",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/13_decide_how_it_ends_before_you_start_it/5_would_the_detector_have_stopped_good_runs.py",
+    "solution": "solutions/13_decide_how_it_ends_before_you_start_it/5_would_the_detector_have_stopped_good_runs.py",
+    "hint": "Go through the steps of one run with a counter that goes back to 0 when there's news. The first time that it reaches `quiet`, put the run in one list or the other, add up the steps that are left, and stop looking at that run.",
+    "done": "Now you can say what the detector costs before it has cost anything: \"at 8 it loses 1 good run in 100, and saves $20 a night.\"",
+    "made": "ff388e862a0456cb"
+  },
+  {
     "id": "14.1",
     "chapter": "14. Don't take its word for it",
     "title": "One try too many",

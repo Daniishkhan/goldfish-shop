@@ -1,0 +1,520 @@
+@ number 5m | A limit for the good jobs
+These are last month's good jobs: 380 of them, and how many steps each took, at 5 cents a step. A colleague saw that the average was 12 steps, and set the limit to 60 cents. A job that would go over the limit is cut off. The 20 hopeless jobs of a night use all of whatever you allow.
+
+Set `LIMIT` so that at most 1 good job in 100 is cut off, and the 20 hopeless ones cost no more than $45 a night together.
+```
+-|LIMIT = 60  # cents  <- change this number
++|LIMIT = 200  # cents  <- change this number
+
+# steps: how many of the good jobs took that many
+GOOD = {5: 57, 8: 98, 11: 97, 14: 51,
+        18: 42, 24: 25, 33: 8, 45: 2}
+
+jobs = sum(GOOD.values())
+average = sum(steps * n for steps, n in GOOD.items()) / jobs
+cut = sum(n for steps, n in GOOD.items() if steps * 5 > LIMIT)
+
+print(f"{jobs} good jobs, {average:.0f} steps on average")
+print(f"cut off: {cut}, which is {cut / jobs:.1%}")
+print(f"20 hopeless jobs: ${20 * LIMIT / 100:.2f} a night")
+//////
+check("at most 1 good job in 100 is cut off", cut / jobs <= 0.01, True)
+check("the hopeless ones cost $45 or less", 20 * LIMIT <= 4500, True)
+```
+hint: Look at the longest good jobs and not at the average. Which group can you afford to lose, and how many steps does the next one down need?
+done: A limit comes from the longest good jobs. Every cent that you add for them is also paid by each job that never gets anywhere.
+@ bug 15m | The exit that's never reached
+This detector should end a run after 8 steps in a row that brought no news. It has never ended one. Last week an agent asked for the same missing file 40 times, and another tried 40 different names for it.
+
+Repair `step`. It returns `True` when the run should stop. A step is news if both of these are true:
+
+- `result.error` is `False`: the tool could do what it was asked
+- in this run, that same tool hasn't given that same text for that same input before
+
+`call.id` is made by the provider, and it's different for every call.
+```
+class Watch:
+    def __init__(self):
+        self.seen = set()
+        self.quiet = 0  # steps in a row without news
+
+    def step(self, call, result) -> bool:
+-|        this = (call.id, call.name, call.input, result.text)
+-|        news = this not in self.seen
++|        this = (call.name, call.input, result.text)
++|        news = not result.error and this not in self.seen
+        self.seen.add(this)
+-|        if not news:
+-|            self.quiet += 1
++|        self.quiet = 0 if news else self.quiet + 1
+        return self.quiet >= 8
+//////
+from collections import namedtuple
+
+Call, Result = namedtuple("Call", "name input id"), namedtuple("Result", "text error")
+
+
+def watch(steps):
+    """The step at which it stops the run, or None."""
+    w = Watch()
+    for n, (name, given, text, error) in enumerate(steps, 1):
+        if w.step(Call(name, given, f"call_{n}"), Result(text, error)):
+            return n
+    return None
+
+
+log = [("read_log", f"page {n}", f"page {n} says something", False) for n in range(40)]
+missing = ("read_config", "premium.yaml", "no such file", True)
+names = [("read_config", f"place-{n}/premium.yaml", f"no such file: place-{n}/premium.yaml", True) for n in range(40)]
+same = ("read_log", "today", "02:14 cannot start", False)
+
+check("40 pages of a log: it's never stopped", watch(log), None)
+check("the same missing file, again and again: stopped at step", watch([missing] * 40), 8)
+check("a new name each time, and never a file: stopped at step", watch(names), 8)
+check("the same log, again and again: the first time was news, so it's stopped at step", watch([same] * 40), 9)
+check("three pages, and then the missing file: stopped at step", watch(log[:3] + [missing] * 40), 11)
+check("seven quiet steps, a page, and seven more: it's never stopped", watch([missing] * 7 + log[:1] + [missing] * 7), None)
+check("in circles between two files that it has read: stopped at step", watch(log[:2] * 20), 10)
+check("the same input for two tools is two different things", watch([(tool, "premium", "ok", False) for tool in "abcdefghij"]), None)
+check("the same call, with a new answer each time: it's never stopped", watch([("export_state", "premium", f"{n}% done", False) for n in range(40)]), None)
+check("the same answer to a different question is news", watch([("read_config", f"{n}.yaml", "host: db7", False) for n in range(40)]), None)
+a, b = Watch(), Watch()
+for n in range(7):
+    a.step(Call("read_config", "x", f"a{n}"), Result("no such file", True))
+check("two runs don't share what they've seen", b.step(Call("read_config", "x", "b0"), Result("no such file", True)), False)
+```
+hint: There are three faults. What's in `this` that's new every time? What should an error count as? And when a step does bring news, what should happen to `quiet`?
+done: Count what's new and not what's the same. An agent that wanders never repeats itself, and it isn't getting anywhere either.
+@ fill 20m | One budget, many helpers
+Write the two functions that let every run, helper and retry of a job share one budget. The table is `jobs`, with the columns `id` and `left_cents`.
+
+- `reserve(db, job, most)` takes `most` cents from the job, if it has that much left. It returns `True` if it did, and `False` if it changed nothing.
+- `settle(db, job, most, cost)` gives back what wasn't used, after a call that reserved `most` and really cost `cost`.
+
+Other helpers of the same job act at the same moment, so check and change in one statement.
+```
+def reserve(db, job, most):
+-|    return False  # <- write this part
++|    return db.execute("""
++|        UPDATE jobs SET left_cents = left_cents - :most
++|        WHERE id = :job AND left_cents >= :most
++|    """, {"job": job, "most": most}).rowcount == 1
+
+
+def settle(db, job, most, cost):
+-|    pass  # <- write this part
++|    db.execute("""UPDATE jobs SET left_cents = left_cents + ?
++|                  WHERE id = ?""", (most - cost, job))
+//////
+import sqlite3
+
+
+class Busy(sqlite3.Connection):
+    """If you look first and change afterwards, another helper takes 6 cents in between."""
+
+    on, took = False, 0
+
+    def execute(self, sql, values=()):
+        cursor, first = super().execute(sql, values), sql.split()[0].upper()
+        if first == "BEGIN":
+            self.on = False  # you've locked the table, so the other one waits
+        if first != "SELECT" or not self.on:
+            return cursor
+        rows, self.on = cursor.fetchall(), False
+        self.took += 6 * super().execute("UPDATE jobs SET left_cents = left_cents - 6 WHERE id = 'a' AND left_cents >= 6").rowcount
+        return type("Rows", (), {"fetchone": lambda _: rows[0] if rows else None, "fetchall": lambda _: rows, "__iter__": lambda _: iter(rows)})()
+
+
+def table(**jobs):
+    db = sqlite3.connect(":memory:", isolation_level=None, factory=Busy)
+    db.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY, left_cents INTEGER)")
+    db.executemany("INSERT INTO jobs VALUES (?, ?)", jobs.items())
+    return db
+
+
+def left(db):
+    return dict(db.execute("SELECT id, left_cents FROM jobs ORDER BY id").fetchall())
+
+
+db = table(a=200, b=50)
+check("there's enough", reserve(db, "a", 6), True)
+check("it's been taken, and from that job only", left(db), {"a": 194, "b": 50})
+settle(db, "a", 6, 5)
+check("one cent comes back", left(db), {"a": 195, "b": 50})
+check("a job that doesn't exist has no money", reserve(db, "c", 1), False)
+check("more than there is", reserve(db, "b", 51), False)
+check("and nothing was taken", left(db), {"a": 195, "b": 50})
+check("exactly what there is", reserve(db, "b", 50), True)
+check("so nothing is left", left(db)["b"], 0)
+settle(db, "b", 50, 50)
+check("a call that cost its worst price gives nothing back", left(db)["b"], 0)
+
+db, calls = table(a=200), 0
+for run in range(15):
+    while calls < 99 and reserve(db, "a", 6):
+        settle(db, "a", 6, 5)
+        calls += 1
+check("fifteen runs of one job: calls, and cents left", (calls, left(db)["a"]), (39, 5))
+
+db = table(a=20)
+check("three calls at the same moment, and money for three", [reserve(db, "a", 6) for _ in range(4)], [True, True, True, False])
+settle(db, "a", 6, 2)
+settle(db, "a", 6, 5)
+check("two of them are back, and one is still out", left(db)["a"], 7)
+
+db = table(a=10)  # enough for one of us
+db.on = True
+got = reserve(db, "a", 6)
+db.on = False
+check("two helpers and money for one: did both get it?", got and db.took > 0, False)
+check("and it's never below zero", left(db)["a"] >= 0, True)
+
+db = table(a=20)  # enough for both
+db.on = True
+reserve(db, "a", 6)
+db.on = True
+settle(db, "a", 6, 5)
+db.on = False
+check("another helper takes money while you do: cents left", left(db)["a"], 20 - 6 + 1 - db.took)
+```
+hint: Both are one `UPDATE`. For `reserve`, put the condition in the `WHERE`, and `rowcount` tells you whether a row changed. For `settle`, add to what's there and don't write a number that you worked out before.
+done: Take the worst price first, and give back the rest. Now it doesn't matter how many loops a job starts, or how often it's tried again.
+@ bug 30m | Fix the pull request
+This is the loop from "Read this code". It works on a good day, and the checks below are a bad night.
+
+What you need is ready, below the line: `reserve`, `settle`, `Watch`, `hand_over` and `NAMES`. Read what each one says about itself first. `job` has a `question`, a `deadline` (compare it with `clock.now()`), and `cancelled`, which a person can set at any moment.
+
+- Return an `Ending(why, text, steps)` for everything but a crash. `why` is one of `"cancelled"`, `"out of time"`, `"out of money"`, `"going in circles"`, `"out of steps"`, or what `NAMES` makes of the stop reason. `steps` is how many times you called the model.
+- Look at `cancelled` and at the time before each call to the model and before each tool. The money comes after those two, and only for the model. The worst price of a call is `MOST` cents, and `reply.cost` is what it cost.
+- Run tools only if `reply.stop_reason` is `"tool_use"`. A reply that was cut off may hold half a call.
+- `tools.run(call, timeout)` waits for `timeout` seconds at most. Give it 60, or what's left until the deadline if that's less.
+- When your code ends the run, the text is what `hand_over` gives you.
+- If the model raises an error, let it out. That's a crash, and the queue should try again.
+```
+-|LIMIT = 200  # cents
+-|
+-|
+def investigate(job, model, tools, clock):
+    messages = [{"role": "user", "content": job.question}]
+-|    spent, seen = 0, []
+-|    for step in range(40):
+-|        reply = model.ask(messages)
+-|        spent += reply.cost
+-|        if spent > LIMIT:
+-|            raise RuntimeError("over the limit")
+-|        messages.append({"role": "assistant",
+-|                         "content": reply})
+-|        if not reply.calls:
+-|            return Ending("finished", reply.text, step + 1)
+-|        for call in reply.calls:
+-|            if call.input in seen:
+-|                return Ending("going in circles",
+-|                              reply.text, step + 1)
+-|            seen.append(call.input)
+-|            result = tools.run(call)
+-|            messages.append({"role": "tool", "id": call.id,
+-|                             "content": result.text})
+-|    return Ending("finished", reply.text, 40)
++|    watch, steps, why = Watch(), 0, None
++|
++|    def stop():
++|        if job.cancelled:
++|            return "cancelled"
++|        if clock.now() >= job.deadline:
++|            return "out of time"
++|        return None
++|
++|    while not why:
++|        why = stop()
++|        if not why and steps == 40:
++|            why = "out of steps"
++|        if not why and not reserve(job, MOST):
++|            why = "out of money"
++|        if why:
++|            break
++|        reply = model.ask(messages)
++|        steps += 1
++|        settle(job, MOST, reply.cost)
++|        messages.append({"role": "assistant",
++|                         "content": reply})
++|        if reply.stop_reason != "tool_use":
++|            name = NAMES[reply.stop_reason]
++|            return Ending(name, reply.text, steps)
++|        for call in reply.calls:
++|            why = stop()
++|            if why:
++|                break
++|            timeout = min(60, job.deadline - clock.now())
++|            result = tools.run(call, timeout)
++|            messages.append({"role": "tool", "id": call.id,
++|                             "content": result.text})
++|            if watch.step(call, result):
++|                why = "going in circles"
++|                break
++|    return Ending(why, hand_over(model, messages, why), steps)
+//////
+from collections import namedtuple
+
+Call, Result = namedtuple("Call", "name input id"), namedtuple("Result", "text error")
+Reply, Ending = namedtuple("Reply", "text calls stop_reason cost"), namedtuple("Ending", "why text steps")
+
+# ---- The chapter's functions ----
+MOST = 6  # cents: the worst price of one call to the model
+NAMES = {"end_turn": "finished", "max_tokens": "cut off", "refusal": "refused"}
+
+
+def reserve(job, most):
+    """Takes `most` cents from the job's row. False means that there isn't enough, and nothing was taken."""
+    if job.left_cents < most:
+        return False
+    job.left_cents -= most
+    return True
+
+
+def settle(job, most, cost):
+    """After the call: gives back what was reserved and not used."""
+    job.left_cents += most - cost
+
+
+class Watch:
+    """One for each run. step(call, result) is True after 8 results in a row that brought nothing new."""
+
+    def __init__(self):
+        self.seen, self.quiet = set(), 0
+
+    def step(self, call, result):
+        this = (call.name, call.input, result.text)
+        news = not result.error and this not in self.seen
+        self.seen.add(this)
+        self.quiet = 0 if news else self.quiet + 1
+        return self.quiet >= 8
+
+
+def hand_over(model, messages, why):
+    """One last call, which is already paid for: what was found, what was ruled out, what to try next.
+
+    It answers the open tool calls itself.
+    """
+    return model.last_words(messages, why)
+
+
+# ---- A bad night ----
+class Job:
+    def __init__(self, question="Why did premium-export fail?", left_cents=190, deadline=3600):
+        self.question, self.left_cents, self.deadline, self.cancelled = question, left_cents, deadline, False
+
+
+class Clock:
+    t = 0
+
+    def now(self):
+        return self.t
+
+
+class Model:
+    """Follows a script, and says its last line for ever. It never sees an open call."""
+
+    def __init__(self, clock, *script, cost=5):
+        self.clock, self.script, self.cost, self.asked, self.last = clock, script, cost, 0, 0
+
+    def ask(self, messages):
+        open_calls = {c.id for m in messages if m["role"] == "assistant" for c in m["content"].calls} - {m["id"] for m in messages if m["role"] == "tool"}
+        if open_calls:
+            raise RuntimeError("400: a tool call has no result")
+        line = self.script[min(self.asked, len(self.script) - 1)]
+        self.asked += 1
+        self.clock.t += 4
+        if isinstance(line, Exception):
+            raise line
+        if isinstance(line, str):
+            return Reply(line, (), "end_turn", self.cost)
+        if callable(line):
+            line = line(self.asked)
+        if isinstance(line, Reply):
+            return line
+        return Reply("Let me look in one more place.", tuple(Call(n, i, f"call_{self.asked}_{k}") for k, (n, i) in enumerate(line)), "tool_use", self.cost)
+
+    def last_words(self, messages, why):
+        self.last += 1
+        return f"handed over: {why}"
+
+
+class Tools:
+    def __init__(self, clock, takes=1, meanwhile=lambda call: None):
+        self.clock, self.takes, self.meanwhile, self.ran, self.timeouts = clock, takes, meanwhile, [], []
+
+    def run(self, call, timeout=10**6):
+        self.ran.append(call.input)
+        self.timeouts.append(timeout)
+        self.clock.t += min(self.takes, timeout)
+        self.meanwhile(call)
+        if self.takes > timeout:
+            return Result("timed out", True)
+        if "missing" in call.input:
+            return Result(f"no such file: {call.input}", True)
+        if call.name == "tests":
+            return Result(f"{self.clock.t} tests passed", False)
+        return Result(f"what {call.input} says", False)
+
+
+def night(*script, job=None, takes=1, meanwhile=lambda call: None, cost=5):
+    clock = Clock()
+    model, tools = Model(clock, *script, cost=cost), Tools(clock, takes, meanwhile)
+    return job or Job(), model, tools, clock
+
+
+# A good job
+job, model, tools, clock = night([("read_log", "log")], [("read_config", "claims.yaml"), ("host_state", "db7")], "It still points at db7.")
+check("a good job", tuple(investigate(job, model, tools, clock)), ("finished", "It still points at db7.", 3))
+check("it paid for three calls", job.left_cents, 175)
+check("and each tool ran once", tools.ran, ["log", "claims.yaml", "db7"])
+
+# Replies that ask for nothing, and aren't answers
+for reason, name in (("max_tokens", "cut off"), ("refusal", "refused")):
+    job, model, tools, clock = night(Reply("The export fails because its", (), reason, 5))
+    check(f"a reply that stopped with {reason}", investigate(job, model, tools, clock).why, name)
+job, model, tools, clock = night(Reply("Now I'll look at", (Call("read_config", "clai", "c1"),), "max_tokens", 5))
+check("a reply that was cut off in the middle of a call", (investigate(job, model, tools, clock).why, tools.ran), ("cut off", []))
+
+# Circles
+job, model, tools, clock = night([("read_config", "missing.yaml")])
+check("the same missing file for ever", tuple(investigate(job, model, tools, clock)), ("going in circles", "handed over: going in circles", 8))
+job, model, tools, clock = night(lambda n: [("read_config", f"missing-{n}.yaml")])
+check("a new name each time", investigate(job, model, tools, clock).why, "going in circles")
+job, model, tools, clock = night([("edit", "a")], [("tests", "all")], [("edit", "b")], [("tests", "all")], [("edit", "c")], [("tests", "all")], "Done.")
+check("the same tests after each edit isn't a circle", investigate(job, model, tools, clock).why, "finished")
+job, model, tools, clock = night([("read_log", "claims")], [("read_config", "claims")], "Done.")
+check("two tools with the same input aren't a circle", investigate(job, model, tools, clock).why, "finished")
+job, model, tools, clock = night([("read_config", f"missing-{k}") for k in range(12)])
+investigate(job, model, tools, clock)
+check("it stops as soon as it knows, in the middle of a step", len(tools.ran), 8)
+
+# Money
+job, model, tools, clock = night(lambda n: [("read_log", f"page {n}")])
+check("something new at every step, for ever", tuple(investigate(job, model, tools, clock)), ("out of money", "handed over: out of money", 37))
+check("the job's money is gone, and not more than that", job.left_cents, 5)
+job, model, tools, clock = night(lambda n: [("read_log", f"page {n}")], job=job)
+check("the queue tries that job again: calls to the model", (investigate(job, model, tools, clock).why, model.asked), ("out of money", 0))
+job, model, tools, clock = night([("read_log", "log")], "Found it.", job=Job(left_cents=11))
+check("enough for two calls, if the first one gives its change back", investigate(job, model, tools, clock).why, "finished")
+job, model, tools, clock = night(lambda n: [("read_log", f"page {n}")], cost=1)
+check("when calls cost next to nothing, there's still a limit", tuple(investigate(job, model, tools, clock)), ("out of steps", "handed over: out of steps", 40))
+job, model, tools, clock = night(*[[("read_log", f"page {n}")] for n in range(39)], "Found it.", cost=1)
+check("an answer at the very last step is an answer", tuple(investigate(job, model, tools, clock)), ("finished", "Found it.", 40))
+
+# Time
+job, model, tools, clock = night([("run_query", "locked table")], "I couldn't read the table.", takes=7200)
+ending = investigate(job, model, tools, clock)
+check("a tool that would take two hours gets", tools.timeouts, [60])
+check("and the run goes on without it", ending.why, "finished")
+job, model, tools, clock = night(lambda n: [("run_query", f"table {n}")], job=Job(deadline=100), takes=7200)
+ending = investigate(job, model, tools, clock)
+check("100 seconds, and slow tools", ending.why, "out of time")
+check("the second tool only gets what's left", tools.timeouts, [60, 32])
+job, model, tools, clock = night([("run_query", "one"), ("run_query", "two"), ("run_query", "three")], job=Job(deadline=70), takes=7200)
+ending = investigate(job, model, tools, clock)
+check("time runs out between two tools: the ones that ran", (ending.why, tools.ran), ("out of time", ["one", "two"]))
+
+# A person presses stop
+job, model, tools, clock = night([("read_log", "one"), ("read_log", "two"), ("read_log", "three")], "Done.")
+tools.meanwhile = lambda call: setattr(job, "cancelled", call.input == "two")
+ending = investigate(job, model, tools, clock)
+check("cancelled during the second of three tools: the ones that ran", tools.ran, ["one", "two"])
+check("and it ends as", tuple(ending), ("cancelled", "handed over: cancelled", 1))
+job, model, tools, clock = night([("read_log", "one")], "Done.")
+tools.meanwhile = lambda call: setattr(job, "cancelled", True)
+check("cancelled during the last tool: calls to the model", (investigate(job, model, tools, clock).why, model.asked), ("cancelled", 1))
+job, model, tools, clock = night("Done.")
+job.cancelled = True
+check("cancelled before it starts", (investigate(job, model, tools, clock).why, model.asked, job.left_cents), ("cancelled", 0, 190))
+
+# A crash isn't an ending
+job, model, tools, clock = night([("read_log", "one")], ConnectionError("the provider is down"))
+try:
+    got = investigate(job, model, tools, clock).why
+except ConnectionError:
+    got = "an error, so the queue tries again"
+check("the provider is down", got, "an error, so the queue tries again")
+```
+hint: Write a small function that answers "cancelled", "out of time" or `None`, and call it in both places. Then take the endings one at a time, and see how far the checks get. Every ending that your code decides on goes through the same last line.
+done: The eight lines are still there. The rest is about who may end the run, and what it leaves behind when they do.
+@ build 30m | Would the detector have stopped good runs?
+Before you switch a detector on, try it on runs that are over. Each of last month's runs is a dict: `{"id": 7, "right": True, "steps": [(5, True), (5, False)]}`. `right` is what a person said about its answer. Each step has its cost in cents, and whether it brought news.
+
+The rule: after `quiet` steps in a row without news, the run is stopped. A stopped run never gets to its answer, even if the rule fires on its last step.
+
+`try_rule(runs, quiet)` returns a dict:
+
+- `lost`: the ids of the runs that were right, and that the rule would have stopped
+- `caught`: the ids of the other runs that it would have stopped
+- `saved`: what the steps *after* the stop cost, in cents, in the caught runs only
+
+`best_rule(runs, may_lose)` tries `quiet` from 2 to 20. It returns the smallest that would lose no more than that share of the runs that were right (0.01 is one in a hundred), or `None` if there isn't one. If none of the runs were right, you can't tell what a rule would cost, so that's `None` too.
+```
+def try_rule(runs: list[dict], quiet: int) -> dict:
+-|    return {}  # <- write this part
++|    lost, caught, saved = [], [], 0
++|    for run in runs:
++|        in_a_row = 0
++|        for n, (cost, news) in enumerate(run["steps"], 1):
++|            in_a_row = 0 if news else in_a_row + 1
++|            if in_a_row == quiet:
++|                if run["right"]:
++|                    lost.append(run["id"])
++|                else:
++|                    caught.append(run["id"])
++|                    saved += sum(c for c, _ in run["steps"][n:])
++|                break
++|    return {"lost": lost, "caught": caught, "saved": saved}
+
+
+def best_rule(runs: list[dict], may_lose: float) -> int | None:
+-|    return None  # <- write this part
++|    right = sum(run["right"] for run in runs)
++|    if not right:
++|        return None
++|    for quiet in range(2, 21):
++|        lost = try_rule(runs, quiet)["lost"]
++|        if len(lost) <= may_lose * right:
++|            return quiet
++|    return None
+//////
+def steps(pattern, cost=5):
+    """"n" brought news, and "." didn't."""
+    return [(cost, letter == "n") for letter in pattern]
+
+
+def run(id, right, pattern, cost=5):
+    return {"id": id, "right": right, "steps": steps(pattern, cost)}
+
+
+runs = [
+    run(1, True, "nnnn"),
+    run(2, True, "nn..n...nn"),
+    run(3, False, "n" + "." * 20),
+    run(4, False, "nn.n.n.n.n"),
+    run(5, True, "nnn..."),
+    run(6, False, "...n....", cost=7),
+]
+check("three in a row", try_rule(runs, 3), {"lost": [2, 5], "caught": [3, 6], "saved": 17 * 5 + 5 * 7})
+check("four in a row", try_rule(runs, 4), {"lost": [], "caught": [3, 6], "saved": 16 * 5})
+check("five in a row", try_rule(runs, 5), {"lost": [], "caught": [3], "saved": 15 * 5})
+check("thirty in a row", try_rule(runs, 30), {"lost": [], "caught": [], "saved": 0})
+uneven = [{"id": 9, "right": False, "steps": [(1, True), (2, False), (4, False), (8, False), (16, True)]}]
+check("steps that don't cost the same", try_rule(uneven, 2), {"lost": [], "caught": [9], "saved": 24})
+check("no runs at all", try_rule([], 3), {"lost": [], "caught": [], "saved": 0})
+
+check("lose none of them", best_rule(runs, 0), 4)
+check("lose a third of the right ones", best_rule(runs, 0.34), 4)
+check("lose two in three", best_rule(runs, 0.67), 2)
+many = [run(n, True, "n" + "." * (n % 10) + "n") for n in range(100)] + [run(100 + n, False, "." * 30) for n in range(50)]
+check("a hundred right ones, and 1 in 10 may go", best_rule(many, 0.1), 9)
+check("none may go", best_rule(many, 0), 10)
+check("half may go", best_rule(many, 0.5), 5)
+check("a good run with 25 quiet steps: there's no such rule", best_rule([run(1, True, "." * 25 + "n")], 0), None)
+check("a good run with 20", best_rule([run(1, True, "." * 20 + "n")], 0), None)
+check("and with 19", best_rule([run(1, True, "." * 19 + "n")], 0), 20)
+check("nothing was right, so you can't tell", best_rule([run(1, False, "....")], 0.5), None)
+```
+hint: Go through the steps of one run with a counter that goes back to 0 when there's news. The first time that it reaches `quiet`, put the run in one list or the other, add up the steps that are left, and stop looking at that run.
+done: Now you can say what the detector costs before it has cost anything: "at 8 it loses 1 good run in 100, and saves $20 a night."

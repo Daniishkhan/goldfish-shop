@@ -145,15 +145,15 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ## Part 3. The harness
 
-### 13. The agent loop, and every way out
-*Stop conditions, budgets and cycles.*
-- **Opener:** An agent looks for a config file that doesn't exist. It looks again. It's still looking in the morning, 10,800 steps and $540 later.
-- **Primitive:** Look, ask, act, record, decide. Endings as values: finished, out of steps, out of money, out of time, going in circles, cancelled, broken.
-- **Sum:** An agent loop with no exit, at 4 seconds and 5 cents a step, left running for 12 hours: 10,800 steps and $540.
-- **Exercises:** 1. Change the step limit so that good jobs finish and lost ones stop. 2. Find the exit that's never reached. 3. Build a check that notices when the model has done the same thing three times.
-- **Out loud:** Write an agent loop on the whiteboard. How does it stop? When would you not use an agent at all?
-- **In the wild:** The loop inside every agent SDK. LangGraph draws it as two nodes and an edge back.
-- **Paper:** *ReAct* (Yao et al., 2022): reasoning and acting in turns beats either one alone.
+### 13. Decide how it ends before you start it
+*The agent loop, its budgets, and every way out.*
+- **Opener:** An agent is asked why a nightly export failed. It looks for a config file that doesn't exist, and looks again. It's still looking in the morning, 10,800 steps and $540 later, and every call had come back without an error.
+- **Primitive:** The loop in eight lines, and then its ways out, one at a time: steps, money, time, nothing new for eight steps, a person who cancels. Endings as values with a name, and a hand-over. The hole: a limit on a run isn't a limit on a job, so the budget goes on the job's row, and each call reserves its worst price there first.
+- **Sum:** An agent may spend $2 a run. The queue gives a job three tries, and each run may start four helpers with $2 of their own, so a job that can't be solved can cost $30. If that's 20 of the 400 jobs in a night, it's $600 and 72% of the bill.
+- **Exercises:** 1. Set the limit so that good jobs finish and hopeless ones stop. 2. Find the exit that's never reached. 3. Fill in `reserve` and `settle`, for a budget that helpers share. 4. Fix the loop from the pull request. 5. Build `try_rule` and `best_rule`, which test a detector on last month's runs.
+- **Out loud:** Write an agent loop on the whiteboard. How does it stop? You have a limit of $2, and there's a job on the bill for $30: what happened?
+- **In the wild:** The loop is inside every agent SDK, and the limits differ. OpenAI's stops after 10 turns, Vercel's after 20 steps and LangGraph after 10,007 super-steps. Claude's Agent SDK has no limit until you set one.
+- **Paper:** *ReAct* (Yao et al., 2022): it had a model reason and act in turns. That beat acting alone. Against reasoning alone it won on one test and lost on another, and the two together did best.
 
 ### 14. Don't take its word for it
 *A verifier inside a bounded loop.*
@@ -620,7 +620,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 8 | *Calibrate Before Use* (Zhao et al., 2021) | Examples push a model towards some answers, and an empty request shows which way. **Proposed** |
 | 11, 54 | *DeepSeek-R1* (2025) | Reasoning trained by rewarding answers that check out, then distilled into small models |
 | 12 | *Don't Break the Cache* (2026) | Caching cut the cost of agent runs by 41% to 80%, with three providers |
-| 13 | *ReAct* (Yao et al., 2022) | Reasoning and acting in turns |
+| 13 | *ReAct* (Yao et al., 2022) | Reasoning and acting in turns. It already describes a model that can't get out of its loop |
 | 14 | *SWE-bench* (Jimenez et al., 2023) | Real bugs, marked by the project's own tests |
 | 15 | *SWE-agent* (Yang et al., 2024) | The same model with commands made for it: 18% of a set of real bugs fixed, against 11% with an ordinary shell |
 | 18 | *Lost in the Middle* (Liu et al., 2023) | Recall is U-shaped: the middle of a long context gets missed |
