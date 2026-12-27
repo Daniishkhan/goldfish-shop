@@ -70,8 +70,9 @@
 16|Model Context Protocol|An agreed way, called MCP for short, for a program to offer tools to any agent. You connect a system once, and don't have to write it again for each agent.|Model Context Protocol,MCP
 16|namespace|A prefix on a tool's name that says which system it belongs to, like "billing" or "crm". Two systems can then both have a "search" without getting mixed up.|namespace,namespaces
 16|tool search|A tool for finding other tools. The model starts with only a few, and looks up the rest when it needs them, so you don't pay for sixty descriptions at every step.|tool search
-17|prefix|The start of a request, up to the first character that's different from last time. Only that part can be read from the prompt cache.|cached prefix,prompt prefix,stable prefix
+17|prefix|The start of a request, up to the first character that's different from last time. Only that part can be read from the prompt cache.|prefix,prefixes,cached prefix,prompt prefix,stable prefix
 17|cache hit rate|The share of your input tokens that came from the prompt cache. When it drops, your bill goes up, so it's the first number to look at.|cache hit rate
+17|cache breakpoint|The place in a request where the provider's saved copy ends. Put it after the last part that will be the same next time, or you pay to save something that's never read.|cache breakpoint,cache breakpoints,breakpoint,breakpoints
 18|offloading|Saving a long tool result to a file, and keeping only a short note in the conversation that says what's in it and where it is. You don't pay to send the whole thing again at every step.|offloading
 18|compaction|Replacing the older part of a long conversation with a summary, to make room. What the summary leaves out is gone, unless you've kept it somewhere else.|compaction
 18|pinned fact|Something that must never be lost, like "don't touch the live database", kept word for word beside the summary and never summarised itself. Without it, the agent forgets the rule and breaks it.|pinned fact,pinned facts

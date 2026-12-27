@@ -900,6 +900,66 @@
     "made": "fbb326547385dbb5"
   },
   {
+    "id": "17.1",
+    "chapter": "17. Keep the prefix still",
+    "title": "Where does the breakpoint go?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/17_keep_the_prefix_still/1_where_does_the_breakpoint_go.py",
+    "solution": "solutions/17_keep_the_prefix_still/1_where_does_the_breakpoint_go.py",
+    "hint": "A cached block only helps if everything before it, and the block itself, is the same next time. Which is the last block that never changes?",
+    "done": "The breakpoint belongs after the last block that's the same in every request. One block too far and you pay extra for a copy that no request will ever read.",
+    "made": "5dbd4b622f9c68c6"
+  },
+  {
+    "id": "17.2",
+    "chapter": "17. Keep the prefix still",
+    "title": "The same tools in another order",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/17_keep_the_prefix_still/2_the_same_tools_in_another_order.py",
+    "solution": "solutions/17_keep_the_prefix_still/2_the_same_tools_in_another_order.py",
+    "hint": "`sorted` takes a `key`, and makes a new list. `json.dumps` has an argument that puts the keys of every dict in order.",
+    "done": "A list that's filled as answers arrive has a different order every time. Sort whatever goes into the front of a request, all the way down to the keys.",
+    "made": "09c92bfbcb4aa36f"
+  },
+  {
+    "id": "17.3",
+    "chapter": "17. Keep the prefix still",
+    "title": "Where did it change?",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/17_keep_the_prefix_still/3_where_did_it_change.py",
+    "solution": "solutions/17_keep_the_prefix_still/3_where_did_it_change.py",
+    "hint": "Make one flat list of blocks for each request, in the order that the model reads them, and keep the place beside each. Then walk through the old list and look at the same position in the new one. Think about a new list that's shorter.",
+    "done": "Now a failing test says `tools[3]` and not only \"moved\". The first change is the one to repair, because it hides all the others.",
+    "made": "1197bc2f44018a0b"
+  },
+  {
+    "id": "17.4",
+    "chapter": "17. Keep the prefix still",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/17_keep_the_prefix_still/4_fix_the_pull_request.py",
+    "solution": "solutions/17_keep_the_prefix_still/4_fix_the_pull_request.py",
+    "hint": "Start with the front. Build it once, in the first step, put it in the job, and send that copy from then on. Then `add_rule` becomes one line that appends a message, and the date and `withdraw` can both use it. The list of tools never gets shorter, so the refusal has to be in front of `run`.",
+    "done": "The front is built once, and everything that happens later is a message at the end. A withdrawn tool is still on the model's list, so it's your code that says no.",
+    "made": "061315f99ebf3ae7"
+  },
+  {
+    "id": "17.5",
+    "chapter": "17. Keep the prefix still",
+    "title": "What did the misses cost, and why?",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/17_keep_the_prefix_still/5_what_did_the_misses_cost_and_why.py",
+    "solution": "solutions/17_keep_the_prefix_still/5_what_did_the_misses_cost_and_why.py",
+    "hint": "Keep the last row of each job in a dict, by `job`. For each row, look up the one before it, and work out how many of its tokens weren't read. Round only at the end.",
+    "done": "\"The hit rate is 63%\" starts a meeting. \"$3.50 because the cache ran out, and all of it in job 8\" ends one.",
+    "made": "fe18d76ca0621a9e"
+  },
+  {
     "id": "18.1",
     "chapter": "18. Leave out the log, keep the rule",
     "title": "How big is too big to keep?",

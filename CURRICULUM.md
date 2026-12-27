@@ -186,12 +186,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 17. Keep the prefix still
 *Context I: how the cache shapes a harness.*
-- **Opener:** A 40-step agent starts with a 20,000-token system prompt and tool list. Someone puts the current timestamp on line 1 so the model knows what day it is. Every test passes, the answers look great, and the input bill jumps nearly 9x.
-- **Primitive:** A prefix that never changes: tools, then system, then history that only grows. Changing things go at the end. A test that fails if the start of the request moves.
-- **Sum:** 40 steps, 20,000 tokens to begin with and 1,000 more each step: $0.45 when the prefix stays still, $3.95 with a timestamp at the top. That's 9 times the bill, for one line (reads at 0.1 of the price, writes at 1.25).
-- **Exercises:** 1. Move one line, and bring the bill down. 2. Find the bug: a set of tools that comes out in a different order each time. 3. Build `shared_prefix(a, b)`, and a check that uses it on two turns of a run.
-- **Out loud:** Your cache hit rate went from 90% to nothing after a release: what are the suspects? How do you give the model a new instruction in the middle of a job, without losing the cache?
-- **In the wild:** On the Claude API, editing the tool list throws the whole cache away. Instructions and tool changes can now be sent as messages in the middle instead. OpenAI caches prefixes by itself, from 1,024 tokens.
+- **Opener:** An agent reads supplier contracts in 40 steps, and each step sends 20,000 tokens of rules and tools again. A developer puts the current time on line 1, to help it with notice periods. Every test passes, the answers get better, and the input for one run goes from 45 cents to $3.95.
+- **Primitive:** A prefix that never changes: tools, then system, then history that only grows. The front is built once and saved with the job. A date, a new rule or a withdrawn tool is a message at the end, and the code refuses the tool. A test that fails if the start of the request moves. The hole: a perfect prefix also keeps what has stopped being true. A tool says "2 days left" on Monday, a lawyer approves on Thursday, and the history can't be edited.
+- **Sum:** An agent takes 40 steps, with 20,000 tokens to begin with and 1,000 more at each step. The input costs $0.45 a run when the prefix stays still, and $3.95 with the time on line 1. With no cache at all it would be $3.16 (at $2 a million, with cache reads at 0.1 of the price and writes at 1.25).
+- **Exercises:** 1. Move the breakpoint to where the bill is smallest. 2. Find the bug: the same tools in a different order on each worker. 3. Fill in `first_change(old, new)`, which says where a request moved. 4. Fix the pull request from the review. 5. Build the report that says what the misses cost, and why.
+- **Out loud:** The input bill is several times what it was since the last release, and the traffic is the same: what happened? How do you give the model a new instruction in the middle of a job, without losing the cache?
+- **In the wild:** Claude caches when you ask it to, for five minutes or an hour. OpenAI does it by itself, from 1,024 tokens on GPT-5.6 and later. A read costs 0.1 of the input price, or 0.05 or 0.025 on the newest Claude models. Editing the tools or the system prompt loses the cache, and on the newest Claude models it can be a 400 error if you send the model's thinking back. Instructions can go in the middle as messages instead, and tool changes too, in beta.
 
 ### 18. Leave out the log, keep the rule
 *Context II: files, clearing, summaries and pinned facts.*
@@ -680,7 +680,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 14 | verifier, verification loop, dry run |
 | 15 | actionable error, truncation |
 | 16 | Model Context Protocol, namespace, tool search |
-| 17 | prefix, cache hit rate |
+| 17 | prefix, cache hit rate, cache breakpoint |
 | 18 | offloading, compaction, pinned fact |
 | 19 | working memory, thread state, long-term memory |
 | 20 | chunking, inverted index, BM25 |

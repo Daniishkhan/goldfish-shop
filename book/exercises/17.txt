@@ -1,0 +1,408 @@
+@ number 5m | Where does the breakpoint go?
+A model marks 2,000 essays, one in each request. Every request has the five blocks below, in this order. `MARK_AFTER` says after how many of them the cache breakpoint goes. Everything up to there is written to the cache, and read from there next time if it's the same. What comes after it costs the ordinary price.
+
+The breakpoint is at the very end now, and the cache makes the bill bigger. Move it to where the bill is smallest.
+```
+-|MARK_AFTER = 5  # <- change this number
++|MARK_AFTER = 3  # <- change this number
+
+blocks = [  # what it is, its tokens, is it new in each request?
+    ("how to mark", 400, False),
+    ("the rubric", 5_200, False),
+    ("ten marked examples", 3_400, False),
+    ("the date and time", 10, True),
+    ("the essay", 900, True),
+]
+
+
+def cost(mark_after: int, requests: int = 2_000) -> float:
+    marked, rest = blocks[:mark_after], blocks[mark_after:]
+    size = sum(tokens for _, tokens, _ in marked)
+    if any(new for _, _, new in marked):
+        cached = requests * size * 2.50   # written every time
+    else:
+        cached = size * 2.50 + (requests - 1) * size * 0.20
+    plain = requests * sum(tokens for _, tokens, _ in rest) * 2
+    return (cached + plain) / 1e6
+
+
+print(f"no marker: ${cost(0):.2f}")
+print(f"marker after {MARK_AFTER}: ${cost(MARK_AFTER):.2f}")
+//////
+check("where the marker is", MARK_AFTER in range(6), True)
+check("the bill is the smallest there is", cost(MARK_AFTER) == min(cost(n) for n in range(6)), True)
+```
+hint: A cached block only helps if everything before it, and the block itself, is the same next time. Which is the last block that never changes?
+done: The breakpoint belongs after the last block that's the same in every request. One block too far and you pay extra for a copy that no request will ever read.
+@ bug 10m | The same tools in another order
+Each worker asks three systems for their tools and puts them in a list as the answers arrive. A job moves from one worker to another between steps, and its cache hit rate is close to zero.
+
+`front` makes the start of the request. Make it come out the same, letter for letter, whichever worker builds it: the tools in alphabetical order of their names, and the keys inside each tool in alphabetical order as well. The caller's list has to stay as it was.
+```
+import json
+
+
+def front(rules, tools):
+-|    return json.dumps(tools) + "\n" + rules
++|    ordered = sorted(tools, key=lambda tool: tool["name"])
++|    return json.dumps(ordered, sort_keys=True) + "\n" + rules
+//////
+def tool(name, *fields):
+    return {"name": name, "description": f"Use {name}", "input": {field: {"type": "string"} for field in fields}}
+
+
+read, get, email = tool("read_page", "doc", "page"), tool("get_document", "supplier"), tool("email_supplier", "to", "text")
+turned = {"input": {"page": {"type": "string"}, "doc": {"type": "string"}}, "description": "Use read_page", "name": "read_page"}
+RULES = "Read every page.\nQuote what you find."
+
+on_a = [read, get, email]
+made = front(RULES, on_a)
+check("worker A's own list is still in its own order", [t["name"] for t in on_a], ["read_page", "get_document", "email_supplier"])
+check("the rules are still at the end", made.endswith("\n" + RULES), True)
+listed = json.loads(made[: -len(RULES) - 1])
+check("the tools, in alphabetical order", [t["name"] for t in listed], ["email_supplier", "get_document", "read_page"])
+check("and each one is whole", listed, [email, get, read])
+check("worker B's tools arrived in another order", front(RULES, [email, read, get]) == made, True)
+check("worker C has the keys in another order", front(RULES, [get, turned, email]) == made, True)
+many = [tool(name) for name in "hbfdgaec"]
+check("eight tools, in alphabetical order", [t["name"] for t in json.loads(front("", many))], list("abcdefgh"))
+check("a tool with another description is another front", front(RULES, [get, email, {**read, "description": "Reads"}]) == made, False)
+```
+hint: `sorted` takes a `key`, and makes a new list. `json.dumps` has an argument that puts the keys of every dict in order.
+done: A list that's filled as answers arrive has a different order every time. Sort whatever goes into the front of a request, all the way down to the keys.
+@ fill 20m | Where did it change?
+The chapter's test says that a request has moved. It doesn't say where, and with 60 tools that's what you need to know.
+
+Write `first_change(old, new)`. A request is a dict of three lists: `tools`, `system` and `messages`, and the model reads them in that order. The function compares them from the start, block by block.
+
+- If everything in `old` is at the start of `new`, unchanged, it returns `None`. More messages at the end are fine.
+- Otherwise it returns the place in `old` of the first block that isn't the same any more, like `"tools[3]"`, `"system[0]"` or `"messages[12]"`. If a tool was added after the last one, that's a change too, because everything behind it moves. Then the place is `"system[0]"`.
+
+Two blocks are the same if `json.dumps` gives the same text for both. `==` isn't enough: to Python, two dicts with their keys in a different order are equal.
+```
+import json
+
+
+def first_change(old, new):
+-|    return None  # <- write this part
++|    def blocks(request):
++|        return [(f"{part}[{i}]", json.dumps(block))
++|                for part in ("tools", "system", "messages")
++|                for i, block in enumerate(request[part])]
++|
++|    before, after = blocks(old), blocks(new)
++|    for n, (place, text) in enumerate(before):
++|        if n >= len(after) or after[n][1] != text:
++|            return place
++|    return None
+//////
+def request(tools=("a", "b", "c"), system=("Rules",), messages=("goal", "page 1", "page 2")):
+    return {
+        "tools": [{"name": t, "input": {"doc": "string", "page": "number"}} for t in tools],
+        "system": list(system),
+        "messages": [{"role": "user", "content": m} for m in messages],
+    }
+
+
+old = request()
+turned = request()
+turned["tools"][1] = {"input": {"doc": "string", "page": "number"}, "name": "b"}
+deep = request()
+deep["tools"][2]["input"] = {"page": "number", "doc": "string"}
+
+for what, new, wanted in (
+    ("the same request again", request(), None),
+    ("two more messages", request(messages=("goal", "page 1", "page 2", "page 3", "page 4")), None),
+    ("the time is in the system prompt", request(system=("It's 09:02. Rules",)), "system[0]"),
+    ("the tools are in another order", request(tools=("a", "c", "b")), "tools[1]"),
+    ("the tools and the system prompt changed", request(tools=("a", "b", "x"), system=("New",)), "tools[2]"),
+    ("a tool is gone", request(tools=("a", "b")), "tools[2]"),
+    ("a tool was added at the end of the list", request(tools=("a", "b", "c", "d")), "system[0]"),
+    ("another rule was added to the system prompt", request(system=("Rules", "And one more")), "messages[0]"),
+    ("the oldest message was dropped", request(messages=("page 1", "page 2", "page 3")), "messages[0]"),
+    ("a message in the middle was shortened", request(messages=("goal", "...", "page 2", "page 3")), "messages[1]"),
+    ("the last message was taken out", request(messages=("goal", "page 1")), "messages[2]"),
+    ("a tool's keys are in another order", turned, "tools[1]"),
+    ("and so are the keys inside its input", deep, "tools[2]"),
+):
+    check(what, first_change(old, new), wanted)
+```
+hint: Make one flat list of blocks for each request, in the order that the model reads them, and keep the place beside each. Then walk through the old list and look at the same position in the new one. Think about a new list that's shorter.
+done: Now a failing test says `tools[3]` and not only "moved". The first change is the one to repair, because it hides all the others.
+@ bug 30m | Fix the pull request
+This is the agent's step from "Read this code". It does well in tests of ten steps, and it pays full price for all 40 of a real run.
+
+The world around it:
+
+- After each step the job is saved as JSON. The next step may run on another worker, after a deploy. So `rules` and `tools` can differ from one step to the next, and a job has to keep the ones that it started with. `job` can only hold what JSON can hold.
+- `tools` is a dict of tools by name. Each has a `schema` for the model and a `run` for you. Send the schemas in alphabetical order of their names.
+- `model.ask(tools=..., system=..., messages=...)` gives a reply whose `call` is a dict with a `name` and an `input`.
+- `clock.now()` is a `datetime`.
+
+What it has to do:
+
+- Every request starts with everything that was in the job's request before it. All that's new goes at the end of `messages`, and nothing is dropped.
+- The model is told today's date, written like `27 December 2026`, in a message with the role `system`. That's before the first step, and again when the date has changed. Not at every step.
+- `add_rule` and `withdraw` tell the model at the end of `messages`, with the role `system`. `withdraw` names the tool.
+- If the model asks for a tool that's been withdrawn, the tool doesn't run. The result that's sent back is a dict with an `error` in it, and the job goes on.
+```
+import json
+
+
+def new_job(goal):
+    return {"messages": [{"role": "user", "content": goal}],
+-|            "rules": [], "withdrawn": []}
++|            "front": None, "told": None, "withdrawn": []}
+
+
+def add_rule(job, text):
+-|    job["rules"].append(text)
++|    job["messages"].append({"role": "system", "content": text})
+
+
+def withdraw(job, name):
+    job["withdrawn"].append(name)
++|    add_rule(job, f"{name} has been withdrawn. Don't use it.")
+
+
+def step(job, rules, tools, model, clock):
+-|    now = f"{clock.now():%d %B %Y, %H:%M}"
+-|    system = f"It is {now}.\n{rules}"
+-|    for rule in job["rules"]:
+-|        system += f"\n{rule}"
+-|    offered = [tools[name].schema for name in tools
+-|               if name not in job["withdrawn"]]
+-|    reply = model.ask(
+-|        tools=offered,
+-|        system=system,
+-|        messages=job["messages"][-30:],  # keep it short
+-|    )
++|    if job["front"] is None:
++|        offered = [tools[name].schema for name in sorted(tools)]
++|        job["front"] = {"tools": offered, "system": rules}
++|    today = f"{clock.now():%d %B %Y}"
++|    if job["told"] != today:
++|        add_rule(job, f"Today is {today}.")
++|        job["told"] = today
++|    reply = model.ask(**job["front"], messages=job["messages"])
+    job["messages"].append(
+        {"role": "assistant", "content": reply.call})
+-|    tool = tools[reply.call["name"]]
+-|    result = tool.run(**reply.call["input"])
++|    name = reply.call["name"]
++|    if name in job["withdrawn"]:
++|        result = {"error": f"{name} has been withdrawn"}
++|    else:
++|        result = tools[name].run(**reply.call["input"])
+    job["messages"].append(
+        {"role": "user", "content": json.dumps(result)})
+//////
+from datetime import datetime, timedelta
+
+
+class Clock:
+    def __init__(self, *when):
+        self.t = datetime(*when)
+
+    def now(self):
+        return self.t
+
+
+class Tool:
+    def __init__(self, name, ran, about=""):
+        self.schema = {"name": name, "description": f"Use {name}. {about}", "input": {"n": "number"}}
+        self.name, self.ran = name, ran
+
+    def run(self, n):
+        self.ran.append((self.name, n))
+        return {"text": f"{self.name} gave {n}"}
+
+
+class Model:
+    """Asks for the tool in its script, and remembers what it was sent."""
+
+    def __init__(self, script=()):
+        self.script, self.asked = dict(script), []
+
+    def ask(self, tools, system, messages):
+        n = len(self.asked)
+        self.asked.append(json.dumps({"tools": tools, "system": system, "messages": messages}))
+        return type("Reply", (), {"call": {"name": self.script.get(n, "read_page"), "input": {"n": n}}})()
+
+
+NAMES = ["read_page", "get_document", "email_supplier", "add_note", "find_clause", "sum_up"]
+
+
+def toolbox(ran, turn=0, about=""):
+    order = NAMES[turn % 6:] + NAMES[:turn % 6]
+    return {name: Tool(name, ran, about) for name in order}
+
+
+def run(steps, script=(), between=lambda n, job: None, start=(2026, 12, 27, 9, 0), minutes=1, deploy=999):
+    """Each step on another worker, and the job goes through JSON in between."""
+    job, model, clock, ran = new_job("Can we still cancel Acme's contract?"), Model(script), Clock(*start), []
+    for n in range(steps):
+        between(n, job)
+        job = json.loads(json.dumps(job))
+        new = n >= deploy
+        step(job, "New rules" if new else "Rules", toolbox(ran, n, "Version 2" if new else ""), model, clock)
+        clock.t += timedelta(minutes=minutes)
+    return [json.loads(text) for text in model.asked], model.asked, ran
+
+
+def moved(asked):
+    """The first step whose request doesn't start with the one before it."""
+    for n in range(1, len(asked)):
+        (old, new) = json.loads(asked[n - 1]), json.loads(asked[n])
+        for part in ("tools", "system"):
+            if json.dumps(old[part]) != json.dumps(new[part]):
+                return f"step {n + 1}: {part}"
+        if json.dumps(new["messages"][: len(old["messages"])]) != json.dumps(old["messages"]):
+            return f"step {n + 1}: messages"
+    return None
+
+
+def notes(request, text):
+    return [i for i, m in enumerate(request["messages"]) if m["role"] == "system" and text in m["content"]]
+
+
+asked, raw, ran = run(3)
+check("three steps, a minute apart, on three workers: what moved", moved(raw), None)
+check("the tools are in alphabetical order", [t["name"] for t in asked[0]["tools"]], sorted(NAMES))
+check("the rules are in the system prompt", "Rules" in str(asked[0]["system"]), True)
+check("the goal comes first", asked[0]["messages"][0], {"role": "user", "content": "Can we still cancel Acme's contract?"})
+check("the model is told the date before its first step", len(notes(asked[0], "27 December 2026")), 1)
+check("and not again at every step", len(notes(asked[2], "27 December 2026")), 1)
+check("the tools ran", ran, [("read_page", 0), ("read_page", 1), ("read_page", 2)])
+
+asked, raw, ran = run(40)
+check("40 steps: what moved", moved(raw), None)
+check("the model still has the goal at step 40", asked[-1]["messages"][0]["content"], "Can we still cancel Acme's contract?")
+check("and all 39 results", sum("read_page gave" in str(m["content"]) for m in asked[-1]["messages"]), 39)
+check("and its own 39 calls", sum(m["role"] == "assistant" for m in asked[-1]["messages"]), 39)
+
+asked, raw, ran = run(6, deploy=3)
+check("a deploy after step 3 changes the rules and the tools: what moved", moved(raw), None)
+
+asked, raw, ran = run(4, start=(2026, 12, 31, 23, 58))
+check("a job that runs past midnight: what moved", moved(raw), None)
+check("at 23:59 it knows the date", (len(notes(asked[1], "31 December 2026")), len(notes(asked[1], "01 January 2027"))), (1, 0))
+check("at 00:00 it's told the new one, at the end", notes(asked[2], "01 January 2027"), [len(asked[2]["messages"]) - 1])
+check("and at 00:01 that isn't said again", len(notes(asked[3], "01 January 2027")), 1)
+
+asked, raw, ran = run(4, start=(2026, 11, 27, 9, 0), minutes=60 * 24 * 30)
+check("steps that are a month apart: the date each time", [len(notes(r, d)) for r, d in zip(asked, ("27 November 2026", "27 December 2026", "26 January 2027", "25 February 2027"))], [1, 1, 1, 1])
+
+RULE = "Nothing goes to a supplier without a lawyer."
+asked, raw, ran = run(8, between=lambda n, job: add_rule(job, RULE) if n == 4 else None)
+check("a new rule before step 5: what moved", moved(raw), None)
+check("step 4 doesn't have it, and step 5 has it at the end", (notes(asked[3], RULE), notes(asked[4], RULE)), ([], [len(asked[4]["messages"]) - 1]))
+check("and step 8 has it once", len(notes(asked[7], RULE)), 1)
+
+asked, raw, ran = run(8, {2: "email_supplier", 5: "email_supplier"}, lambda n, job: withdraw(job, "email_supplier") if n == 4 else None)
+check("a tool is withdrawn before step 5: what moved", moved(raw), None)
+check("the model is told", notes(asked[4], "email_supplier"), [len(asked[4]["messages"]) - 1])
+check("the email before that was sent, and the one after it wasn't", [r for r in ran if r[0] == "email_supplier"], [("email_supplier", 2)])
+answer = asked[6]["messages"][-1]
+check("the model gets an answer to the call that was refused", answer["role"] == "user" and "error" in json.loads(answer["content"]), True)
+check("and the job goes on", ran[-2:], [("read_page", 6), ("read_page", 7)])
+
+one, two = run(1)[0][0], new_job("Another supplier")
+model = Model()
+step(two, "Rules for today's jobs", toolbox([], 3), model, Clock(2026, 12, 27, 9, 0))
+check("a job that starts after a deploy gets the new rules", "Rules for today's jobs" in str(json.loads(model.asked[0])["system"]), True)
+check("another job on another worker has the same tools in the same order", json.loads(model.asked[0])["tools"] == one["tools"], True)
+```
+hint: Start with the front. Build it once, in the first step, put it in the job, and send that copy from then on. Then `add_rule` becomes one line that appends a message, and the date and `withdraw` can both use it. The list of tools never gets shorter, so the refusal has to be in front of `run`.
+done: The front is built once, and everything that happens later is a message at the end. A withdrawn tool is still on the model's list, so it's your code that says no.
+@ build 30m | What did the misses cost, and why?
+The bill is up. You have a log with one row for each request, in the order they were sent, and several jobs are mixed together in it:
+
+`{"job": 7, "at": 12.5, "tokens": 23000, "read": 22000, "same_start": True}`
+
+`at` is when it was sent, in minutes. `tokens` is all the input, and `read` is how much of that came from the cache. `same_start` is what your test found: did it start with everything in the job's request before? For a job's first request it's `None`.
+
+Write `report(rows, lasts)`, where `lasts` is how many minutes the cache keeps something. It returns a dict:
+
+- `hit_rate`: `read` as a share of `tokens`, over all rows, to 3 places. With no rows, it's `None`.
+- `dollars`: what the input cost, to 2 places. A million tokens cost $0.20 if they were read and $2.50 if they weren't.
+- `wasted`: a dict with the dollars that each cause cost you, to 2 places. Leave out a cause that never came up.
+- `worst`: the job that wasted the most, or `None` if nothing was wasted.
+
+A request could have read all the `tokens` of the same job's request before it. Whatever it didn't read of those was written again, for $2.30 a million too much. That's the waste, and it has one cause. A job's first request wastes nothing.
+
+- `changed`: the start wasn't the same
+- `expired`: the start was the same, and `lasts` minutes or more have passed since the job's request before
+- `unknown`: neither of those
+```
+def report(rows, lasts):
+-|    return {}  # <- write this part
++|    before, wasted, by_job = {}, {}, {}
++|    for row in rows:
++|        old = before.get(row["job"])
++|        before[row["job"]] = row
++|        if old is None or row["read"] >= old["tokens"]:
++|            continue
++|        if not row["same_start"]:
++|            cause = "changed"
++|        elif row["at"] - old["at"] >= lasts:
++|            cause = "expired"
++|        else:
++|            cause = "unknown"
++|        extra = (old["tokens"] - row["read"]) * 2.30 / 1e6
++|        wasted[cause] = wasted.get(cause, 0) + extra
++|        by_job[row["job"]] = by_job.get(row["job"], 0) + extra
++|
++|    sent = sum(row["tokens"] for row in rows)
++|    read = sum(row["read"] for row in rows)
++|    dollars = (read * 0.20 + (sent - read) * 2.50) / 1e6
++|    return {
++|        "hit_rate": round(read / sent, 3) if sent else None,
++|        "dollars": round(dollars, 2),
++|        "wasted": {w: round(d, 2) for w, d in wasted.items()},
++|        "worst": max(by_job, key=by_job.get, default=None),
++|    }
+//////
+def log(job, gap, steps=40, start=0.0, moved=(), lost=(), lasts=5):
+    """A run of one job. In the steps in "moved" its start has changed, and in "lost" the cache just missed."""
+    rows = []
+    for n in range(steps):
+        tokens = 20_000 + 1_000 * n
+        warm = n > 0 and n not in moved and n not in lost and gap < lasts
+        rows.append({"job": job, "at": start + n * gap, "tokens": tokens, "read": tokens - 1_000 if warm else 0, "same_start": None if n == 0 else n not in moved})
+    return rows
+
+
+def mixed(*logs):
+    return sorted((row for rows in logs for row in rows), key=lambda row: row["at"])
+
+
+def look(rows, lasts=5):
+    got = report(rows, lasts)
+    return tuple(got.get(key, "missing") for key in ("hit_rate", "dollars", "wasted", "worst"))
+
+
+every = range(40)
+check("a healthy run", look(log(1, gap=1)), (0.963, 0.45, {}, None))
+check("the time on line 1", look(log(1, gap=1, moved=every)), (0.0, 3.95, {"changed": 3.5}, 1))
+check("a slow archive", look(log(1, gap=6)), (0.0, 3.95, {"expired": 3.5}, 1))
+check("exactly five minutes is too late", look(log(1, gap=5)), (0.0, 3.95, {"expired": 3.5}, 1))
+check("the same slow run, kept for an hour", look(log(1, gap=6, lasts=60), lasts=60), (0.963, 0.45, {}, None))
+check("a start that changed and a cache that ran out: the change comes first", look(log(1, gap=6, moved=every))[2], {"changed": 3.5})
+check("one new rule in the system prompt, at step 21", look(log(1, gap=1, moved=(20,)))[2:], ({"changed": 0.09}, 1))
+check("the cache lost it, and you did nothing wrong", look(log(1, gap=1, lost=(10, 30)))[2:], ({"unknown": 0.18}, 1))
+
+part = [{"job": 1, "at": 0, "tokens": 400_000, "read": 0, "same_start": None}, {"job": 1, "at": 1, "tokens": 500_000, "read": 100_000, "same_start": False}]
+check("half of the start was still there", look(part), (0.111, 2.02, {"changed": 0.69}, 1))
+
+rows = mixed(log(7, gap=1, start=0.1), log(8, gap=6), log(9, gap=2, start=0.3, moved=(5, 25)))
+check("three jobs, mixed together", look(rows), (0.627, 5.01, {"expired": 3.5, "changed": 0.16}, 8))
+rows = mixed(log("A", gap=1, moved=(30,)), log("B", gap=1, start=0.5, moved=(2, 3)))
+check("two mistakes that cost less than one", look(rows)[3], "A")
+check("a run that has only just begun", look(log(3, gap=1, steps=1)), (0.0, 0.05, {}, None))
+small = [{"job": 1, "at": n, "tokens": 1_000, "read": 0, "same_start": n > 60 if n else None} for n in range(100)]
+check("many small losses add up", look(small), (0.0, 0.25, {"changed": 0.14, "unknown": 0.09}, 1))
+check("no rows at all", look([]), (None, 0, {}, None))
+```
+hint: Keep the last row of each job in a dict, by `job`. For each row, look up the one before it, and work out how many of *its* tokens weren't read. Round only at the end.
+done: "The hit rate is 63%" starts a meeting. "$3.50 because the cache ran out, and all of it in job 8" ends one.
