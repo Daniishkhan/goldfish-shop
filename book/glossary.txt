@@ -96,7 +96,7 @@
 23|state|Everything that a job has found out so far, in one place that every step can read. With it, a job can stop and go on later, and you can see what it knew at any moment.|shared state
 23|lost update|What happens when two workers read the same value, both change it, and both write it back. The second one wipes out what the first one wrote, and there's no error.|lost update,lost updates
 23|update|What one step hands back: only the parts of the state that it changed, and not a whole new copy. Two steps can then change different parts without wiping out each other's work.|partial update,partial updates,state update,state updates
-23|reducer|The rule for joining a new value to the old one in one field of the state: replace it, add to it, or put it on the end of the list. Without one, the last writer wins and the others are lost.|reducer,reducers
+23|reducer|The rule for joining a new value to the old one in one field of the state: replace it, add to it, or put it on the end of the list. Without one, a new value replaces the old one, and two steps that write at once collide.|reducer,reducers
 24|node|One step in a graph: a function that gets the state and hands back what it changed.|graph node,graph nodes
 24|edge|An arrow in a graph that says which step comes after this one.|graph edge,graph edges
 24|conditional edge|An arrow that's chosen while the job is running, by a function that looks at the state. It's how a graph says "if the draft was rejected, go back".|conditional edge,conditional edges
