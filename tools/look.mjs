@@ -28,7 +28,7 @@ const OFF_THE_EDGE = `(() => {
   const name = e => (e.tagName + '.' + (e.className.baseVal ?? e.className)).toLowerCase() + ' "' + e.textContent.trim().replace(/\\s+/g, ' ').slice(0, 40) + '"';
   const inside = e => { for (let p = e.parentElement; p && p != main; p = p.parentElement) if (getComputedStyle(p).overflowX != 'visible') return true; return false; };
   for (const e of main.querySelectorAll('*')) {
-    const box = e.getBoundingClientRect(); if (box.width && box.right > wide + 1 && !inside(e)) off.push(name(e));
+    const box = e.getBoundingClientRect(); if (box.width && (box.right > wide + 1 || box.right < 0) && !inside(e)) off.push(name(e));
     if (e.matches('pre') && e.scrollWidth > e.clientWidth + 1) cut.push(name(e));
   }
   const nameless = [...main.querySelectorAll('input, select, textarea')].filter(e => !e.labels.length && !e.ariaLabel && !e.getAttribute('aria-labelledby')).map(e => (e.closest('.play, .ex, .code')?.dataset.play || 'a program') + ', ' + (e.dataset.k || e.type));

@@ -21,7 +21,7 @@
   button,input{font:inherit;color:inherit} button{cursor:pointer}
   :focus-visible{outline:3px solid var(--orange);outline-offset:3px;border-radius:4px} h1:focus{outline:none}
   code,pre{font-family:var(--mono);font-variant-ligatures:none}
-  .skip{position:absolute;left:-99rem} .skip:focus{left:1rem;top:1rem;z-index:20;background:var(--raised);padding:.6rem 1rem}
+  a.skip{position:absolute;left:-99rem} a.skip:focus{left:1rem;top:1rem;z-index:20;background:var(--raised);padding:.6rem 1rem}
 }
 @layer page{
   .bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:1rem;min-height:3.5rem;padding:0 clamp(.75rem,3vw,2rem);background:var(--page);font:500 1rem/1.2 var(--head)}
