@@ -246,14 +246,15 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 *The LangGraph school. The state is a value, and it's saved after every step.*
 
-### 23. State is a value
-*Updates and reducers.*
-- **Opener:** Two researchers run in parallel, and each adds its findings to `state["notes"]`. Both finish, no error is raised, and half of the findings are gone.
-- **Primitive:** State that nobody changes in place. A step returns an update, and a reducer for each field says how to join it: replace, append, merge by key.
-- **Sum:** Five parallel workers can finish in 120 different orders. If your merge depends on the order, one question has up to 120 different answers.
-- **Exercises:** 1. Pick the reducer that keeps both workers' notes. 2. Find the step that changes the state in place, and see what that does to yesterday's copy. 3. Build `apply(state, update, reducers)`.
-- **Out loud:** Why return an update, and not the new state? What must be true of a reducer if steps run at the same time?
-- **In the wild:** LangGraph writes it as `Annotated[list, add]` on a typed state. `add_messages` is a reducer that merges by id.
+### 23. Hand back the change, not the state
+*Updates, reducers, and a counter that said five of five.*
+- **Opener:** Five readers look into each company that wants a loan, 2,000 companies a night. On a bad night, 301 summaries say "5 of 5 readers finished" and hold the findings of four at most. The slowest is always missing, and there's no error.
+- **Primitive:** State that no step changes. A step hands back an update, and a reducer for each field joins it: replace, add, by key. Three questions for any reducer: the same in any order, the same if an update comes twice, and does it leave its input alone? The hole: findings joined by key and a counter that adds, so a job that runs twice is counted twice. Then a version number, for the same race in a database.
+- **Sum:** Five readers work on each of 2,000 reviews, and a counter says when all five are done. On a bad night one reader in 25 is run twice, and is counted twice. So 15% of the summaries, or 301, say "5 of 5" while the slowest reader is still reading.
+- **Exercises:** 1. Pick the rule that keeps every source, once. 2. Find the bug: a copy that's only one level deep. 3. Fill in `apply(state, update, reducers)`. 4. Fix the pull request from the review. 5. Build the test that tries any reducer in every order, and with every update twice.
+- **Out loud:** Five readers write to one record at the same time: how do you hold what they find? A year later, how do you show what a person knew when they approved?
+- **In the wild:** LangGraph writes it as `Annotated[list, add]` on a typed state, and refuses two writes to a field without a reducer. `add_messages` is a reducer that merges by ID. A step that changes the state in place can change a checkpoint that's being saved. Redux has the same rules, and DynamoDB's docs warn about counters that are repeated.
+- **Paper:** *Conflict-free Replicated Data Types* (Preguiça, Baquero and Shapiro, 2018): an overview of types whose copies end up the same once they've had the same updates. *(Proposed: not in either plan.)*
 
 ### 24. Nodes, edges and cycles
 *A graph runner in 30 lines, and where its limit leads.*
@@ -628,6 +629,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 20 | *The Probabilistic Relevance Framework: BM25 and Beyond* (Robertson and Zaragoza, 2009) | Rare words count for more, and long pages for less. **Proposed** |
 | 21 | *Reciprocal Rank Fusion* (Cormack et al., 2009) | 1 / (k + rank) beats tuning scores against each other |
 | 22 | *Defeating Prompt Injections by Design* (Debenedetti et al., 2025) | Plan before any hostile text is read, and track where each value came from. 77% of tasks solved, against 84% without protection. **Proposed** |
+| 23 | *Conflict-free Replicated Data Types* (Preguiça, Baquero and Shapiro, 2018) | Copies that have had the same updates end up the same, without asking each other. **Proposed** |
 | 25 | *Pregel* (Malewicz et al., 2010) | Super-steps and message passing: the model underneath LangGraph |
 | 36 | *Sagas* (Garcia-Molina and Salem, 1987) | A long job undone in reverse, one explicit step at a time |
 | 39 | *Leases* (Gray and Cheriton, 1989) | Permission that expires by itself. **Proposed** |
@@ -688,7 +690,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 20 | chunking, overlap, inverted index, BM25 |
 | 21 | hybrid search, reciprocal rank fusion, reranker, MRR, NDCG |
 | 22 | prompt injection, permission gate, workspace, sandbox, audit log |
-| 23 | update, reducer |
+| 23 | state, lost update, update, reducer |
 | 24 | node, edge, conditional edge, cycle, recursion limit |
 | 25 | super-step, fan-out, fan-in |
 | 26 | checkpoint, thread, checkpointer |

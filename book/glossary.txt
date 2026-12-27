@@ -93,6 +93,8 @@
 22|workspace|The one folder that an agent may read and change. Whatever it does wrong, it does in there.|workspace,workspaces
 22|sandbox|A closed-off place to run code that you don't trust, without your files, your passwords or the network. If the code turns out to be harmful, the harm stays inside.|sandbox,sandboxes
 22|audit log|A list of who did what, when, and who allowed it, that can be added to and not changed. When an auditor asks who approved a refund, it has the answer.|audit log,audit logs
+23|state|Everything that a job has found out so far, in one place that every step can read. With it, a job can stop and go on later, and you can see what it knew at any moment.|shared state
+23|lost update|What happens when two workers read the same value, both change it, and both write it back. The second one wipes out what the first one wrote, and there's no error.|lost update,lost updates
 23|update|What one step hands back: only the parts of the state that it changed, and not a whole new copy. Two steps can then change different parts without wiping out each other's work.|partial update,partial updates,state update,state updates
 23|reducer|The rule for joining a new value to the old one in one field of the state: replace it, add to it, or put it on the end of the list. Without one, the last writer wins and the others are lost.|reducer,reducers
 24|node|One step in a graph: a function that gets the state and hands back what it changed.|graph node,graph nodes

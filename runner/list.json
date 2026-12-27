@@ -1260,6 +1260,66 @@
     "made": "8660ffa8fd7c44ab"
   },
   {
+    "id": "23.1",
+    "chapter": "23. Hand back the change, not the state",
+    "title": "The rule that loses nothing",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/23_hand_back_the_change_not_the_state/1_the_rule_that_loses_nothing.py",
+    "solution": "solutions/23_hand_back_the_change_not_the_state/1_the_rule_that_loses_nothing.py",
+    "hint": "Look at the news in what's printed. Which rule puts a repeat in the same place as the first one, and leaves the other sources alone?",
+    "done": "The key says which piece of work it is, so a repeat lands in the same place. And `owners` is there with an empty list: that reader looked, and found nothing.",
+    "made": "d2dffbdcad95d96f"
+  },
+  {
+    "id": "23.2",
+    "chapter": "23. Hand back the change, not the state",
+    "title": "The officer who knew too much",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/23_hand_back_the_change_not_the_state/2_the_officer_who_knew_too_much.py",
+    "solution": "solutions/23_hand_back_the_change_not_the_state/2_the_officer_who_knew_too_much.py",
+    "hint": "`dict(state)` copies one level. How many dicts do you go through before you get to the page? Each of those has to be a new one.",
+    "done": "A copy is only as deep as you make it. Every dict on the way down to the change has to be new, and everything beside that way can be shared.",
+    "made": "0b76b5f9b3972c65"
+  },
+  {
+    "id": "23.3",
+    "chapter": "23. Hand back the change, not the state",
+    "title": "Write apply",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/23_hand_back_the_change_not_the_state/3_write_apply.py",
+    "solution": "solutions/23_hand_back_the_change_not_the_state/3_write_apply.py",
+    "hint": "Copy the state first, and then go through the update. For each field ask two things: is it in the state, and is there a rule for it? Ask with `in`, because an old value can be 0 or None.",
+    "done": "Ten lines, and that's the middle of LangGraph too. The error for a field that doesn't exist is yours: LangGraph drops such a field and says nothing.",
+    "made": "58061199bc54187f"
+  },
+  {
+    "id": "23.4",
+    "chapter": "23. Hand back the change, not the state",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/23_hand_back_the_change_not_the_state/4_fix_the_pull_request.py",
+    "solution": "solutions/23_hand_back_the_change_not_the_state/4_fix_the_pull_request.py",
+    "hint": "Start with the shape: four dicts in `new_review`. Then `read` returns one small dict for each field, and `apply` is one line for all of them. After that, `ready` only has to look at who's in `findings`.",
+    "done": "It got shorter. When every field is joined by key, there's nothing left to count, nothing to overwrite, and it doesn't matter who finishes first.",
+    "made": "06b8d5acb0b40008"
+  },
+  {
+    "id": "23.5",
+    "chapter": "23. Hand back the change, not the state",
+    "title": "A test for any reducer",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/23_hand_back_the_change_not_the_state/5_a_test_for_any_reducer.py",
+    "solution": "solutions/23_hand_back_the_change_not_the_state/5_a_test_for_any_reducer.py",
+    "hint": "Write `total(some)` first, which joins a list of updates and returns the result. Copy with `copy.deepcopy` before each call, and compare afterwards. Then \"order\" is `total` over all `itertools.permutations`, and \"twice\" is `total([*updates, u])` for each `u`.",
+    "done": "Run this over every field in your state, with a few real updates. It takes a second, and it would have found the counter that said five.",
+    "made": "04dfd6d88d79824d"
+  },
+  {
     "id": "24.1",
     "chapter": "24. Nodes, edges and cycles",
     "title": "How many drafts?",

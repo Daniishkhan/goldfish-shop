@@ -1,0 +1,400 @@
+@ number 5m | The rule that loses nothing
+Four rules for joining a source's findings to the ones that are already there. The updates arrive in any order, and on a bad night one of them comes twice.
+
+Set `JOIN` to the rule with which all five sources end up in the state, once each.
+```
+def replace(old, new):
+    return new
+
+
+def append(old, new):
+    both = {**old, **new}
+    return {s: old.get(s, []) + new.get(s, []) for s in both}
+
+
+def by_key(old, new):
+    return {**old, **new}
+
+
+def fullest(old, new):
+    return new if len(new) >= len(old) else old
+
+
+-|JOIN = append  # <- change this one
++|JOIN = by_key  # <- change this one
+
+arrived = [
+    {"accounts": ["owes $41 million"]}, {"owners": []},
+    {"news": ["sued in March"]}, {"news": ["sued in March"]},
+    {"contracts": ["rent is late"]}, {"court": ["case 17"]},
+]
+findings = {}
+for update in arrived:
+    findings = JOIN(findings, update)
+for source, found in findings.items():
+    print(f"{source}: {found}")
+//////
+from itertools import permutations
+
+right = {"accounts": ["owes $41 million"], "owners": [], "news": ["sued in March"], "contracts": ["rent is late"], "court": ["case 17"]}
+check("the sources that are in the state", sorted(findings), sorted(right))
+check("what the news says", findings.get("news"), ["sued in March"])
+ends = []
+for order in permutations(arrived):
+    end = {}
+    for update in order:
+        end = JOIN(end, update)
+    if end != right:
+        ends.append(end)
+check("orders that end in something else, out of 720", len(ends), 0)
+```
+hint: Look at the news in what's printed. Which rule puts a repeat in the same place as the first one, and leaves the other sources alone?
+done: The key says which piece of work it is, so a repeat lands in the same place. And `owners` is there with an empty list: that reader looked, and found nothing.
+@ bug 10m | The officer who knew too much
+`add_finding` makes a copy of the state before it changes anything, and still the copy that was kept at two o'clock gets findings from five past two.
+
+Fix it, so that it returns a new state with the finding in it, and the old one stays exactly as it was. That goes for a source that's already in there, too.
+```
+def add_finding(state, source, page, text):
+    new = dict(state)
+-|    new["findings"].setdefault(source, {})[page] = text
++|    pages = {**state["findings"].get(source, {}), page: text}
++|    new["findings"] = {**state["findings"], source: pages}
+    return new
+
+
+two = {"company": 4471,
+       "findings": {"court": {"case 17": "nothing"}}}
+five_past = add_finding(two, "news", "page 3", "sued in March")
+print("at 14:00:", two["findings"])
+print("at 14:05:", five_past["findings"])
+//////
+two = {"company": 4471, "findings": {"court": {"case 17": "nothing"}}}
+later = add_finding(two, "news", "page 3", "sued in March")
+check("a new source: the new state has it", later, {"company": 4471, "findings": {"court": {"case 17": "nothing"}, "news": {"page 3": "sued in March"}}})
+check("and the old one doesn't", two, {"company": 4471, "findings": {"court": {"case 17": "nothing"}}})
+last = add_finding(later, "court", "case 22", "fined")
+check("one more page from the court: the new state has both", last["findings"]["court"], {"case 17": "nothing", "case 22": "fined"})
+check("and the news is still there", last["findings"].get("news"), {"page 3": "sued in March"})
+check("the state before it has one", later["findings"]["court"], {"case 17": "nothing"})
+check("and so has the one at two o'clock", two["findings"], {"court": {"case 17": "nothing"}})
+again = add_finding(last, "court", "case 17", "settled")
+check("the same page again: the new text", again["findings"]["court"]["case 17"], "settled")
+check("and the old state has the old text", last["findings"]["court"]["case 17"], "nothing")
+```
+hint: `dict(state)` copies one level. How many dicts do you go through before you get to the page? Each of those has to be a new one.
+done: A copy is only as deep as you make it. Every dict on the way down to the change has to be new, and everything beside that way can be shared.
+@ fill 20m | Write apply
+The function that this chapter is built on. `reducers` has a rule for some of the fields, and each rule is called as `rule(old, new)`.
+
+`apply(state, update, reducers)` returns a new state:
+
+- A field with a rule gets what the rule makes of the old value and the new one.
+- A field without a rule gets the new value in place of the old one.
+- If there's a rule for a field, and the state doesn't have that field yet, the new value goes in as it is.
+- A field that's in neither the state nor `reducers` is a spelling mistake. Raise a `KeyError` with its name.
+
+Neither the state nor the update may change, and what you return is always a new dict.
+```
+def apply(state, update, reducers):
+-|    return state  # <- write this part
++|    new = dict(state)
++|    for field, value in update.items():
++|        if field in state and field in reducers:
++|            new[field] = reducers[field](state[field], value)
++|        elif field in state or field in reducers:
++|            new[field] = value
++|        else:
++|            raise KeyError(field)
++|    return new
+//////
+def add(old, new):
+    return old + new
+
+
+def by_key(old, new):
+    return {**old, **new}
+
+
+def first(old, new):
+    return old
+
+
+def raises(*values):
+    try:
+        apply(*values)
+    except KeyError as error:
+        return f"KeyError {error}"
+    return "no error"
+
+
+rules = {"findings": by_key, "calls": add, "notes": add, "opened": first}
+state = {"company": 4471, "status": "reading", "findings": {"news": 1}, "calls": 0, "notes": ["a"], "opened": None}
+kept = {**state, "findings": {"news": 1}, "notes": ["a"]}
+new = apply(state, {"findings": {"court": 2}, "calls": 3, "notes": ["b"], "status": "done"}, rules)
+check("each field by its own rule", new, {"company": 4471, "status": "done", "findings": {"news": 1, "court": 2}, "calls": 3, "notes": ["a", "b"], "opened": None})
+check("the old state is as it was", state, kept)
+check("the old value goes first", apply({"notes": ["a"]}, {"notes": ["b"]}, rules)["notes"], ["a", "b"])
+check("a rule also counts when the old value is None", apply(state, {"opened": "noon"}, rules)["opened"], None)
+check("or 0", apply({"calls": 0}, {"calls": 0}, {"calls": lambda old, new: old + new + 1})["calls"], 1)
+check("a field without a rule can become None", apply(state, {"status": None}, rules)["status"], None)
+check("the first value of a field that has a rule", apply({}, {"calls": 3}, rules), {"calls": 3})
+check("a field that doesn't exist", raises(state, {"finding": {"court": 2}}, rules), "KeyError 'finding'")
+update = {"calls": 1, "finding": 2}
+raises(state, update, rules)
+check("and after that the old state is still as it was", state, kept)
+check("and so is the update", update, {"calls": 1, "finding": 2})
+empty = apply(state, {}, rules)
+check("nothing new: it's equal", empty, state)
+check("but it's another dict", empty is state, False)
+```
+hint: Copy the state first, and then go through the update. For each field ask two things: is it in the state, and is there a rule for it? Ask with `in`, because an old value can be 0 or None.
+done: Ten lines, and that's the middle of LangGraph too. The error for a field that doesn't exist is yours: LangGraph drops such a field and says nothing.
+@ bug 30m | Fix the pull request
+This is the record from "Read this code". The checks below run its readers in every order, run some of them twice, and give all of them the state from *before* any had finished, as a queue would.
+
+Give the state this shape, so that a repeat lands in the same place:
+
+- `findings`: for each source that has answered, what `model.read` gave as `findings`
+- `debt`: for each source that has answered, its number, or `None` if it didn't say
+- `cents`: for each call's `id`, what it cost
+- `failed`: for each source that failed, the error as text
+
+`read` returns only an update, and changes nothing. `ready` is true when every source in `SOURCES` has answered, and only then: a failed one hasn't. `debt` returns the number from the most trusted source that has one, or `None`. `finished` isn't needed any more.
+```
+# the most trusted source first
+SOURCES = ["accounts", "contracts", "court",
+           "owners", "news"]
+
+
+def new_review(company):
+-|    return {"company": company, "findings": [],
+-|            "debt": None, "cents": 0, "finished": 0}
++|    return {"company": company, "findings": {},
++|            "debt": {}, "cents": {}, "failed": {}}
+
+
+def read(state, source, documents, model):
+    """One reader. It returns what it has changed."""
+    try:
+        answer = model.read(source, documents)
+    except Exception as error:
+        print("failed:", source, error)
+-|        return {"finished": 1}
+-|    findings = state["findings"]
+-|    findings += answer["findings"]
+-|    update = {"findings": findings, "finished": 1,
+-|              "cents": answer["cents"]}
+-|    if answer["debt"]:
+-|        update["debt"] = answer["debt"]
+-|    return update
++|        return {"failed": {source: str(error)}}
++|    return {"findings": {source: answer["findings"]},
++|            "debt": {source: answer["debt"]},
++|            "cents": {answer["id"]: answer["cents"]}}
+
+
+def apply(state, update):
+    new = dict(state)
+    for field, value in update.items():
+-|        if field in ("cents", "finished"):
+-|            new[field] = state[field] + value
+-|        else:
+-|            new[field] = value
++|        new[field] = {**state[field], **value}
+    return new
+
+
+def ready(state):
+    """May the summary be written?"""
+-|    return state["finished"] >= len(SOURCES)
++|    return all(s in state["findings"] for s in SOURCES)
+
+
+def debt(state):
+    """The number at the top of the summary."""
+-|    return state["debt"]
++|    for source in SOURCES:
++|        if state["debt"].get(source) is not None:
++|            return state["debt"][source]
++|    return None
+//////
+import copy
+from itertools import permutations
+
+
+class Model:
+    """Gives each source its answer, and a new ID for each call."""
+
+    def __init__(self, debts, down=()):
+        self.debts, self.down, self.calls = debts, set(down), 0
+
+    def read(self, source, documents):
+        self.calls += 1
+        if source in self.down:
+            raise ConnectionError("the provider is down")
+        found = [] if source == "owners" else [f"{source}: something"]
+        return {"id": f"call-{self.calls}", "findings": found, "debt": self.debts.get(source), "cents": 9}
+
+
+def tried(work):
+    """What it gives, or the error that it ends in."""
+    try:
+        return work()
+    except Exception as error:
+        return f"{type(error).__name__}: {error}"
+
+
+def run(state, sources, model):
+    """All of them start from the same state, and their updates come in one after another."""
+    updates = [read(copy.deepcopy(state), s, ["page 1"], model) for s in sources]
+    for update in updates:
+        state = apply(state, update)
+    return state
+
+
+BANK = {"accounts": 41, "contracts": 44, "news": 14}
+ALL = {s: [] if s == "owners" else [f"{s}: something"] for s in SOURCES}
+
+state = tried(lambda: run(new_review(4471), SOURCES, Model(BANK)))
+check("a quiet night: it's ready", tried(lambda: ready(state)), True)
+check("the findings", tried(lambda: state["findings"]), ALL)
+check("the debt", tried(lambda: debt(state)), 41)
+check("the cost of each call", tried(lambda: state["cents"]), {f"call-{n}": 9 for n in range(1, 6)})
+check("the company is still", tried(lambda: state["company"]), 4471)
+
+ends = [tried(lambda: (lambda s: (s["findings"] == ALL, ready(s), debt(s)))(run(new_review(4471), order, Model(BANK)))) for order in permutations(SOURCES)]
+check("orders that end in something else, out of 120", sum(end != (True, True, 41) for end in ends), 0)
+
+before = tried(lambda: run(new_review(4471), ["accounts"], Model(BANK)))
+kept = copy.deepcopy(before)
+update = tried(lambda: read(before, "court", ["page 1"], Model(BANK)))
+check("reading changes nothing: the state is as it was", before == kept, True)
+sent = copy.deepcopy(update)
+after = tried(lambda: apply(before, update))
+check("joining changes nothing: the old state is as it was", before == kept, True)
+check("and so is the update", update == sent, True)
+check("but the new state has both", tried(lambda: sorted(after["findings"])), ["accounts", "court"])
+
+waiting = []
+for slow in SOURCES:
+    others = [s for s in SOURCES if s != slow]
+    for twice in others:
+        state = tried(lambda: run(new_review(4471), [*others, twice], Model(BANK)))
+        if tried(lambda: ready(state)) is not False:
+            waiting.append(slow)
+check("one ran twice, one is still reading: summaries that go out too early", len(waiting), 0)
+
+model = Model(BANK)
+state = tried(lambda: run(new_review(4471), [*SOURCES, "news"], model))
+check("the news ran twice: its findings are there once", tried(lambda: state["findings"]), ALL)
+check("and both calls were paid for", tried(lambda: sum(state["cents"].values())), 54)
+one = tried(lambda: read(new_review(4471), "news", ["page 1"], Model(BANK)))
+state = tried(lambda: apply(apply(new_review(4471), one), one))
+check("one update arrives twice: it was paid for once", tried(lambda: sum(state["cents"].values())), 9)
+
+state = tried(lambda: run(new_review(4471), SOURCES, Model(BANK, down=["court"])))
+check("the court reader failed: it isn't ready", tried(lambda: ready(state)), False)
+check("and the state says why", tried(lambda: state["failed"]), {"court": "the provider is down"})
+state = tried(lambda: run(state, ["court"], Model(BANK)))
+check("the court was read after all: now it's ready", tried(lambda: ready(state)), True)
+
+state = tried(lambda: run(new_review(4471), SOURCES, Model({"accounts": 0, "news": 14})))
+check("the accounts say that it owes nothing", tried(lambda: debt(state)), 0)
+state = tried(lambda: run(new_review(4471), SOURCES, Model({"news": 14, "court": 30})))
+check("only the court and the news have a number", tried(lambda: debt(state)), 30)
+state = tried(lambda: run(new_review(4471), SOURCES, Model({})))
+check("no source has one", tried(lambda: debt(state)), None)
+check("nothing has been read yet", tried(lambda: (ready(new_review(1)), debt(new_review(1)))), (False, None))
+```
+hint: Start with the shape: four dicts in `new_review`. Then `read` returns one small dict for each field, and `apply` is one line for all of them. After that, `ready` only has to look at who's in `findings`.
+done: It got shorter. When every field is joined by key, there's nothing left to count, nothing to overwrite, and it doesn't matter who finishes first.
+@ build 30m | A test for any reducer
+Write the test that would have found the hole. `faults(join, start, updates)` tries a rule and returns a list with what's wrong with it, in this order:
+
+- `"changes"`, if a call to `join(old, new)` changes `old` or `new`
+- `"order"`, if there's an order of `updates` that ends in another result than the order they're given in
+- `"twice"`, if one of the updates, joined once more at the very end, changes the result
+
+Joining `updates` means starting with `start` and joining them one by one. A rule that passes everything gives an empty list. A rule that changes what it's given can spoil your next try, so give each try values of its own. `start` and `updates` have to be the same when you're done.
+```
+def faults(join, start, updates):
+-|    return []  # <- write this part
++|    from copy import deepcopy
++|    from itertools import permutations
++|    changed = False
++|
++|    def total(some):
++|        nonlocal changed
++|        value = deepcopy(start)
++|        for update in deepcopy(list(some)):
++|            before = deepcopy((value, update))
++|            result = join(value, update)
++|            if (value, update) != before:
++|                changed = True
++|            value = deepcopy(result)
++|        return value
++|
++|    right = total(updates)
++|    order = any(total(o) != right
++|                for o in permutations(updates))
++|    twice = any(total([*updates, u]) != right
++|                for u in updates)
++|    found = {"changes": changed,
++|             "order": order, "twice": twice}
++|    return [name for name, wrong in found.items() if wrong]
+//////
+def add(old, new):
+    return old + new
+
+
+def grow(old, new):
+    old += new
+    return old
+
+
+def by_key(old, new):
+    return {**old, **new}
+
+
+def keep_first(old, new):
+    return {**new, **old}
+
+
+def into_old(old, new):
+    old.update(new)
+    return old
+
+
+def into_new(old, new):
+    for key in old:
+        new.setdefault(key, old[key])
+    return new
+
+
+def deep(old, new):
+    old["seen"].update(new["seen"])
+    return old
+
+
+three = [{"news": 14}, {"court": 0}, {"owners": 7}]
+check("adding numbers", faults(add, 0, [1, 1, 1]), ["twice"])
+check("the highest number", faults(max, 0, [41, 14, 44]), [])
+check("replace", faults(lambda old, new: new, None, [41, 14, 44]), ["order", "twice"])
+check("adding lists", faults(add, [], [["a"], ["b"], ["c"]]), ["order", "twice"])
+check("adding lists that read the same backwards", faults(add, [], [["a"], ["b"], ["a"]]), ["order", "twice"])
+check("+= on a list", faults(grow, [], [["a"], ["b"]]), ["changes", "order", "twice"])
+check("by key", faults(by_key, {}, three), [])
+check("by key, and two writers use the same one", faults(by_key, {}, [{"debt": 41}, {"debt": 14}]), ["order", "twice"])
+check("two writers use the same key, between others", faults(by_key, {}, [{"news": 1}, {"debt": 41}, {"debt": 14}, {"court": 0}]), ["order", "twice"])
+check("the first one stays", faults(keep_first, {}, [{"debt": 41}, {"debt": 14}]), ["order"])
+check("update() on the old value", faults(into_old, {}, three), ["changes"])
+check("a rule that changes the new value", faults(into_new, {"a": 1}, three), ["changes"])
+start, updates = {"seen": {"a": 1}}, [{"seen": {"b": 2}}, {"seen": {"c": 3}}]
+check("a change one level down", faults(deep, start, updates), ["changes"])
+check("start is as it was", start, {"seen": {"a": 1}})
+check("and so are the updates", updates, [{"seen": {"b": 2}}, {"seen": {"c": 3}}])
+check("a single update, by replacing", faults(lambda old, new: new, None, [41]), [])
+```
+hint: Write `total(some)` first, which joins a list of updates and returns the result. Copy with `copy.deepcopy` before each call, and compare afterwards. Then "order" is `total` over all `itertools.permutations`, and "twice" is `total([*updates, u])` for each `u`.
+done: Run this over every field in your state, with a few real updates. It takes a second, and it would have found the counter that said five.
