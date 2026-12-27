@@ -335,14 +335,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Out loud:** What makes a workflow non-deterministic? Where does a model call go, and why?
 - **In the wild:** `workflow.now()` and `workflow.random()`, and a sandbox in Temporal's Python SDK that refuses the obvious mistakes.
 
-### 32. Charged twice
+### 32. A timeout isn't a no
 *Retries, backoff, idempotency and at-least-once.*
-- **Opener:** The payment API times out. Your code retries, as it should. The first request had worked, and only the response was lost, so the customer has paid twice.
-- **Primitive:** Three failures that look alike from your side: never arrived, failed, worked and the response was lost. Retry with growing waits and jitter. An idempotency key for each intention, so that a repeat is recognised. Errors that aren't worth a second try.
-- **Sum:** One response in 100 is lost on the way back. At 10,000 payments a day, retrying without an idempotency key charges 100 people twice.
-- **Exercises:** 1. Change the backoff so that it gives up within a minute. 2. Find the bug: a new key is made for every try. 3. Build a payment endpoint that charges once per key, however often it's asked.
-- **Out loud:** Is exactly-once possible? The other side doesn't take an idempotency key: what now?
-- **In the wild:** Temporal retries activities for ever by default: after 1 second, then 2, then 4, up to 100. Model calls want a limit on that.
+- **Opener:** An agent pays 1,500 customers for lost parcels on the last Friday of the month. Every retry carries the same idempotency key, and the payment API honours it. By Monday, each customer has been paid three times.
+- **Primitive:** Three failures that look alike from your side: never arrived, failed, worked and the response was lost. A key that's written down before the money moves, and made from the thing that should happen once. Growing waits with jitter, and errors that aren't worth a second try. The hole: a payment and the bookkeeping in one step, an engine that retries for ever, and an API that forgets a key after a day. So stop before they forget, put one thing that can't be undone in each step, and treat "unknown" as a result.
+- **Sum:** The books are closed for 63 hours, the payment API remembers a key for 24, and the engine never stops trying. So each of 1,500 customers is paid 3 times. At $240 each, that's $1,080,000 where $360,000 was owed.
+- **Exercises:** 1. Change the number of tries, so that they outlast a night and end before the key is forgotten. 2. Find the bug: a new key is made for every try. 3. Fill in the function that says how long to wait, and when to stop. 4. Fix the pull request that pays and keeps the books in one step. 5. Build a payment endpoint that charges once per key, however often it's asked. 6. Build the morning check that compares what was approved, sent and booked.
+- **Out loud:** Our agent pays 10,000 claims a day, and the payment API sometimes times out: how do you make sure that no customer is paid twice? The other side doesn't take an idempotency key: what now?
+- **In the wild:** Temporal retries activities for ever by default: after 1 second, then 2, then 4, up to 100. LangGraph's `RetryPolicy` and Claude's SDK stop after three tries. Stripe keeps a key for at least 24 hours, Adyen for 7 to 14 days.
 
 ### 33. Four kinds of timeout
 *Timeouts, heartbeats and cancellation.*

@@ -1812,6 +1812,78 @@
     "made": "e041293e867ca2ef"
   },
   {
+    "id": "32.1",
+    "chapter": "32. A timeout isn't a no",
+    "title": "How many tries is a night?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/32_a_timeout_isnt_a_no/1_how_many_tries_is_a_night.py",
+    "solution": "solutions/32_a_timeout_isnt_a_no/1_how_many_tries_is_a_night.py",
+    "hint": "The first 12 waits add up to little more than an hour. After that, each try adds a whole one.",
+    "done": "A number of tries doesn't tell you when you'll stop. Twelve looks like plenty, and it's over in about half an hour. So a limit on the time is easier to get right than a limit on the tries.",
+    "made": "32bbd91f1e3f9952"
+  },
+  {
+    "id": "32.2",
+    "chapter": "32. A timeout isn't a no",
+    "title": "The key that changed",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/32_a_timeout_isnt_a_no/2_the_key_that_changed.py",
+    "solution": "solutions/32_a_timeout_isnt_a_no/2_the_key_that_changed.py",
+    "hint": "Which fields say what the payment is for? The email, the account and the amount can each be the same for two payments, or different for one.",
+    "done": "Make the key from the thing that should happen once. Then it's the same for every try, every worker and every email, and it's still there after a crash, because it never had to be saved.",
+    "made": "faca820b10377b5e"
+  },
+  {
+    "id": "32.3",
+    "chapter": "32. A timeout isn't a no",
+    "title": "Again, and when?",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/32_a_timeout_isnt_a_no/3_again_and_when.py",
+    "solution": "solutions/32_a_timeout_isnt_a_no/3_again_and_when.py",
+    "hint": "Deal with `Refused` first. Then work out your own wait with its jitter, add what `Busy` asks for, and look at the limit last, when you know the whole wait.",
+    "done": "Four small decisions: is it a no, how long, not all at once, and is there still time? Most retry code that goes wrong has left one of them out.",
+    "made": "097cb53c605fadfa"
+  },
+  {
+    "id": "32.4",
+    "chapter": "32. A timeout isn't a no",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/32_a_timeout_isnt_a_no/4_fix_the_pull_request.py",
+    "solution": "solutions/32_a_timeout_isnt_a_no/4_fix_the_pull_request.py",
+    "hint": "Make three steps of it: read, pay, book. Between the first two, compare the amount with what was declared. Then give the first two a limit in hours, and catch `StepFailed` around each of them.",
+    "done": "One thing that can't be undone to a step, a key made from the parcel, and an end that comes before the key is forgotten. And \"unknown\" is a result with a name of its own, because \"not paid\" would have been a guess.",
+    "made": "815fac3df67ca49c"
+  },
+  {
+    "id": "32.5",
+    "chapter": "32. A timeout isn't a no",
+    "title": "The other end of the key",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/32_a_timeout_isnt_a_no/5_the_other_end_of_the_key.py",
+    "solution": "solutions/32_a_timeout_isnt_a_no/5_the_other_end_of_the_key.py",
+    "hint": "Start with one `INSERT … ON CONFLICT (key) DO NOTHING`. Its `rowcount` is 1 if the key was new and 0 if it wasn't. Only the request that gets a 1 may call `send`.",
+    "done": "Write the key down first, in one query, and only the one that wrote it may send. A row that stays at `started` is the honest answer to a crash: you don't know yet, so you don't send.",
+    "made": "7b099c5f3cb75747"
+  },
+  {
+    "id": "32.6",
+    "chapter": "32. A timeout isn't a no",
+    "title": "The morning check",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/32_a_timeout_isnt_a_no/6_the_morning_check.py",
+    "solution": "solutions/32_a_timeout_isnt_a_no/6_the_morning_check.py",
+    "hint": "Add up what each approved parcel got, starting from 0 for all of them, and subtract what it was owed. For the IDs, make two sets and subtract one from the other, in both directions.",
+    "done": "On Saturday morning every customer had the right amount, and one line still said that something was wrong: 1,500 payments that weren't in the books. You had until six in the evening to act on it.",
+    "made": "a5d6077271dfa519"
+  },
+  {
     "id": "33.1",
     "chapter": "33. Four kinds of timeout",
     "title": "The last moment to begin",

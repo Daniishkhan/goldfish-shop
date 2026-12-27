@@ -1,0 +1,623 @@
+@ number 5m | How many tries is a night?
+The bank's system goes down for maintenance, and that can take ten hours. Your payments have to outlast it. But the bank only remembers a key for 24 hours, so no try may go out later than 23 hours after the first.
+
+The waits double from one second and stop growing at an hour. Set `TRIES` so that the last try falls between those two limits.
+```
+-|TRIES = 12  # <- change this number
++|TRIES = 30  # <- change this number
+
+
+def wait_before_retry(n: int) -> int:
+    return min(3600, 2 ** (n - 1))  # seconds
+
+
+waits = [wait_before_retry(n) for n in range(1, TRIES)]
+print("the first waits, in seconds:", waits[:6])
+print(f"{TRIES} tries take {sum(waits) / 3600:.1f} hours")
+//////
+hours = sum(wait_before_retry(n) for n in range(1, TRIES)) / 3600
+check("the last try comes after the maintenance", hours >= 10, True)
+check("and before the bank forgets the key", hours <= 23, True)
+```
+hint: The first 12 waits add up to little more than an hour. After that, each try adds a whole one.
+done: A number of tries doesn't tell you when you'll stop. Twelve looks like plenty, and it's over in about half an hour. So a limit on the time is easier to get right than a limit on the tries.
+@ bug 10m | The key that changed
+This function tries a payment five times, with a key, and customers are still paid twice. Change the key so that it stands for the thing that you mean to pay.
+
+A claim looks like this: `{"email_id": 9001, "parcel": "PX-7731", "decision": 1, "account": "ACC-52", "amount": 240}`. A customer may write several emails about one parcel. `decision` is 1 for the first decision about a parcel. If a person corrects it later, that's decision 2, and the difference is a new payment.
+
+The worker can die at any moment, and another one starts again with the same claim and an empty memory.
+```
+-|import uuid
+-|
+-|
+class Unknown(Exception):
+    """We asked five times, and we don't know if it was paid."""
+
+
+def pay_claim(api, claim):
++|    key = f"lost-parcel:{claim['parcel']}:{claim['decision']}"
+    account, amount = claim["account"], claim["amount"]
+    for attempt in range(5):
+-|        key = str(uuid.uuid4())  # <- change this
+        try:
+            return api.pay(key, account, amount)
+        except TimeoutError:
+            continue
+    raise Unknown(claim["parcel"])
+//////
+class Died(BaseException):
+    """The worker's process is gone."""
+
+
+class API:
+    """It pays once for each key. `faults` says what goes wrong with each request."""
+
+    def __init__(self, *faults):
+        self.faults, self.seen, self.sent, self.keys = list(faults), {}, [], []
+
+    def pay(self, key, account, amount):
+        self.keys.append(key)
+        fault = self.faults.pop(0) if self.faults else None
+        if fault == "lost on the way":
+            raise TimeoutError
+        if key not in self.seen:
+            self.sent.append((account, amount))
+            self.seen[key] = f"payment {len(self.sent)}"
+        if fault == "answer lost":
+            raise TimeoutError
+        if fault == "worker dies":
+            raise Died
+        return self.seen[key]
+
+
+def hash(_, count=iter(range(10**6))):
+    """In every new process, Python's own hash() gives the same words another number. So this one does too."""
+    return next(count)
+
+
+def new_worker():
+    """What the last one had in memory is gone."""
+    for name, thing in list(globals().items()):
+        if isinstance(thing, (dict, set, list)) and not name.startswith("__") and name != "tried":
+            thing.clear()
+
+
+def claim(email_id=9001, parcel="PX-7731", decision=1, account="ACC-52", amount=240):
+    return {"email_id": email_id, "parcel": parcel, "decision": decision, "account": account, "amount": amount}
+
+
+def payments(api, *claims):
+    for one in claims:
+        try:
+            pay_claim(api, one)
+        except (Died, Unknown):
+            new_worker()
+            pay_claim(api, dict(one))
+        new_worker()
+    return len(api.sent)
+
+
+api = API("lost on the way")
+check("the request got lost: payments", payments(api, claim()), 1)
+api = API("answer lost", "answer lost")
+check("the answer got lost, twice: payments", payments(api, claim()), 1)
+check("and every try had the same key", len(set(api.keys)), 1)
+check("the worker died after paying: payments", payments(API("worker dies"), claim()), 1)
+check("five answers lost, and the claim comes back later: payments", payments(API(*["answer lost"] * 5), claim()), 1)
+check("two emails about one parcel: payments", payments(API(), claim(9001), claim(9002)), 1)
+check("two parcels of one customer, worth the same: payments", payments(API(), claim(), claim(9001, "PX-7732")), 2)
+check("a second decision, for the same amount: payments", payments(API(), claim(), claim(9001, decision=2)), 2)
+check("PX-1 with decision 11, and PX-11 with decision 1: payments", payments(API(), claim(parcel="PX-1", decision=11), claim(parcel="PX-11", decision=1)), 2)
+tried = API(*["lost on the way"] * 9)
+try:
+    pay_claim(tried, claim())
+except Unknown:
+    pass
+check("it still gives up after five tries", len(tried.keys), 5)
+```
+hint: Which fields say what the payment is for? The email, the account and the amount can each be the same for two payments, or different for one.
+done: Make the key from the thing that should happen once. Then it's the same for every try, every worker and every email, and it's still there after a crash, because it never had to be saved.
+@ fill 15m | Again, and when?
+Write the function that decides what happens after the `n`th failed try. It returns how many seconds to wait, or `None` if there shouldn't be another try.
+
+- `Refused` is a no. It returns `None`.
+- For everything else, the wait starts at 1 second after the first failed try, doubles each time, and never gets above 100. Then jitter takes it down to somewhere between half of that and all of it: `dice()` gives a number from 0 to 1, where 0 means half and 1 means all.
+- `Busy` may carry a `wait`, which is how many seconds the other side wants you to stay away. All the other callers were told the same number, so wait that long *and* add your own wait on top. If there was no number, `error.wait` is `None`.
+- `waited` is how many seconds have passed since the first try. If the next try would come more than 20 hours after the first, it returns `None`.
+```
+LIMIT = 20 * 3600
+
+
+class Refused(Exception):
+    """The answer is no: the account is closed, for example."""
+
+
+class Busy(Exception):
+    def __init__(self, wait=None):
+        self.wait = wait
+
+
+def next_wait(error, n, waited, dice):
+-|    return 1  # <- write this part
++|    if isinstance(error, Refused):
++|        return None
++|    wait = min(100, 2 ** (n - 1)) * (0.5 + dice() / 2)
++|    if isinstance(error, Busy) and error.wait is not None:
++|        wait += error.wait
++|    return None if waited + wait > LIMIT else wait
+//////
+def most():
+    return 1.0
+
+
+def least():
+    return 0.0
+
+
+def middle():
+    return 0.5
+
+
+late = TimeoutError()
+check("a no", next_wait(Refused(), 1, 0, most), None)
+check("the longest waits", [next_wait(late, n, 0, most) for n in range(1, 10)], [1, 2, 4, 8, 16, 32, 64, 100, 100])
+check("the shortest waits", [next_wait(late, n, 0, least) for n in range(1, 10)], [0.5, 1, 2, 4, 8, 16, 32, 50, 50])
+check("in the middle", next_wait(late, 3, 0, middle), 3)
+check("an error that's new to you", next_wait(RuntimeError(), 2, 0, most), 2)
+check("busy, and it didn't say for how long", next_wait(Busy(), 3, 0, most), 4)
+check("busy for 60 seconds, with your own wait on top", next_wait(Busy(60), 3, 0, middle), 63)
+check("busy for 600 seconds, though your own waits stop at 100", next_wait(Busy(600), 9, 0, least), 650)
+check("the last moment that's allowed", next_wait(late, 9, 20 * 3600 - 100, most), 100)
+check("a second too late", next_wait(late, 9, 20 * 3600 - 99, most), None)
+check("it asks us to stay away past the limit", next_wait(Busy(3600), 1, 19 * 3600 + 1800, least), None)
+check("the 5,000th try", next_wait(late, 5000, 3600, most), 100)
+```
+hint: Deal with `Refused` first. Then work out your own wait with its jitter, add what `Busy` asks for, and look at the limit last, when you know the whole wait.
+done: Four small decisions: is it a no, how long, not all at once, and is there still time? Most retry code that goes wrong has left one of them out.
+@ bug 30m | Fix the pull request
+This is the code from "Read this code". It works on a quiet day, and the checks below are a bad week.
+
+A workflow engine runs `pay_claim`, and the function gets `step` from it. `step(name, do, hours=None, never_retry=())` calls `do()` and writes down what it returned. If the worker dies, the engine runs `pay_claim` again from the top, and a step that has finished gives its old result without calling `do` again. If `do` raises an error, `step` tries again with growing waits, for ever. It stops when `hours` have passed since the first try, or at once if the error is one of the types in `never_retry`. Then it raises `StepFailed`, and `failed.cause` is the last error. So leave all of the retrying to `step`.
+
+Each claim ends in one of these ways. Return the word. For all but the first, also set `people[claim["parcel"]]` to the same word, so that a person looks at it.
+
+- `"paid"`: it's paid and in the books.
+- `"unread"`: the model couldn't be reached for an hour.
+- `"check"`: the model read more than `claim["declared"]`, the value that the sender declared. Nothing is paid.
+- `"refused"`: the API said `Refused`. Nothing is paid.
+- `"unknown"`: 20 hours have passed, and you don't know. The API forgets a key after 24.
+
+The books can be closed for days, and an entry may wait for as long as that takes. There's one payment for each lost parcel, however many emails come in about it.
+```
+-|def pay_claim(claim, step, model, api, books, people):
+-|    def pay_it():
+-|        # the value is on the invoice in the email
+-|        amount = model.read_amount(claim["email"])
+-|        key = f"{claim['email_id']}-{amount}"
+-|        account = claim["account"]
+-|        for attempt in range(5):
+-|            try:
+-|                # same key, so we needn't ask what happened
+-|                payment = api.pay(key, account, amount)
+-|                break
+-|            except TimeoutError:
+-|                continue
+-|        else:
+-|            books.record(claim["parcel"], "not paid", 0)
+-|            return "not paid"
+-|        books.record(claim["parcel"], payment, amount)
+-|        return "paid"
+-|
+-|    return step("pay the claim", pay_it)
++|def pay_claim(claim, step, model, api, books, people):
++|    parcel, account = claim["parcel"], claim["account"]
++|
++|    def to_a_person(why):
++|        people[parcel] = why
++|        return why
++|
++|    try:
++|        amount = step(
++|            "read",
++|            lambda: model.read_amount(claim["email"]),
++|            hours=1)
++|    except StepFailed:
++|        return to_a_person("unread")
++|    if amount > claim["declared"]:
++|        return to_a_person("check")
++|    key = f"lost-parcel:{parcel}"
++|    try:
++|        payment = step(
++|            "pay",
++|            lambda: api.pay(key, account, amount),
++|            hours=20, never_retry=(Refused,))
++|    except StepFailed as failed:
++|        no = isinstance(failed.cause, Refused)
++|        return to_a_person("refused" if no else "unknown")
++|    step(
++|        "book",
++|        lambda: books.record(parcel, payment, amount))
++|    return "paid"
+//////
+HOUR = 3600
+
+
+class Refused(Exception):
+    """The API's answer is no, and nothing was paid."""
+
+
+class StepFailed(Exception):
+    def __init__(self, cause):
+        super().__init__(repr(cause))
+        self.cause = cause
+
+
+class Died(BaseException):
+    """The worker's process is gone."""
+
+
+class Clock:
+    t = 0
+
+
+class Engine:
+    """A small stand-in for Temporal. The waits are Temporal's defaults: 1 second, doubling, up to 100."""
+
+    def __init__(self, clock):
+        self.clock, self.done, self.began = clock, {}, {}
+
+    def step(self, name, do, hours=None, never_retry=()):
+        if name in self.done:
+            return self.done[name]
+        end = self.began.setdefault(name, self.clock.t) + (30 * 24 if hours is None else hours) * HOUR
+        n, cause = 0, None
+        while self.clock.t < end:
+            try:
+                self.done[name] = do()
+                return self.done[name]
+            except tuple(never_retry) as error:
+                raise StepFailed(error) from None
+            except StepFailed:
+                raise
+            except Exception as error:
+                cause, n = error, n + 1
+                self.clock.t += min(100, 2 ** min(n - 1, 9))
+        raise StepFailed(cause or TimeoutError())
+
+    def run(self, claim, *others, down=60):
+        for _ in range(20):
+            try:
+                return pay_claim(dict(claim), self.step, *others)
+            except Died:
+                self.clock.t += down  # until there's a new worker
+            except StepFailed:
+                return "the workflow failed"
+        return "it never ended"
+
+
+class Model:
+    def __init__(self, clock, *amounts, down=0):
+        self.clock, self.amounts, self.down, self.reads = clock, list(amounts) or [240], down * HOUR, 0
+
+    def read_amount(self, email):
+        self.reads += 1
+        if self.clock.t < self.down:
+            raise ConnectionError("the model can't be reached")
+        return self.amounts.pop(0) if len(self.amounts) > 1 else self.amounts[0]
+
+
+class API:
+    """It remembers a key for 24 hours. `faults` says what goes wrong with each request, and `down` is from when to when."""
+
+    def __init__(self, clock, *faults, down=(0, 0), closed=False):
+        self.clock, self.faults, self.closed = clock, list(faults), closed
+        self.down, self.seen, self.sent, self.calls = [h * HOUR for h in down], {}, [], []
+
+    def pay(self, key, account, amount):
+        now = self.clock.t
+        self.calls.append(now)
+        if self.closed:
+            raise Refused("that account is closed")
+        if self.down[0] <= now < self.down[1]:
+            raise TimeoutError
+        fault = self.faults.pop(0) if self.faults else None
+        if key in self.seen and now - self.seen[key][0] < 24 * HOUR:
+            _, payment, before = self.seen[key]
+            if before != (account, amount):
+                raise Refused("that key was used for another payment")
+        else:
+            self.sent.append(amount)
+            payment = f"payment {len(self.sent)}"
+            self.seen[key] = (now, payment, (account, amount))
+        if fault == "answer lost":
+            raise TimeoutError
+        if fault == "worker dies":
+            raise Died
+        return payment
+
+
+class Books:
+    def __init__(self, clock, closed=0):
+        self.clock, self.closed, self.rows = clock, closed * HOUR, {}
+
+    def record(self, parcel, payment, amount):
+        if self.clock.t < self.closed:
+            raise RuntimeError("the books are closed")
+        self.rows[parcel] = (payment, amount)
+
+
+CLAIM = {"email_id": 9001, "email": "My parcel is lost", "parcel": "PX-7731", "account": "ACC-52", "declared": 250}
+
+
+def week(*faults, amounts=(240,), model_down=0, api_down=(0, 0), refuses=False, books_closed=0, worker_down=60):
+    clock, people = Clock(), {}
+    model, api, books = Model(clock, *amounts, down=model_down), API(clock, *faults, down=api_down, closed=refuses), Books(clock, books_closed)
+    ended = Engine(clock).run(CLAIM, model, api, books, people, down=worker_down)
+    return ended, api, books, people, model
+
+
+ended, api, books, people, model = week()
+check("a quiet day: it ends as", ended, "paid")
+check("sent, and in the books", (api.sent, books.rows), ([240], {"PX-7731": ("payment 1", 240)}))
+check("and no person has to look", people, {})
+
+ended, api, books, people, model = week(books_closed=63)
+check("the books are closed for 63 hours: sent", api.sent, [240])
+check("and in the books on Monday", (ended, books.rows), ("paid", {"PX-7731": ("payment 1", 240)}))
+
+ended, api, books, people, model = week("answer lost", amounts=(240, 24, 250, 24))
+check("an answer is lost, and the model would read another amount each time: sent", api.sent, [240])
+ended, api, books, people, model = week("worker dies", amounts=(240, 24, 250, 24))
+check("the worker dies after paying, with the same model: sent, and in the books", (api.sent, books.rows), ([240], {"PX-7731": ("payment 1", 240)}))
+ended, api, books, people, model = week("worker dies", worker_down=30 * HOUR)
+check("the same, and there's no worker for 30 hours: sent", api.sent, [240])
+
+ended, api, books, people, model = week(*["answer lost"] * 7)
+check("seven answers lost in a row: sent, and it ends as", (api.sent, ended), ([240], "paid"))
+
+ended, api, books, people, model = week("answer lost", api_down=(0.0001, 26))
+check("the answer is lost, and then the API is down for 26 hours: sent", api.sent, [240])
+check("you can't know, so it ends as", (ended, people), ("unknown", {"PX-7731": "unknown"}))
+check("and the books don't say that it wasn't paid", books.rows, {})
+
+ended, api, books, people, model = week(api_down=(0, 15))
+check("the API is down for 15 hours: sent, and it ends as", (api.sent, ended), ([240], "paid"))
+ended, api, books, people, model = week(api_down=(0, 1 / 6))
+check(f"the API is down for ten minutes: {len(api.calls)} calls, and 15 is plenty", len(api.calls) <= 15, True)
+
+ended, api, books, people, model = week(refuses=True)
+check("the account is closed: it ends as, for a person", (ended, people), ("refused", {"PX-7731": "refused"}))
+check("and we asked this many times", len(api.calls), 1)
+
+ended, api, books, people, model = week(amounts=(2400,))
+check("the model read $2,400, and $250 was declared: sent, and it ends as", (api.sent, ended, people), ([], "check", {"PX-7731": "check"}))
+ended, api, books, people, model = week(amounts=(250,))
+check("exactly what was declared: sent", api.sent, [250])
+
+ended, api, books, people, model = week(model_down=500)
+check("the model can't be reached: it ends as, for a person", (ended, people, api.sent), ("unread", {"PX-7731": "unread"}, []))
+check(f"after an hour, and not after a month: {model.reads} calls to the model", model.reads < 60, True)
+ended, api, books, people, model = week(model_down=0.5)
+check("the model is away for half an hour: it ends as", ended, "paid")
+
+clock, people = Clock(), {}
+model, api, books = Model(clock), API(clock), Books(clock)
+for email_id in (9001, 9002):
+    Engine(clock).run(CLAIM | {"email_id": email_id}, model, api, books, people)
+check("two emails about one parcel: sent", api.sent, [240])
+Engine(clock).run(CLAIM | {"parcel": "PX-7732"}, model, api, books, people)
+check("and another parcel, worth the same: sent", api.sent, [240, 240])
+```
+hint: Make three steps of it: read, pay, book. Between the first two, compare the amount with what was declared. Then give the first two a limit in hours, and catch `StepFailed` around each of them.
+done: One thing that can't be undone to a step, a key made from the parcel, and an end that comes before the key is forgotten. And "unknown" is a result with a name of its own, because "not paid" would have been a guess.
+@ build 30m | The other end of the key
+Now you're the payment API. Write `pay`, so that a key pays once, however often it's sent and however close together.
+
+The table is `requests`, with the columns `key` (the primary key), `account`, `amount`, `state` and `answer`. `send(account, amount)` moves the money and returns the payment's ID. It can take a minute. It raises `Refused` if the money can't be sent, and then nothing has moved.
+
+`pay` returns a state and an answer:
+
+- **A new key:** write it down with the state `started`, and only then call `send`. Save and return `("paid", the ID)`, or `("refused", the error's text)`.
+- **A key that you've seen, with the same account and amount:** return the state and the answer that are saved. Never send again. While the first request is still busy, that's `("started", None)`.
+- **A key that you've seen, with another account or amount:** return `("mismatch", None)`, and change nothing.
+- **Any other error from `send`:** you don't know whether the money moved. Leave the row at `started`, and let the error through.
+
+Each query commits by itself. Another request with the same key can come in between any two of them.
+```
+class Refused(Exception):
+    pass
+
+
+def pay(db, key, account, amount, send):
+-|    return ("paid", send(account, amount))  # <- write this part
++|    new = db.execute("""
++|        INSERT INTO requests (key, account, amount, state)
++|        VALUES (?, ?, ?, 'started')
++|        ON CONFLICT (key) DO NOTHING
++|    """, (key, account, amount)).rowcount == 1
++|    if not new:
++|        *asked, state, answer = db.execute("""
++|            SELECT account, amount, state, answer
++|            FROM requests WHERE key = ?""", (key,)).fetchone()
++|        if asked != [account, amount]:
++|            return ("mismatch", None)
++|        return (state, answer)
++|    try:
++|        result = ("paid", send(account, amount))
++|    except Refused as error:
++|        result = ("refused", str(error))
++|    db.execute("""
++|        UPDATE requests SET state = ?, answer = ?
++|        WHERE key = ?""", (*result, key))
++|    return result
+//////
+import sqlite3
+
+
+class Busy(sqlite3.Connection):
+    """After our first SELECT, `meanwhile` runs: that's another request coming in."""
+
+    meanwhile = None
+
+    def execute(self, sql, values=()):
+        cursor, first = super().execute(sql, values), sql.split()[0].upper()
+        if first == "BEGIN":
+            self.meanwhile = None  # it has locked the table, so the other one has to wait
+        if first != "SELECT" or self.meanwhile is None:
+            return cursor
+        rows, go, self.meanwhile = cursor.fetchall(), self.meanwhile, None
+        go()
+        return type("Rows", (), {"fetchone": lambda _: rows[0] if rows else None, "fetchall": lambda _: rows, "__iter__": lambda _: iter(rows)})()
+
+
+def shop():
+    db = sqlite3.connect(":memory:", isolation_level=None, factory=Busy)
+    db.execute("CREATE TABLE requests (key TEXT PRIMARY KEY, account TEXT, amount INTEGER, state TEXT, answer TEXT)")
+    sent = []
+
+    def send(account, amount):
+        sent.append((account, amount))
+        return f"payment {len(sent)}"
+
+    return db, sent, send
+
+
+def row(db, key):
+    return db.execute("SELECT account, amount, state, answer FROM requests WHERE key = ?", (key,)).fetchone()
+
+
+db, sent, send = shop()
+check("the first request", pay(db, "a", "ACC-52", 240, send), ("paid", "payment 1"))
+check("the same one again", pay(db, "a", "ACC-52", 240, send), ("paid", "payment 1"))
+check("another key", pay(db, "b", "ACC-52", 240, send), ("paid", "payment 2"))
+check("the first key, for the third time", pay(db, "a", "ACC-52", 240, send), ("paid", "payment 1"))
+check("money has moved this many times", len(sent), 2)
+check("the same key, with another amount", pay(db, "a", "ACC-52", 24, send), ("mismatch", None))
+check("the same key, with another account", pay(db, "a", "ACC-99", 240, send), ("mismatch", None))
+check("and the row is still what it was", row(db, "a"), ("ACC-52", 240, "paid", "payment 1"))
+
+db, sent, send = shop()
+during = []
+
+
+def slow(account, amount):
+    during.append(pay(db, "a", account, amount, send))  # the customer's code has given up waiting, and asks again
+    during.append(pay(db, "a", account, 24, send))
+    return send(account, amount)
+
+
+check("a slow one", pay(db, "a", "ACC-52", 240, slow), ("paid", "payment 1"))
+check("asked again while it was running, and then with another amount", during, [("started", None), ("mismatch", None)])
+check("money has moved this many times", len(sent), 1)
+
+db, sent, send = shop()
+other = []
+db.meanwhile = lambda: other.append(pay(db, "a", "ACC-52", 240, send))
+try:
+    pay(db, "a", "ACC-52", 240, send)
+except sqlite3.IntegrityError:
+    check("two requests in the same moment: ours should get an answer, and it got", "an error from the database", "an answer")
+db.meanwhile = None
+check("two requests in the same moment: money has moved this many times", len(sent), 1)
+
+db, sent, send = shop()
+
+
+def refuses(account, amount):
+    raise Refused("the account is closed")
+
+
+check("a no", pay(db, "a", "ACC-52", 240, refuses), ("refused", "the account is closed"))
+check("the same one again gets the same no", pay(db, "a", "ACC-52", 240, send), ("refused", "the account is closed"))
+check("and nothing has moved", sent, [])
+
+
+def breaks(account, amount):
+    send(account, amount)
+    raise ConnectionError("the bank hung up")
+
+
+db, sent, send = shop()
+try:
+    got = pay(db, "a", "ACC-52", 240, breaks)
+except ConnectionError:
+    got = "the error"
+check("the bank hung up halfway: we let through", got, "the error")
+check("asking again doesn't send it again", pay(db, "a", "ACC-52", 240, send), ("started", None))
+check("money has moved this many times", len(sent), 1)
+```
+hint: Start with one `INSERT … ON CONFLICT (key) DO NOTHING`. Its `rowcount` is 1 if the key was new and 0 if it wasn't. Only the request that gets a 1 may call `send`.
+done: Write the key down first, in one query, and only the one that wrote it may send. A row that stays at `started` is the honest answer to a crash: you don't know yet, so you don't send.
+@ build 20m | The morning check
+Write the check that would have caught the weekend on its first morning. It gets three lists that don't come from the same place:
+
+- `approved`: what you owe, as a dict from the parcel to the amount
+- `payments`: what the payment API says that it has sent, like `{"id": "pay_1", "parcel": "PX-7731", "amount": 240}`
+- `booked`: the IDs of the payments that are in the books
+
+`morning_check` returns a dict with these keys:
+
+- `owed` and `sent`: the two totals
+- `too_much`: for each approved parcel that got more than it was owed, how much more
+- `too_little`: for each approved parcel that got less, how much is missing. One with no payment at all is missing all of it.
+- `not_approved`: the IDs of payments for a parcel that isn't in `approved`, sorted
+- `not_booked`: the IDs of payments that aren't in the books, sorted
+- `only_booked`: the IDs in the books that the payment API has never heard of, sorted
+```
+def morning_check(approved, payments, booked):
+-|    return {}  # <- write this part
++|    got = dict.fromkeys(approved, 0)
++|    not_approved = []
++|    for p in payments:
++|        if p["parcel"] in approved:
++|            got[p["parcel"]] += p["amount"]
++|        else:
++|            not_approved.append(p["id"])
++|    gap = {parcel: got[parcel] - approved[parcel]
++|           for parcel in approved}
++|    ids = {p["id"] for p in payments}
++|    return {
++|        "owed": sum(approved.values()),
++|        "sent": sum(p["amount"] for p in payments),
++|        "too_much": {k: g for k, g in gap.items() if g > 0},
++|        "too_little": {k: -g for k, g in gap.items() if g < 0},
++|        "not_approved": sorted(not_approved),
++|        "not_booked": sorted(ids - set(booked)),
++|        "only_booked": sorted(set(booked) - ids),
++|    }
+//////
+def paid(*rows):
+    return [{"id": id, "parcel": parcel, "amount": amount} for id, parcel, amount in rows]
+
+
+def look(result, *keys):
+    return {key: result.get(key, "missing") for key in keys}
+
+
+approved = {f"PX-{n}": 240 for n in range(1500)}
+friday = paid(*[(f"fri_{n:04}", f"PX-{n}", 240) for n in range(1500)])
+saturday = paid(*[(f"sat_{n:04}", f"PX-{n}", 240) for n in range(1500)])
+
+got = morning_check(approved, friday, [])
+check("Saturday morning: owed and sent", look(got, "owed", "sent"), {"owed": 360_000, "sent": 360_000})
+check("every customer has the right amount", look(got, "too_much", "too_little"), {"too_much": {}, "too_little": {}})
+check("and yet: payments that aren't in the books", len(got.get("not_booked", [])), 1500)
+
+got = morning_check(approved, friday + saturday, [])
+check("Sunday morning: owed and sent", look(got, "owed", "sent"), {"owed": 360_000, "sent": 720_000})
+check("customers with too much, and how much each", (len(got["too_much"]), set(got["too_much"].values())), (1500, {240}))
+
+approved = {"PX-1": 240, "PX-2": 100, "PX-3": 80, "PX-4": 60, "PX-5": 240}
+payments = paid(("p9", "PX-1", 240), ("p2", "PX-2", 70), ("p3", "PX-2", 30), ("p8", "PX-3", 50), ("p5", "PX-9", 500), ("p4", "PX-8", 10), ("p1", "PX-5", 240), ("p7", "PX-5", 24))
+got = morning_check(approved, payments, ["p3", "p2", "p9", "p0", "p7", "p5", "pX"])
+check("a day with a bit of everything: owed and sent", look(got, "owed", "sent"), {"owed": 720, "sent": 1164})
+check("too much", look(got, "too_much"), {"too_much": {"PX-5": 24}})
+check("too little, or nothing at all", look(got, "too_little"), {"too_little": {"PX-3": 30, "PX-4": 60}})
+check("payments that weren't approved", look(got, "not_approved"), {"not_approved": ["p4", "p5"]})
+check("payments that aren't in the books", look(got, "not_booked"), {"not_booked": ["p1", "p4", "p8"]})
+check("entries for payments that don't exist", look(got, "only_booked"), {"only_booked": ["p0", "pX"]})
+check("it leaves the lists as they were", (approved["PX-1"], len(payments)), (240, 8))
+```
+hint: Add up what each approved parcel got, starting from 0 for all of them, and subtract what it was owed. For the IDs, make two sets and subtract one from the other, in both directions.
+done: On Saturday morning every customer had the right amount, and one line still said that something was wrong: 1,500 payments that weren't in the books. You had until six in the evening to act on it.
