@@ -1,0 +1,530 @@
+@ number 5m | How long do you hold on?
+An agent has asked its developer a question. If it gives up its sandbox at once, a quick answer still costs a two-minute start. If it holds on, a slow answer keeps the sandbox for hours. So it holds on for a while and then lets go.
+
+These are ten typical waits, in minutes. The company has 200 sandboxes and 800 tickets a day. Each ticket needs 60 minutes of real work, with two rounds of tests in it. The busiest hour is one and a half times the average.
+
+Set `HOLD_MINUTES` so that every developer who answers within ten minutes finds the sandbox still there, and the busiest hour fits into the 200.
+```
+-|HOLD_MINUTES = 60  # <- change this number
++|HOLD_MINUTES = 10  # <- change this number
+
+waits = [2, 180, 4, 9, 300, 240, 420, 6, 1080, 3]
+WORK, TICKETS, DAY = 60, 800, 480  # minutes, a day, minutes
+
+
+def busiest(hold: int) -> float:
+    held = sum(min(wait, hold) for wait in waits) / len(waits)
+    return 1.5 * TICKETS * (WORK + held) / DAY
+
+
+for hold in (0, 60, 1080, HOLD_MINUTES):
+    print(f"hold for {hold}: {busiest(hold):.0f} sandboxes")
+//////
+quick = [wait for wait in waits if wait <= 10]
+kept = [wait for wait in quick if wait <= HOLD_MINUTES]
+check("quick answers that find the sandbox", kept, quick)
+check("the busiest hour fits into 200", busiest(HOLD_MINUTES) <= 200, True)
+```
+hint: Try 10 first, and look at the last line that's printed. Then see how far up you can go.
+done: Half of the answers came within ten minutes, so a short hold catches them for the price of a few sandboxes. An hour of holding catches no more of them, and no longer fits. Hold on for a short wait, and let go of a long one.
+@ bug 15m | The answer that came too early
+The agent asks its question, gives back its sandbox, and then writes down what it's waiting for. A developer with the chat open can answer in between. `deliver` looks for a job that's waiting, finds none, and does nothing more. Then the job goes to sleep, and it never wakes up.
+
+Fix `wait_for`, so that a job whose answer is already in the inbox is `ready` at once. An answer to another question must not wake it. Look and change in one query.
+
+`deliver` is right as it is.
+```
+import sqlite3
+
+db = sqlite3.connect(":memory:", isolation_level=None)
+db.executescript("""
+    CREATE TABLE jobs (id, state, waits_for);
+    CREATE TABLE inbox (question PRIMARY KEY, answer);
+""")
+
+
+def deliver(question, answer):
+    db.execute("INSERT OR IGNORE INTO inbox VALUES (?, ?)",
+               (question, answer))
+    db.execute("""UPDATE jobs SET state = 'ready'
+                  WHERE state = 'waiting' AND waits_for = ?""",
+               (question,))
+
+
+def wait_for(job, question):
+-|    db.execute("""UPDATE jobs
+-|                  SET state = 'waiting', waits_for = ?
+-|                  WHERE id = ?""", (question, job))
++|    db.execute("""
++|        UPDATE jobs SET waits_for = :question,
++|            state = CASE WHEN EXISTS (
++|                SELECT 1 FROM inbox WHERE question = :question)
++|                THEN 'ready' ELSE 'waiting' END
++|        WHERE id = :job
++|    """, {"question": question, "job": job})
+//////
+def state(job):
+    return db.execute("SELECT state, waits_for FROM jobs WHERE id = ?", (job,)).fetchone()
+
+
+for job in (71, 72, 73, 74):
+    db.execute("INSERT INTO jobs VALUES (?, 'running', NULL)", (job,))
+wait_for(71, "71-1")
+check("a job with no answer yet", state(71), ("waiting", "71-1"))
+check("the others are left alone", state(72), ("running", None))
+deliver("71-1", "yes")
+check("and then the answer comes", state(71), ("ready", "71-1"))
+deliver("72-1", "use the old library")
+check("an answer that's early wakes nobody yet", state(72), ("running", None))
+wait_for(72, "72-1")
+check("and the job finds it when it lies down", state(72), ("ready", "72-1"))
+wait_for(73, "73-1")
+check("somebody else's answer doesn't wake it", state(73), ("waiting", "73-1"))
+wait_for(72, "72-2")
+check("nor does the answer to its last question", state(72), ("waiting", "72-2"))
+deliver("74-1", None)
+wait_for(74, "74-1")
+check("an empty answer is an answer too", state(74), ("ready", "74-1"))
+```
+hint: `CASE WHEN EXISTS (SELECT 1 FROM inbox WHERE …) THEN 'ready' ELSE 'waiting' END` can stand on the right of `state =`.
+done: Between letting go and lying down there's always a moment when no message can wake you. So look into the inbox in the same query that puts the job to sleep.
+@ build 25m | Will this design freeze?
+You've been handed three designs, and each has jobs that take things and give them back. A kind of job is written as a list of steps, like this:
+
+`[("take", "sandbox"), ("take", "test box"), ("give", "test box"), ("give", "sandbox")]`
+
+Write `can_freeze(kinds)`. It's given a dictionary, from the name of each kind of job to its steps, and returns `True` if a busy day could freeze the design for good.
+
+Draw an arrow from A to B whenever some job asks for B while it's still holding A. If you can follow the arrows and come back to where you started, the design can freeze. (A lock that every job takes first could still prevent it. Leave that aside, and say `True`.) That's also so when A and B are the same thing, or when the arrows belong to different kinds of job.
+```
+def can_freeze(kinds: dict) -> bool:
+-|    return False  # <- write this part
++|    arrows = {}
++|    for steps in kinds.values():
++|        held = []
++|        for what, thing in steps:
++|            if what == "give":
++|                held.remove(thing)
++|                continue
++|            for one in held:
++|                arrows.setdefault(one, set()).add(thing)
++|            held.append(thing)
++|
++|    def reach(start):
++|        found, ahead = set(), [start]
++|        while ahead:
++|            for thing in arrows.get(ahead.pop(), ()):
++|                if thing not in found:
++|                    found.add(thing)
++|                    ahead.append(thing)
++|        return found
++|
++|    return any(start in reach(start) for start in arrows)
+//////
+def job(text):
+    """"+a +b -a" is: take a, take b, give a back."""
+    return [("take" if part[0] == "+" else "give", part[1:]) for part in text.split()]
+
+
+def design(**kinds):
+    return {name: job(text) for name, text in kinds.items()}
+
+
+check("the opening story", can_freeze(design(ticket="+sandbox +sandbox -sandbox -sandbox")), True)
+check("let go first", can_freeze(design(ticket="+sandbox -sandbox +sandbox -sandbox")), False)
+check("a pool for the tests", can_freeze(design(ticket="+sandbox +testbox -testbox -sandbox")), False)
+check("two kinds, in opposite order", can_freeze(design(agent="+sandbox +database -database -sandbox", report="+database +sandbox -sandbox -database")), True)
+check("two kinds, in the same order", can_freeze(design(agent="+sandbox +database -database -sandbox", report="+sandbox +database -sandbox -database")), False)
+check("three kinds in a ring", can_freeze(design(a="+x +y -y -x", b="+y +z -z -y", c="+z +x -x -z")), True)
+check("three kinds in a line", can_freeze(design(a="+x +y -y -x", b="+y +z -z -y", c="+x +z -z -x")), False)
+check("the first one is still held when the third is taken", can_freeze(design(a="+x +y -y +z -z -x", b="+z +x -x -z")), True)
+check("given back in between", can_freeze(design(a="+x -x +y -y", b="+y +x -x -y")), False)
+check("a loop that doesn't go through the first thing", can_freeze(design(a="+w +x -x -w", b="+x +y -y -x", c="+y +x -x -y")), True)
+check("three held at once", can_freeze(design(a="+x +y +z -z -y -x", b="+z +y -y -z")), True)
+check("two of one thing, and one given back", can_freeze(design(a="+x +x -x +y -y -x")), True)
+check("nothing to take", can_freeze({"a": []}), False)
+```
+hint: Do it in two halves. First walk through each job's steps with a list of what it holds, and note an arrow from each of those to whatever it takes. Then, for each start, collect everything that you can reach and see whether the start is in there.
+done: You don't have to wait for a busy Monday. Whoever holds one thing while asking for another draws an arrow, and a loop of arrows is a freeze waiting for a busy day. For two different things, taking them in the same order everywhere prevents it. For two of the same thing, only letting go does, or a pool of their own.
+@ bug 35m | Fix the pull request
+This is the runtime that you reviewed. `yield` is where the job waits: for a sandbox, for an answer, or for a review.
+
+Change `fix_ticket` so that:
+
+- it holds no sandbox while it waits for anything
+- new files are part of the change
+- a change is tested in a clean sandbox before the review, and once more after it, against `world.main()` as it is by then
+- when a sandbox dies, the job takes another and goes on from the last change that it had saved. Any call on a dead sandbox raises `Gone`. Even a dead one keeps its place in the 200 until you `close()` it.
+
+A sandbox has `checkout(files)`, `apply(change)`, `tests_pass()` and `close()`. It also has `diff()`, which leaves out new files as `git diff` does, and `commit()`, which has them all. Both return a change, which is a dictionary of the files that differ from the last `checkout`. `world.agent.work` goes on from the files in the sandbox and the answers in `notes`. It returns `("ask", question)` or `("done", None)`.
+
+If the tests fail at either point, return `"failed"`. If the review doesn't say yes, return `"refused"`.
+```
+class Gone(Exception):
+    """The sandbox has died."""
+
+
+-|def fix_ticket(ticket, world):
+-|    box = yield "sandbox", None
+-|    box.checkout(world.main())
+-|    notes = []
+-|    while True:
+-|        what, text = world.agent.work(box, ticket, notes)
+-|        if what == "done":
+-|            break
+-|        answer = yield "answer", text  # can take hours
+-|        notes.append(answer)
+-|
+-|    # don't trust the agent's sandbox: test in a clean one
+-|    clean = yield "sandbox", None
+-|    clean.checkout(world.main())
+-|    change = box.diff()
+-|    clean.apply(change)
+-|    passed = clean.tests_pass()
+-|    clean.close()
+-|    box.close()
+-|    if not passed:
+-|        return "failed"
+-|
+-|    if (yield "review", change) != "yes":
+-|        return "refused"
+-|    world.merge(change)  # its tests are green
+-|    return "merged"
++|def in_a_sandbox(world, change, use):
++|    """Try sandboxes until one lives long enough."""
++|    while True:
++|        box = yield "sandbox", None
++|        try:
++|            box.checkout(world.main())
++|            box.apply(change)
++|            return use(box)
++|        except Gone:
++|            pass  # take another, from the last change
++|        finally:
++|            box.close()
++|
++|
++|def fix_ticket(ticket, world):
++|    notes, change = [], {}
++|
++|    def work(box):
++|        what, text = world.agent.work(box, ticket, notes)
++|        return what, text, box.commit()
++|
++|    def test(box):
++|        return box.tests_pass()
++|
++|    while True:
++|        what, text, change = yield from in_a_sandbox(
++|            world, change, work)
++|        if what == "done":
++|            break
++|        notes.append((yield "answer", text))
++|
++|    if not (yield from in_a_sandbox(world, change, test)):
++|        return "failed"
++|    if (yield "review", change) != "yes":
++|        return "refused"
++|    # main has moved while they were reading
++|    if not (yield from in_a_sandbox(world, change, test)):
++|        return "failed"
++|    world.merge(change)
++|    return "merged"
+//////
+class Box:
+    def __init__(self, world, ticket):
+        self.world, self.ticket, self.files, self.base, self.dead = world, ticket, {}, {}, False
+        world.open.append(self)
+
+    def alive(self):
+        if self.dead:
+            raise Gone("the sandbox has died")
+
+    def checkout(self, files):
+        self.alive()
+        self.files, self.base = dict(files), dict(files)
+
+    def apply(self, change):
+        self.alive()
+        self.files.update(change)
+
+    def commit(self):
+        self.alive()
+        if self.ticket in self.world.dies_late:
+            self.world.dies_late.remove(self.ticket)
+            self.dead = True
+            self.alive()
+        return {name: text for name, text in self.files.items() if self.base.get(name) != text}
+
+    def diff(self):
+        return {name: text for name, text in self.commit().items() if name in self.base}
+
+    def tests_pass(self):
+        self.alive()
+        self.world.tested.append(self.ticket)
+        if self.ticket in self.world.dies_testing:
+            self.world.dies_testing.remove(self.ticket)
+            self.dead = True
+            self.alive()
+        names = {}
+        try:
+            for text in self.files.values():
+                exec(text, names)
+        except NameError:
+            return False
+        return True
+
+    def close(self):
+        if self in self.world.open:
+            self.world.open.remove(self)
+
+
+class Agent:
+    """Follows a script: for each round, the files that it writes and then what it says."""
+
+    def __init__(self, world, script):
+        self.world, self.script = world, script
+
+    def work(self, box, ticket, notes):
+        box.alive()
+        files, says = self.script[ticket][len(notes)]
+        if (ticket, len(notes)) in self.world.dies:
+            self.world.dies.remove((ticket, len(notes)))
+            box.files["half.py"] = "half = missing"
+            box.dead = True
+        box.alive()
+        box.files.update(files)
+        return says
+
+
+class World:
+    def __init__(self, script, room=2, says="yes", lands=None, dies=(), dies_testing=(), dies_late=()):
+        self.files = {"price.py": "def price(kwh): return kwh * 3", "bill.py": "bill = price(100)"}
+        self.agent, self.room, self.says, self.lands = Agent(self, script), room, says, lands or {}
+        self.dies, self.dies_testing, self.dies_late = list(dies), list(dies_testing), list(dies_late)
+        self.open, self.held, self.questions, self.tested, self.shown, self.ends = [], [], [], [], [], {}
+
+    def main(self):
+        return dict(self.files)
+
+    def merge(self, change):
+        self.files.update(change)
+
+    def run(self):
+        jobs = {ticket: fix_ticket(ticket, self) for ticket in self.agent.script}
+        ready, want, people = [(ticket, None) for ticket in jobs], [], []
+        for _ in range(500):
+            if ready:
+                ticket, value = ready.pop(0)
+                try:
+                    what, text = jobs[ticket].send(value)
+                except StopIteration as end:
+                    self.ends[ticket] = end.value
+                    continue
+                if what == "sandbox":
+                    want.append(ticket)
+                    self.held += [f"{ticket} wants a second sandbox"] * any(b.ticket == ticket for b in self.open)
+                else:
+                    people.append((ticket, what, text))
+                    self.held += [f"{ticket} waits for a person"] * any(b.ticket == ticket for b in self.open)
+            elif want and len(self.open) < self.room:
+                ticket = want.pop(0)
+                ready.append((ticket, Box(self, ticket)))
+            elif people:  # hours later
+                ticket, what, text = people.pop(0)
+                if what == "review":
+                    self.shown.append((ticket, text))
+                    self.files.update(self.lands)
+                else:
+                    self.questions.append((ticket, text))
+                ready.append((ticket, self.says if what == "review" else f"the answer to: {text}"))
+            else:
+                break
+        return self.ends
+
+
+DONE = ("done", None)
+new_file = [({"refund.py": "refund = price(20)"}, DONE)]
+asks = [({"rate.py": "rate = 5"}, ("ask", "gross or net?")), ({"tax.py": "tax = rate * 2"}, DONE)]
+
+world = World({f"T{n}": [({f"new{n}.py": f"x{n} = price({n})"}, DONE)] for n in range(1, 6)})
+check("five tickets, two sandboxes, new files", world.run(), {f"T{n}": "merged" for n in range(1, 6)})
+check("all of it has arrived in main", sorted(world.files), ["bill.py", "new1.py", "new2.py", "new3.py", "new4.py", "new5.py", "price.py"])
+check("nobody held a sandbox while waiting", world.held, [])
+
+world = World({"T1": asks, "T2": asks})
+check("two tickets with a question", world.run(), {"T1": "merged", "T2": "merged"})
+check("nobody held one while a person was thinking", world.held, [])
+check("files from before the question are there too", world.files.get("rate.py"), "rate = 5")
+check("the reviewer sees the whole change", world.shown[0], ("T1", {"rate.py": "rate = 5", "tax.py": "tax = rate * 2"}))
+check("sandboxes left open", len(world.open), 0)
+
+world = World({"T1": new_file}, lands={"price.py": "def cents(kwh): return kwh * 3", "bill.py": "bill = cents(100)"})
+check("main changes during the review, and they don't fit", world.run(), {"T1": "failed"})
+check("so main stays as it was", "refund.py" in world.files, False)
+world = World({"T1": new_file}, lands={"other.py": "other = 1"})
+check("main changes, and they do fit", (world.run(), "other.py" in world.files, len(world.shown)), ({"T1": "merged"}, True, 1))
+
+world = World({"T1": [({"bad.py": "x = missing"}, DONE)]})
+check("a change that fails its tests", (world.run(), world.shown, len(world.open)), ({"T1": "failed"}, [], 0))
+world = World({"T1": new_file}, says="no")
+check("the reviewer says no", (world.run(), "refund.py" in world.files, len(world.open)), ({"T1": "refused"}, False, 0))
+
+for name, how in (("while the agent works", {"dies": [("T1", 1)]}), ("during the tests", {"dies_testing": ["T1"]}), ("while it's being saved", {"dies_late": ["T1"]})):
+    world = World({"T1": asks}, room=1, **how)
+    check(f"the sandbox dies {name}", world.run(), {"T1": "merged"})
+    check("  nothing is lost, and nothing is half done", sorted(world.files), ["bill.py", "price.py", "rate.py", "tax.py"])
+    check("  the developer was asked once, and the dead one is closed", (len(world.questions), len(world.open)), (1, 0))
+```
+hint: Every piece of work has the same shape: take a sandbox, put main and the last change into it, do one thing, bring back what you need, and close it whatever happens. Write that once, with `try … except Gone … finally`, and `fix_ticket` becomes short.
+done: Nothing that the job needs lives in a sandbox any more. So it can wait for a week, lose a sandbox in the middle, and test against the main of that minute. All three came from one habit: save first, and then let go.
+@ build 45m | The tables of a workflow engine
+This is the third design, down to its smallest useful core: an engine whose jobs hold nothing while they wait. Design the tables, and write the five functions.
+
+- `add(job)`: a new job, `ready` to run.
+- `claim()`: takes the job that has been ready the longest and returns `(job, news)`, or `None` if none is ready. `news` is what it was woken with, and it's `None` the first time. No other worker can claim that job until it has waited again.
+- `wait(job, key, until)`: the job lies down until a message with that `key` arrives, or until the time `until`. If the message is there already, it's ready at once.
+- `deliver(key, body)`: a message arrives, perhaps before the job waits for it. The same `key` can come twice, and only the first one counts.
+- `tick(now)`: every job that's still waiting, and whose `until` is `now` or earlier, becomes ready with the news `"no answer"`.
+
+A job that's woken by the message gets its `body` as `news`. It's woken once for each wait, and never twice. The checks open the database again in the middle, so everything has to be in the tables. Other programs use them too, so look and change in one query, or inside one transaction.
+```
+import sqlite3
+
+
+class Engine:
+    def __init__(self, path):
+        self.db = sqlite3.connect(path, isolation_level=None)
+-|        self.db.executescript("""
+-|            CREATE TABLE IF NOT EXISTS jobs (id PRIMARY KEY);
+-|        """)  # <- and what else?
+-|
+-|    def add(self, job):
+-|        pass  # <- write these five
+-|
+-|    def claim(self):
+-|        pass
+-|
+-|    def wait(self, job, key, until):
+-|        pass
+-|
+-|    def deliver(self, key, body):
+-|        pass
+-|
+-|    def tick(self, now):
+-|        pass
++|        self.db.executescript("""
++|            CREATE TABLE IF NOT EXISTS jobs (
++|                id PRIMARY KEY, state, turn INTEGER,
++|                waits_for, until, news);
++|            CREATE TABLE IF NOT EXISTS inbox (
++|                key PRIMARY KEY, body);
++|        """)
++|
++|    # a new turn puts a job at the end of the line
++|    TURN = "(SELECT COALESCE(MAX(turn), 0) + 1 FROM jobs)"
++|
++|    def add(self, job):
++|        self.db.execute(f"""
++|            INSERT INTO jobs (id, state, turn)
++|            VALUES (?, 'ready', {self.TURN})""", (job,))
++|
++|    def claim(self):
++|        return self.db.execute("""
++|            UPDATE jobs SET state = 'running'
++|            WHERE id = (SELECT id FROM jobs
++|                        WHERE state = 'ready'
++|                        ORDER BY turn LIMIT 1)
++|            RETURNING id, news""").fetchone()
++|
++|    def wait(self, job, key, until):
++|        self.db.execute("BEGIN IMMEDIATE")
++|        self.db.execute("""
++|            UPDATE jobs SET state = 'waiting',
++|                waits_for = ?, until = ?, news = NULL
++|            WHERE id = ?""", (key, until, job))
++|        self.wake(key)
++|        self.db.execute("COMMIT")
++|
++|    def deliver(self, key, body):
++|        self.db.execute("BEGIN IMMEDIATE")
++|        self.db.execute("""INSERT OR IGNORE INTO inbox
++|                           VALUES (?, ?)""", (key, body))
++|        self.wake(key)
++|        self.db.execute("COMMIT")
++|
++|    def wake(self, key):
++|        self.db.execute(f"""
++|            UPDATE jobs
++|            SET state = 'ready', turn = {self.TURN},
++|                news = (SELECT body FROM inbox
++|                        WHERE key = waits_for)
++|            WHERE state = 'waiting' AND waits_for = ?
++|              AND waits_for IN (SELECT key FROM inbox)
++|        """, (key,))
++|
++|    def tick(self, now):
++|        self.db.execute(f"""
++|            UPDATE jobs SET state = 'ready',
++|                news = 'no answer', turn = {self.TURN}
++|            WHERE state = 'waiting' AND until <= ?
++|        """, (now,))
+//////
+import os
+import tempfile
+
+path = os.path.join(tempfile.mkdtemp(), "engine.db")
+engine = Engine(path)
+for job in ("zebra", "ant"):
+    engine.add(job)
+check("the first job", engine.claim(), ("zebra", None))
+check("the second", engine.claim(), ("ant", None))
+check("a job that's running can't be claimed", engine.claim(), None)
+
+engine.wait("zebra", "review-9", until=500)
+engine.wait("ant", "answer-4", until=300)
+check("both are waiting", engine.claim(), None)
+engine.deliver("answer-5", "for somebody else")
+check("a message for nobody wakes nobody", engine.claim(), None)
+engine.db.close()
+engine = Engine(path)  # the engine is restarted
+engine.deliver("answer-4", "use the new one")
+check("after a restart, the message finds its job", engine.claim(), ("ant", "use the new one"))
+engine.deliver("answer-4", "no, the old one")
+check("the same message again changes nothing", engine.claim(), None)
+
+engine.wait("ant", "answer-5", until=600)
+check("a message that was early", engine.claim(), ("ant", "for somebody else"))
+engine.wait("ant", "answer-6", until=700)
+engine.tick(499)
+check("nothing is due at 499", engine.claim(), None)
+engine.tick(500)
+check("one is due at 500", engine.claim(), ("zebra", "no answer"))
+check("and only that one", engine.claim(), None)
+engine.deliver("review-9", "yes")
+engine.tick(550)
+check("an answer that's too late doesn't wake a running job", engine.claim(), None)
+engine.wait("zebra", "review-9", until=900)
+check("but it's there if the job waits for it again", engine.claim(), ("zebra", "yes"))
+engine.wait("zebra", "review-10", until=900)
+engine.deliver("answer-6", "yes")
+engine.deliver("review-10", "no")
+engine.tick(900)
+check("the one that has been ready longest comes first", engine.claim(), ("ant", "yes"))
+check("woken by the message, and not again by the clock", engine.claim(), ("zebra", "no"))
+check("each was woken once", engine.claim(), None)
+
+engine.wait("zebra", "answer-4", until=1000)
+check("of two messages with one key, the first one counts", engine.claim(), ("zebra", "use the new one"))
+
+engine.wait("ant", "answer-7", until=2000)
+engine.db.close()
+engine = Engine(path)
+check("still asleep after another restart", engine.claim(), None)
+engine.add("bee")
+engine.deliver("answer-7", "go on")
+check("a new job that was ready first", engine.claim(), ("bee", None))
+check("then the one that was woken", engine.claim(), ("ant", "go on"))
+```
+hint: Two tables are enough: the jobs, with what each one waits for and until when, and an inbox. `wait` and `deliver` end with the same question: is there a job that's waiting, with its message in the inbox? Write that once. For the order, give a job a new number each time that it becomes ready.
+done: A job that's asleep is one row: what it waits for, and until when. That's a week of an agent's life for a few bytes. Leases, retries and a history are what's still missing before you could run a company on it, and it's what you'd get from Temporal.

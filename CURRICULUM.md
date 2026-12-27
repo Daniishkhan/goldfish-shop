@@ -607,14 +607,15 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Out loud:** Design a support assistant that can give refunds. Design questions over ten million documents, in Arabic and English, for people who may not all see everything.
 - **In the wild:** Bedrock's managed knowledge bases filter by a copy of the permissions and then ask the source again. Azure AI Search filters by a copy. A filter outside the vector query runs afterwards in Elasticsearch and OpenSearch. As far as their documentation says, which revision is in force is left to you.
 
-### 58. Three big designs
-*A week-long research agent, a coding-agent runtime, and a workflow engine for agents.*
-- **Opener:** "It should run for a week, ask me before it spends anything, and I'll be on holiday." A design that keeps a process alive for that week has failed already.
-- **Primitive:** The research agent from chapters 26, 27, 34 and 40. The coding agent from 14, 22, 26, 27, 38 and 42. The engine from part 5.
-- **Sum:** A week-long job with 400 steps of 8 seconds works for 0.9 hours out of 168. It's asleep 99.5% of the time, so design the sleeping.
-- **Exercises:** 1. Change how long approvals take, and see what must be kept. 2. Find what happens in a design when a sandbox dies. 3. Design the workflow engine's tables, in SQL.
-- **Out loud:** Design a runtime for coding agents that work for hours. Design a workflow engine for agents, and tell me why not to use Temporal.
-- **In the wild:** `tiny-shop` is the second of these. Bring it with you.
+### 58. Hold nothing while you wait
+*Three designs: a week-long research agent, a runtime for coding agents, and the workflow engine underneath.*
+- **Opener:** There's room for 200 sandboxes, and the busiest hour needs 150. One Monday, 400 tickets arrive at nine. By ten, 200 coding agents have finished writing. By five there have been 800 runs, and not one change has come out.
+- **Primitive:** The method from chapter 56, three times: short for the research agent, in depth for the coding agents, and the engine as five tables. Before a job waits it saves its work, gives back what it holds and writes down what it waits for. The deadlock when it doesn't, the answer that comes too early, and the green tick that gets old.
+- **Sum:** 800 tickets a day need 83 sandboxes at once if a job gives its sandbox back while it waits for people, and 583 if it holds on. In a room for 200, 199 tickets that hold one sandbox and ask for a second are done in 110 minutes. 200 of them never finish.
+- **Exercises:** 1. Choose how long an agent holds on to its sandbox after a question. 2. Find the bug: an answer that comes before the job has gone to sleep. 3. Build a check that reads a design and says whether it can freeze. 4. Fix the pull request: a runtime that holds a sandbox while it waits. 5. Design the tables of a small workflow engine, in SQL.
+- **Out loud:** Design a runtime for coding agents that take tickets and work for up to an hour. Design a workflow engine for agents, and tell me why not to use Temporal.
+- **In the wild:** Trigger.dev, Airflow, Temporal, Celery, four sandbox products, and an open bug in Hatchet: the call to give a slot back succeeds, and the slot stays taken. `tiny-shop` is the second of these designs.
+- **Paper:** *System Deadlocks* (Coffman, Elphick and Shoshani, 1971): the four conditions that a deadlock needs. Holding one thing while waiting for another is one of them.
 
 ### 59. Break it before they do
 *Forty minutes with a blank file, and two hours with an AI assistant.*
@@ -671,6 +672,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 50 | *Which Agent Causes Task Failures and When?* (Zhang et al., 2025) | The step that decides a failure is the earliest one that, put right, would have saved the run. The best method found it 14% of the time. **Proposed** |
 | 53 | *LoRA* (Hu et al., 2021) | Freeze the model, train a tiny fraction beside it |
 | 56 | *A Proof for the Queuing Formula: L = λW* (Little, 1961) | How many are inside is how fast they arrive, times how long they stay. **Proposed** |
+| 58 | *System Deadlocks* (Coffman, Elphick and Shoshani, 1971) | A deadlock needs four things at once, and one is holding something while you wait for more. **Proposed** |
 | 60 | *The Leaderboard Illusion* (Singh et al., 2025) | Test many versions, show the best, and the score is partly luck. The leaderboard disputes how much. **Proposed** |
 
 All but one are papers, and the other is an essay. The ones marked **Proposed** weren't in either plan. There's room for one or two more essays, and none has earned it yet.
@@ -759,5 +761,6 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 55 | interview loop, scorecard, debrief |
 | 56 | design round, envelope sum |
 | 57 | pre-filtering |
+| 58 | deadlock, merge queue |
 | 59 | fixed window, sliding window, test oracle |
 | 60 | recording, held-out question, evidence pack |

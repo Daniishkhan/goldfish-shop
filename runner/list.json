@@ -3456,6 +3456,66 @@
     "made": "3efc7b16870e97ac"
   },
   {
+    "id": "58.1",
+    "chapter": "58. Hold nothing while you wait",
+    "title": "How long do you hold on?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/58_hold_nothing_while_you_wait/1_how_long_do_you_hold_on.py",
+    "solution": "solutions/58_hold_nothing_while_you_wait/1_how_long_do_you_hold_on.py",
+    "hint": "Try 10 first, and look at the last line that's printed. Then see how far up you can go.",
+    "done": "Half of the answers came within ten minutes, so a short hold catches them for the price of a few sandboxes. An hour of holding catches no more of them, and no longer fits. Hold on for a short wait, and let go of a long one.",
+    "made": "b0238ea7041e18b7"
+  },
+  {
+    "id": "58.2",
+    "chapter": "58. Hold nothing while you wait",
+    "title": "The answer that came too early",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/58_hold_nothing_while_you_wait/2_the_answer_that_came_too_early.py",
+    "solution": "solutions/58_hold_nothing_while_you_wait/2_the_answer_that_came_too_early.py",
+    "hint": "`CASE WHEN EXISTS (SELECT 1 FROM inbox WHERE …) THEN 'ready' ELSE 'waiting' END` can stand on the right of `state =`.",
+    "done": "Between letting go and lying down there's always a moment when no message can wake you. So look into the inbox in the same query that puts the job to sleep.",
+    "made": "5be637218312a6ab"
+  },
+  {
+    "id": "58.3",
+    "chapter": "58. Hold nothing while you wait",
+    "title": "Will this design freeze?",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/58_hold_nothing_while_you_wait/3_will_this_design_freeze.py",
+    "solution": "solutions/58_hold_nothing_while_you_wait/3_will_this_design_freeze.py",
+    "hint": "Do it in two halves. First walk through each job's steps with a list of what it holds, and note an arrow from each of those to whatever it takes. Then, for each start, collect everything that you can reach and see whether the start is in there.",
+    "done": "You don't have to wait for a busy Monday. Whoever holds one thing while asking for another draws an arrow, and a loop of arrows is a freeze waiting for a busy day. For two different things, taking them in the same order everywhere prevents it. For two of the same thing, only letting go does, or a pool of their own.",
+    "made": "9a5d0e5eb92d9651"
+  },
+  {
+    "id": "58.4",
+    "chapter": "58. Hold nothing while you wait",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/58_hold_nothing_while_you_wait/4_fix_the_pull_request.py",
+    "solution": "solutions/58_hold_nothing_while_you_wait/4_fix_the_pull_request.py",
+    "hint": "Every piece of work has the same shape: take a sandbox, put main and the last change into it, do one thing, bring back what you need, and close it whatever happens. Write that once, with `try … except Gone … finally`, and `fix_ticket` becomes short.",
+    "done": "Nothing that the job needs lives in a sandbox any more. So it can wait for a week, lose a sandbox in the middle, and test against the main of that minute. All three came from one habit: save first, and then let go.",
+    "made": "57fd8a10f1f0615c"
+  },
+  {
+    "id": "58.5",
+    "chapter": "58. Hold nothing while you wait",
+    "title": "The tables of a workflow engine",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/58_hold_nothing_while_you_wait/5_the_tables_of_a_workflow_engine.py",
+    "solution": "solutions/58_hold_nothing_while_you_wait/5_the_tables_of_a_workflow_engine.py",
+    "hint": "Two tables are enough: the jobs, with what each one waits for and until when, and an inbox. `wait` and `deliver` end with the same question: is there a job that's waiting, with its message in the inbox? Write that once. For the order, give a job a new number each time that it becomes ready.",
+    "done": "A job that's asleep is one row: what it waits for, and until when. That's a week of an agent's life for a few bytes. Leases, retries and a history are what's still missing before you could run a company on it, and it's what you'd get from Temporal.",
+    "made": "948836ac3f4b051d"
+  },
+  {
     "id": "59.1",
     "chapter": "59. Break it before they do",
     "title": "How far apart is far enough?",
