@@ -75,6 +75,7 @@ async function keyboard() {
   const arrive = async (part, tag) => {
     if (!await tab.run(`(() => { const e = document.querySelector('.${part}'); if (!e) return false; const a = document.createElement('a'); a.href = '#'; e.before(a); a.focus(); return true; })()`)) return false;
     await press('Tab'); let at = await tab.run(HERE); if (part == 'review' && at.tag == 'BUTTON') { await press('Tab'); at = await tab.run(HERE); } // the Copy button
+    while (part == 'pick' && await tab.run(`document.activeElement.classList.contains('term')`)) { await press('Tab'); at = await tab.run(HERE); } // a word from the glossary
     want(at.part == part && at.tag == tag, `Tab doesn't get to the ${part}`); want(at.seen, `you can't see where you are in the ${part}`); return true;
   };
   const marked = () => tab.run(`[...document.querySelectorAll('.review .ln[aria-selected=true]')].map(l => +l.dataset.l).join()`);
