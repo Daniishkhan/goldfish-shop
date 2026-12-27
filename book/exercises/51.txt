@@ -1,0 +1,440 @@
+@ number 5m | The solar customers that were never read
+A power company's assistant had 800 conversations last week that look as if they went wrong, in four groups. The team reads the same number from each group, ten minutes apiece.
+
+Suppose one conversation in five of some group has the same failure. If you read too few, you can easily miss it. Set `READ_FROM_EACH` so that the chance of missing it is at most 5% in every group, and the week's reading stays within 14 hours.
+```
+-|READ_FROM_EACH = 5  # <- change this number
++|READ_FROM_EACH = 16  # <- change this number
+
+groups = {"bills": 560, "outages": 140,
+          "moving": 80, "solar": 20}
+
+
+def chance_of_missing(size: int, read: int) -> float:
+    """None of those you read has the failure."""
+    failed = size // 5
+    chance = 1.0
+    for n in range(min(read, size)):
+        chance *= max(0, size - failed - n) / (size - n)
+    return chance
+
+
+for name, size in groups.items():
+    missed = chance_of_missing(size, READ_FROM_EACH)
+    print(f"{name}: you'd miss it {missed:.0%} of the time")
+read = sum(min(READ_FROM_EACH, n) for n in groups.values())
+hours = read / 6  # six in an hour
+print(f"{hours:.0f} hours of reading")
+//////
+likely_missed = [name for name, size in groups.items() if chance_of_missing(size, READ_FROM_EACH) > 0.05]
+check("groups where you'd miss it more than 5% of the time", likely_missed, [])
+check("the week's reading stays within 14 hours", hours <= 14, True)
+```
+hint: The biggest group decides how many you need, and hardly by its size. Go up a few at a time, and watch the first line that's printed.
+done: Fourteen from 560 tell you nearly as much as fourteen from 80. How many you read is what counts, and not what share of the group it is. That's why a small group is cheap to include.
+@ bug 10m | The signal that fires when people are happy
+`needs_reading` decides which conversations go on the pile for people to read. It flags every customer who asks two questions, and every customer who gets an answer and leaves. Most of those are fine.
+
+A conversation is a list of events, in order. `("asks", "bill")` is a question, with its topic. `("answer", "")` is the assistant's reply. `("thanks", "")` and `("pays", "")` are signs that whatever was asked before them is settled. `("calls", "")` means that the customer rang the call centre.
+
+Return `True` in two cases, and `False` in all others:
+
+- The customer asks about a topic that they've asked about before, and there was no `thanks` or `pays` in between.
+- The customer calls.
+```
+def needs_reading(events: list[tuple[str, str]]) -> bool:
+-|    asked = [topic for what, topic in events if what == "asks"]
+-|    return len(asked) > 1 or events[-1][0] == "answer"
++|    unsettled = set()
++|    for what, topic in events:
++|        if what == "calls":
++|            return True
++|        if what in ("thanks", "pays"):
++|            unsettled.clear()
++|        if what == "asks":
++|            if topic in unsettled:
++|                return True
++|            unsettled.add(topic)
++|    return False
+//////
+A, T, P, C = ("answer", ""), ("thanks", ""), ("pays", ""), ("calls", "")
+
+
+def ask(topic):
+    return ("asks", topic)
+
+
+check("one question, one answer, and they leave", needs_reading([ask("bill"), A]), False)
+check("two questions about different things", needs_reading([ask("bill"), A, ask("moving"), A]), False)
+check("the same question twice", needs_reading([ask("bill"), A, ask("bill"), A]), True)
+check("the same question, with another one in between", needs_reading([ask("bill"), A, ask("moving"), A, ask("bill"), A]), True)
+check("asks, pays, and asks about the next bill", needs_reading([ask("bill"), A, P, ask("bill"), A]), False)
+check("asks twice, and says thanks at the end", needs_reading([ask("bill"), A, ask("bill"), A, T]), True)
+check("says thanks for one thing, and then asks twice about another", needs_reading([ask("bill"), A, T, ask("solar"), A, ask("solar"), A]), True)
+check("two things settled by one thank-you, and one comes up again", needs_reading([ask("bill"), A, ask("moving"), A, T, ask("bill"), A]), False)
+check("says thanks, and then asks the same thing twice more", needs_reading([ask("bill"), A, T, ask("bill"), A, ask("bill"), A]), True)
+check("one question, and then a phone call", needs_reading([ask("bill"), A, C]), True)
+check("says thanks, and calls all the same", needs_reading([ask("bill"), A, T, C]), True)
+check("calls, and then writes thanks", needs_reading([ask("bill"), A, C, T]), True)
+check("nothing happened at all", needs_reading([]), False)
+```
+hint: Go through the events in order and keep a set of the topics that aren't settled yet. What puts a topic into it, and what empties it?
+done: Leaving says nothing by itself, because a good answer ends a conversation as well as a bad one does. A signal gets useful when you look at what happened just before it.
+@ fill 20m | Take the customer out, and leave the failure in
+Write the two functions that turn a customer's numbers into stand-ins. They do account numbers, meter numbers and phone numbers. (Names are done elsewhere.)
+
+`stand_in(number, rng)` gives back a text of the same length. Each digit from 1 to 9 is replaced by one from 1 to 9 that `rng` chooses. Zeros and everything else stay as they are, so `"0048213"` could become `"0073946"`.
+
+`scrub(task, numbers, rng)` gives back a copy of the task with every one of `numbers` replaced by its stand-in, wherever it is: in the question, and in the keys and values of `lookup`. The task itself doesn't change.
+
+- The same number gets the same stand-in everywhere.
+- No two numbers get the same stand-in, and no stand-in is one of the real `numbers`.
+- One number can be part of another one. Then the longer one is replaced as a whole.
+- With no numbers, the copy says the same as the task.
+```
+import json
+import re
+
+
+def stand_in(number: str, rng) -> str:
+-|    return "<NUMBER>"  # <- write this part
++|    return "".join(
++|        rng.choice("123456789") if c in "123456789" else c
++|        for c in number)
+
+
+def scrub(task: dict, numbers: list[str], rng) -> dict:
+-|    return task  # <- write this part
++|    fakes = {}
++|    for number in sorted(numbers, key=len, reverse=True):
++|        fake = stand_in(number, rng)
++|        while fake in numbers or fake in fakes.values():
++|            fake = stand_in(number, rng)
++|        fakes[number] = fake
++|    text = json.dumps(task, ensure_ascii=False)
++|    if fakes:
++|        any_of_them = "|".join(map(re.escape, fakes))
++|        text = re.sub(any_of_them, lambda m: fakes[m[0]], text)
++|    return json.loads(text)
+//////
+import copy
+import random
+
+
+def shape(text):
+    return "".join("9" if c in "123456789" else c for c in text)
+
+
+got = [stand_in("0048213", random.Random(n)) for n in range(40)]
+check("a stand-in keeps the shape: same length, same zeros", {shape(g) for g in got}, {"0099999"})
+check("different dice, different stand-ins", len(set(got)) > 30, True)
+check("the same dice, the same stand-in", stand_in("0048213", random.Random(7)) == stand_in("0048213", random.Random(7)), True)
+check("the plus and the spaces stay", shape(stand_in("+44 20 7946 0958", random.Random(1))), "+99 90 9999 0999")
+
+account, meter = "0048213", "0048213550"
+task = {
+    "question": f"Account {account}, meter {meter}. Why does {account} say $412?",
+    "lookup": {account: "$412", f"meter {meter}": {"account": account, "city": "Zürich", "read": [1, 2]}},
+    "must_say": "$412",
+}
+before = copy.deepcopy(task)
+for seed in range(20):
+    new = scrub(task, [account, meter], random.Random(seed))
+    text = json.dumps(new, ensure_ascii=False)
+    check("no real number is left", [n for n in (account, meter) if n in text], [])
+    words = new["question"].replace(".", "").replace(",", "").split()
+    fake, fake_meter = words[1], words[3]
+    check("both stand-ins have the right shape", (shape(fake), shape(fake_meter)), ("0099999", "0099999990"))
+    check("the same stand-in in the question both times", words[6], fake)
+    check("the meter has a stand-in of its own, and not the account's with the end stuck on", fake_meter.startswith(fake), False)
+    check("and in the keys and values of the lookup", new["lookup"], {fake: "$412", f"meter {fake_meter}": {"account": fake, "city": "Zürich", "read": [1, 2]}})
+    check("the right answer hasn't changed", new["must_say"], "$412")
+check("the task itself hasn't changed", task, before)
+
+flats = {"question": "Flat 07, flat 04 or flat 02?", "lookup": {"07": "a", "04": "b", "02": "c"}, "must_say": "a"}
+for seed in range(60):
+    new = scrub(flats, ["07", "04", "02"], random.Random(seed))
+    check("three numbers get three stand-ins", len(new["lookup"]), 3)
+    check("and none of them is a real one", {"07", "04", "02"} & set(new["lookup"]), set())
+    check("in the order that they were in", list(new["lookup"].values()), ["a", "b", "c"])
+czech = {"question": "Dvořák here, at extension 0159.", "lookup": {"0159": "Dvořák"}, "must_say": "Dvořák"}
+new = scrub(czech, ["0159"], random.Random(1))
+check("a name with letters that aren't in English", (new["question"][:6], new["must_say"]), ("Dvořák", "Dvořák"))
+check("no numbers, no change", scrub(task, [], random.Random(1)), before)
+```
+hint: For `scrub`, first make a dictionary from each number to its stand-in, and roll again if a stand-in is taken. Then turn the task into text with `json.dumps`, replace everything in *one* pass of `re.sub` with a function, and read it back. In a pattern like `a|b`, the first one that fits wins, so the longest has to come first. And look at what `json.dumps` does to `ř`.
+done: The stand-in keeps what can matter to a program: the length, the zeros, and which number is which. You can't know in advance what mattered this time, so the next step is always to run it on the version that failed.
+@ bug 30m | Fix the pull request
+This is Monday's job from "Read this code". It gets last week's flagged conversations and makes tests of them. `suite` is the list of tests, and it's in a repo that 60 engineers can read. So can they read the tickets in `tracker`.
+
+A flagged conversation, or `trace`, has `question`, `lookup` (the customer's bills as they were that day), `answer` (what the assistant said), `group`, `account`, and `private`, a list of everything in it that belongs to the customer.
+
+These are ready to use, below the line. Read what each one says about itself.
+
+- `sample(flagged, each, rng)`
+- `people.right_answer(trace)`
+- `scrub(task, private, rng)`
+
+What's wanted:
+
+- Take up to 10 from each group.
+- If the assistant was right after all, leave the conversation out.
+- A task has three keys, `question`, `lookup` and `must_say`, and nothing of the customer's in any of them.
+- Try each task on `old`, the version that failed, up to eight times. If it fails at least once, it goes into `suite`, and a ticket goes to `tracker` with the scrubbed question.
+- `monday` returns a list of the tasks that never failed. An engineer looks at those, and they don't get a ticket.
+```
+-|import re
+-|
+-|
+def passes(assistant, task):
+    answer = assistant(task["question"], task["lookup"])
+    return task["must_say"] in answer
+
+
+def monday(flagged, people, billing, old, new,
+           suite, tracker, rng):
+-|    for trace in flagged[:40]:
+-|        # so that whoever fixes it can see what happened
+-|        tracker.open("Wrong answer", trace["question"])
+-|        question = re.sub(
+-|            r"\d{7}", "<ACCOUNT>", trace["question"])
+-|        bills = billing.read(trace["account"])
+-|        task = {
+-|            "question": question,
+-|            "lookup": {"<ACCOUNT>": bills},
+-|            "must_say": trace["answer"],
+-|        }
+-|        if passes(new, task):
+-|            suite.append(task)
++|    never_failed = []
++|    for trace in sample(flagged, 10, rng):
++|        right = people.right_answer(trace)
++|        if right is None:
++|            continue
++|        task = {
++|            "question": trace["question"],
++|            "lookup": trace["lookup"],
++|            "must_say": right,
++|        }
++|        task = scrub(task, trace["private"], rng)
++|        if all(passes(old, task) for _ in range(8)):
++|            never_failed.append(task)
++|            continue
++|        suite.append(task)
++|        tracker.open("Wrong answer", task["question"])
++|    return never_failed
+//////
+import json
+import random
+import re
+
+# ---- Ready to use ----
+
+
+def sample(flagged, each, rng):
+    """Up to `each` traces from every group, picked at random."""
+    groups = {}
+    for trace in flagged:
+        groups.setdefault(trace["group"], []).append(trace)
+    return [t for g in groups.values() for t in rng.sample(g, min(each, len(g)))]
+
+
+class People:
+    """An expert who reads the trace, with the billing system open."""
+
+    def __init__(self):
+        self.read = 0
+
+    def right_answer(self, trace):
+        """The words that a right answer has to contain.
+
+        None if the assistant's answer was right after all.
+        """
+        self.read += 1
+        return trace["truth"]
+
+
+def scrub(task, private, rng):
+    """A copy with stand-ins in place of everything in `private`.
+
+    They have the same shape, and the same value gets the same one.
+    """
+    fakes = {}
+    for value in sorted(private, key=len, reverse=True):
+        while (fake := "".join(
+            rng.choice("123456789") if c in "123456789" else rng.choice("abcdefgh") if c.islower() else rng.choice("KLMNPRST") if c.isupper() else c
+            for c in value
+        )) in private or fake in fakes.values():
+            pass
+        fakes[value] = fake
+    text = json.dumps(task, ensure_ascii=False)
+    if fakes:
+        text = re.sub("|".join(map(re.escape, fakes)), lambda m: fakes[m[0]], text)
+    return json.loads(text)
+
+
+# ---- A week at the power company ----
+class Billing:
+    def read(self, account):
+        """What the customer owes today."""
+        return "$95"
+
+
+class Tracker:
+    def __init__(self):
+        self.tickets = []
+
+    def open(self, title, text):
+        self.tickets.append(f"{title}: {text}")
+
+
+def look_up(question, lookup, as_number):
+    account = re.search(r"account (\S+?)[.?!]", question)[1]
+    if as_number and account.isdigit():
+        account = str(int(account))
+    return f"It's {lookup[account]}." if account in lookup else "I can't find that account."
+
+
+class Old:
+    """Loses the zeros at the front of an account number. And one question in the week goes wrong only now and then."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def __call__(self, question, lookup):
+        if "now and then" in question:
+            self.calls += 1
+            return "I can't find that account." if self.calls % 8 == 0 else look_up(question, lookup, False)
+        return look_up(question, lookup, True)
+
+
+def new(question, lookup):
+    return look_up(question, lookup, False)
+
+
+def trace(group, name, account, amount="$412", truth="", extra=""):
+    question = f"I'm {name}. What do I owe on account {account}?{extra}"
+    return {"group": group, "account": account, "question": question, "lookup": {account: amount}, "answer": "I can't find that account.",
+            "truth": truth or amount, "private": [name, account]}
+
+
+def week(flagged, suite=None, seed=1):
+    people, tracker, suite = People(), Tracker(), [] if suite is None else suite
+    returned = monday(flagged, people, Billing(), Old(), new, suite, tracker, random.Random(seed))
+    return suite, tracker.tickets, returned, people
+
+
+def one(tasks, what="the suite"):
+    check(f"how many tests are in {what}", len(tasks), 1)
+    return tasks[0]
+
+
+grace = trace("bills", "Grace Oyelaran", "0048213")
+suite, tickets, returned, _ = week([grace])
+everything = json.dumps([suite, tickets])
+check("what's left of Grace Oyelaran in the suite and the tickets", [p for p in ("Grace", "Oyelaran", "0048213", "48213") if p in everything], [])
+task = one(suite)
+check("a right answer has to say", task.get("must_say"), "$412")
+check("the lookup is the one from that day", list(task["lookup"].values()), ["$412"])
+check("its keys", sorted(task), ["lookup", "must_say", "question"])
+check("does the test fail on the version that failed?", passes(Old(), task), False)
+check("and pass on the new one?", passes(new, task), True)
+check("one ticket", len(tickets), 1)
+check("and it has the scrubbed question in it", task["question"] in tickets[0], True)
+check("tests that never failed", returned, [])
+
+fine = dict(trace("bills", "Omar Haddad", "7312445"), answer="It's $412.", truth=None)
+suite, tickets, returned, _ = week([fine])
+check("the assistant was right after all: tests, tickets, never failed", (len(suite), len(tickets), len(returned or [])), (0, 0, 0))
+
+plain = trace("bills", "Omar Haddad", "7312445")
+suite, tickets, returned, _ = week([plain])
+check("a test that never fails on the old version: tests and tickets", (len(suite), len(tickets)), (0, 0))
+back = one(returned or [], "the list of those that never failed")
+check("and nothing of Omar Haddad's is in it", [p for p in ("Omar", "Haddad", "7312445") if p in json.dumps(back)], [])
+check("but it has its right answer", back["must_say"], "$412")
+
+rare = trace("moving", "Ana Lima", "7312446", extra=" It goes wrong now and then.")
+suite, tickets, returned, _ = week([rare])
+check("a failure that shows up once in eight tries: tests, never failed", (len(suite), len(returned or [])), (1, 0))
+
+flagged = [trace("bills", f"Customer {chr(65 + n % 26)}x{chr(97 + n // 26)}", f"00{48213 + n}", amount=f"${400 + n}") for n in range(200)]
+flagged += [trace("solar", f"Panel {chr(65 + n)}y", f"00{91111 + n}", amount="$7") for n in range(6)]
+flagged += [trace("outages", f"Dark {chr(65 + n)}z", f"00{81111 + n}", amount="$30") for n in range(25)]
+already = {"question": "an older test", "lookup": {}, "must_say": "x"}
+suite, tickets, returned, people = week(flagged, suite=[already])
+check("the older test is still there", suite[0], already)
+owed = [int(t["must_say"][1:]) for t in suite[1:]]
+count = {"bills": sum(n >= 400 for n in owed), "outages": owed.count(30), "solar": owed.count(7)}
+check("how many tests from each group", count, {"bills": 10, "outages": 10, "solar": 6})
+check("traces that a person had to read", people.read, 26)
+again = [int(t["must_say"][1:]) for t in week(flagged, seed=2)[0]]
+check("other dice pick other bills", sorted(again) == sorted(owed), False)
+```
+hint: Work from the bottom up. What does a finished task need, and which helper gives it to you? Scrub the whole task at once and not only the question, and do it before anything leaves the function. Then ask `old`, and not `new`: `all(passes(old, task) for _ in range(8))` is true when it has never failed.
+done: Nothing leaves before it's scrubbed, a person says what's right, and no test gets in that hasn't been seen to fail. Each of those is one line, and leaving one out doesn't raise an error.
+@ build 30m | What the signals don't show
+Write the weekly number. People have read some conversations from each pile, and the piles have very different sizes, so you can't add up what they found.
+
+`piles` has one entry for each pile, such as `"solar": {"size": 20, "read": 20, "wrong": 19, "flagged": True}`. The pile of conversations that no signal flagged has `"flagged": False`.
+
+`week(piles)` returns a dict with these keys:
+
+- `unread`: the names of the piles that have conversations in them of which none were read, in the order they're given
+- `wrong`: how many conversations were wrong in the whole week, estimated and rounded to a whole number. If 11 of 20 were wrong in a pile of 140, that pile counts for 77.
+- `share`: what share of all the conversations that is, to 3 places
+- `noticed`: of the wrong ones, the share that's in flagged piles, to 3 places. If nothing was wrong, it's `None`.
+- `margin`: how far `share` could be off, to 3 places. For each pile, take (its size ÷ all conversations)² × p × (1 − p) ÷ read, where p is the share that was wrong. Add those up, take the square root, and multiply by 1.96, which makes it wide enough to hold the truth about 95 times in 100.
+
+Round only at the end. If any pile is unread, the last four are all `None`, because you don't know. A pile of size 0 changes nothing.
+```
+def week(piles: dict[str, dict]) -> dict:
+-|    return {}  # <- write this part
++|    piles = {k: p for k, p in piles.items() if p["size"]}
++|    unread = [k for k, p in piles.items() if not p["read"]]
++|    if unread:
++|        return {"unread": unread, "wrong": None, "share": None,
++|                "noticed": None, "margin": None}
++|    total = sum(p["size"] for p in piles.values())
++|    wrong = noticed = spread = 0.0
++|    for p in piles.values():
++|        share = p["wrong"] / p["read"]
++|        wrong += p["size"] * share
++|        if p["flagged"]:
++|            noticed += p["size"] * share
++|        weight = p["size"] / total
++|        spread += weight**2 * share * (1 - share) / p["read"]
++|    return {
++|        "unread": [],
++|        "wrong": round(wrong),
++|        "share": round(wrong / total, 3),
++|        "noticed": round(noticed / wrong, 3) if wrong else None,
++|        "margin": round(1.96 * spread**0.5, 3),
++|    }
+//////
+def pile(size, read, wrong, flagged=True):
+    return {"size": size, "read": read, "wrong": wrong, "flagged": flagged}
+
+
+def look(got, *keys):
+    return {key: got.get(key, "missing") for key in keys}
+
+
+ten_weeks = {"bills": pile(560, 20, 9), "outages": pile(140, 20, 11), "moving": pile(80, 20, 13), "solar": pile(20, 20, 19), "not flagged": pile(9200, 400, 20, False)}
+got = week(ten_weeks)
+check("how many were wrong", look(got, "wrong", "share"), {"wrong": 860, "share": 0.086})
+check("how many of those the signals showed", look(got, "noticed"), {"noticed": 0.465})
+check("the margin", look(got, "margin"), {"margin": 0.023})
+check("every pile was read", look(got, "unread"), {"unread": []})
+
+got = week({**ten_weeks, "not flagged": pile(9200, 0, 0, False), "solar": pile(20, 0, 0)})
+check("two piles weren't read, so you don't know", got, {"unread": ["solar", "not flagged"], "wrong": None, "share": None, "noticed": None, "margin": None})
+got = week({"bills": pile(300, 30, 0), "not flagged": pile(700, 70, 0, False)})
+check("nothing was wrong", got, {"unread": [], "wrong": 0, "share": 0.0, "noticed": None, "margin": 0.0})
+got = week({"bills": pile(300, 30, 3), "empty": pile(0, 0, 0), "not flagged": pile(700, 7, 1, False)})
+check("a pile with nothing in it changes nothing", got, {"unread": [], "wrong": 130, "share": 0.13, "noticed": 0.231, "margin": 0.184})
+got = week({"a": pile(10, 3, 1), "b": pile(10, 3, 1), "c": pile(10, 3, 1, False)})
+check("round at the end, and not for each pile", look(got, "wrong", "share"), {"wrong": 10, "share": 0.333})
+```
+hint: Go through the piles once and add up three things: the wrong ones, the wrong ones that were flagged, and the spread. Deal with the empty piles and the unread ones before that.
+done: 860 wrong answers in a week, and the signals pointed at about half of them. A dashboard made of signals can't show you the rest, so some of the reading always goes to conversations that look fine.

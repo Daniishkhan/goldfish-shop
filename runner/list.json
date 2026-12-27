@@ -2914,5 +2914,65 @@
     "hint": "With Python's sets, `stops <= fixed` asks whether everything in `stops` is also in `fixed`. For `plan`, `itertools.combinations(days, size)` gives you each group of that size. Picking the best single fix again and again won't find a pair.",
     "done": "The order of the list isn't the order of the work. A small type can be worth very little alone, and the most of all once another one is out of its way.",
     "made": "0b69932656304c5b"
+  },
+  {
+    "id": "51.1",
+    "chapter": "51. See the test fail first",
+    "title": "The solar customers that were never read",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/51_see_the_test_fail_first/1_the_solar_customers_that_were_never_read.py",
+    "solution": "solutions/51_see_the_test_fail_first/1_the_solar_customers_that_were_never_read.py",
+    "hint": "The biggest group decides how many you need, and hardly by its size. Go up a few at a time, and watch the first line that's printed.",
+    "done": "Fourteen from 560 tell you nearly as much as fourteen from 80. How many you read is what counts, and not what share of the group it is. That's why a small group is cheap to include.",
+    "made": "39b18c2d6e0a10e4"
+  },
+  {
+    "id": "51.2",
+    "chapter": "51. See the test fail first",
+    "title": "The signal that fires when people are happy",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/51_see_the_test_fail_first/2_the_signal_that_fires_when_people_are_happy.py",
+    "solution": "solutions/51_see_the_test_fail_first/2_the_signal_that_fires_when_people_are_happy.py",
+    "hint": "Go through the events in order and keep a set of the topics that aren't settled yet. What puts a topic into it, and what empties it?",
+    "done": "Leaving says nothing by itself, because a good answer ends a conversation as well as a bad one does. A signal gets useful when you look at what happened just before it.",
+    "made": "1d5b2770621fd679"
+  },
+  {
+    "id": "51.3",
+    "chapter": "51. See the test fail first",
+    "title": "Take the customer out, and leave the failure in",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/51_see_the_test_fail_first/3_take_the_customer_out_and_leave_the_failure_in.py",
+    "solution": "solutions/51_see_the_test_fail_first/3_take_the_customer_out_and_leave_the_failure_in.py",
+    "hint": "For `scrub`, first make a dictionary from each number to its stand-in, and roll again if a stand-in is taken. Then turn the task into text with `json.dumps`, replace everything in one pass of `re.sub` with a function, and read it back. In a pattern like `a|b`, the first one that fits wins, so the longest has to come first. And look at what `json.dumps` does to `ř`.",
+    "done": "The stand-in keeps what can matter to a program: the length, the zeros, and which number is which. You can't know in advance what mattered this time, so the next step is always to run it on the version that failed.",
+    "made": "cf84d5deaff324cc"
+  },
+  {
+    "id": "51.4",
+    "chapter": "51. See the test fail first",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/51_see_the_test_fail_first/4_fix_the_pull_request.py",
+    "solution": "solutions/51_see_the_test_fail_first/4_fix_the_pull_request.py",
+    "hint": "Work from the bottom up. What does a finished task need, and which helper gives it to you? Scrub the whole task at once and not only the question, and do it before anything leaves the function. Then ask `old`, and not `new`: `all(passes(old, task) for _ in range(8))` is true when it has never failed.",
+    "done": "Nothing leaves before it's scrubbed, a person says what's right, and no test gets in that hasn't been seen to fail. Each of those is one line, and leaving one out doesn't raise an error.",
+    "made": "4887c955345d9666"
+  },
+  {
+    "id": "51.5",
+    "chapter": "51. See the test fail first",
+    "title": "What the signals don't show",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/51_see_the_test_fail_first/5_what_the_signals_dont_show.py",
+    "solution": "solutions/51_see_the_test_fail_first/5_what_the_signals_dont_show.py",
+    "hint": "Go through the piles once and add up three things: the wrong ones, the wrong ones that were flagged, and the spread. Deal with the empty piles and the unread ones before that.",
+    "done": "860 wrong answers in a week, and the signals pointed at about half of them. A dashboard made of signals can't show you the rest, so some of the reading always goes to conversations that look fine.",
+    "made": "b7c86f5046ec6157"
   }
 ]

@@ -535,14 +535,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** A spreadsheet, or a small page of your own. LangSmith Insights and Braintrust Topics group runs by themselves, Langfuse and Microsoft have guides, and Inspect Scout puts one question to every run.
 - **Paper:** *Which Agent Causes Task Failures and When?* (Zhang et al., 2025): the best method for finding the step that decided a failure was right 14% of the time.
 
-### 51. From production to regression test
-*The flywheel: quiet signals, and failures that become evals.*
-- **Opener:** The thumbs-down rate is 0.1%, and everyone's pleased. Meanwhile, one user in twelve asks the same question again in other words.
-- **Primitive:** Quiet signals (asking again, editing, walking away), a sample worth reading, a failure that becomes an eval task for good.
-- **Sum:** 10,000 runs, and one user in 200 clicks a thumb: 50 opinions. If 8% quietly ask again in other words, that's 800 more that nobody was counting.
-- **Exercises:** 1. Change the sample so that rare failures are in it. 2. Find the signal that also fires when people are happy. 3. Build `promote(trace)`, which makes an eval task with the personal details taken out.
-- **Out loud:** How does your system get better every week? How do you use customers' data for evals, and what mustn't you do?
-- **In the wild:** Tracing tools can turn a trace into a dataset row. Deciding which ones is still your job.
+### 51. See the test fail first
+*Quiet signals, a sample worth reading, and failures that become tests.*
+- **Opener:** A power company's team turns 40 real failures a week into tests. After ten weeks all 400 pass before every release, and the same complaints come back. Run on the versions that got those customers wrong, 290 of them pass.
+- **Primitive:** Quiet signals (asking again, calling, walking away), which say where to read and are never a score. Some from each group, and some that look fine. A failure that becomes a test for good, with stand-ins that keep the shape of what they replace. And it has to fail on the version that failed.
+- **Sum:** 400 tests were made from real failures. In 250 of them, the failure went out with the customer's details. Another 60 only go wrong one time in three, and were run once, so 40 of those passed. That's 290 tests that pass on the version that failed. Run it 8 times, and a failure like that shows up 19 times in 20.
+- **Exercises:** 1. Read enough from each group that a common failure can't hide. 2. Find the signal that also fires when people are happy. 3. Replace a customer's numbers, and keep what made them fail. 4. Fix the pull request from the review. 5. Build the weekly number, with what the signals don't show.
+- **Out loud:** 10,000 conversations a week, and thumbs-down is at 0.1%: how do you make it better every week? How do you use customers' data for evals, and what mustn't you do?
+- **In the wild:** Langfuse, LangSmith, Braintrust and Phoenix can all turn a trace into a test. Some fill in what the assistant said as the right answer. Deciding which traces are worth it is still your job.
 
 ### 52. A gate that people trust
 *Evals in CI, shadow runs and A/B tests.*
