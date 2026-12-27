@@ -228,6 +228,9 @@
 56|design round|An interview where you design a system out loud, in 45 minutes to an hour. They want to see what you ask, what you choose, and what you think will break.|design round,design rounds
 56|envelope sum|A rough calculation that fits on the back of an envelope. In a minute it tells you whether you need three servers or three hundred.|envelope sum,envelope sums
 57|pre-filtering|Leaving out the documents that this user may not see before you search, and not after. The model can't leak what it never got.|pre-filtering
+59|fixed window|Counting by the clock: so many a minute, and at every full minute the count starts again from zero. It's one number for each customer. Around the turn of a minute, twice as many can get through.|fixed window,fixed windows
+59|sliding window|Counting back from now: how many in the last 60 seconds? No customer gets a double share around the turn of a minute, but you have to remember when each request came.|sliding window,sliding windows
+59|test oracle|Another way to know the right answer, to compare your code with. Often it's the same thing written slowly and plainly. It finds mistakes that the code and its own tests have in common.|test oracle,test oracles
 60|recording|A file with the answers that a model gave, which your code can play back. It lets other people run your work without a key and get the same result, for nothing.|recording
 60|held-out question|A question that you put away before you start and ask only once, at the end. You never tuned anything on it, so its score isn't flattered by all the versions that you tried.|held-out question,held-out questions
 60|evidence pack|A few links that show your work: something that runs, a report with numbers, a design. A hiring manager can check it in two minutes, and doesn't have to take your word for it.|evidence pack

@@ -1,0 +1,603 @@
+@ number 5m | How far apart is far enough?
+1,000 requests were refused in the same second, and all of them were told to wait 10 seconds. The machine behind the limiter can take 50 requests in one second. So each caller adds a bit of chance to its wait: somewhere between 0 and `SPREAD` seconds.
+
+Set `SPREAD` so that no second gets more than 50 requests, and every request is back within 40 seconds of being refused. (The seed is fixed, so you get the same dice each time.)
+```
+import random
+from collections import Counter
+
+-|SPREAD = 10  # <- change this number
++|SPREAD = 29  # <- change this number
+
+
+def comes_back(clients, wait, spread):
+    """How many come back in each second."""
+    dice = random.Random(1)
+    return Counter(int(wait + dice.random() * spread)
+                   for _ in range(clients))
+
+
+back = comes_back(1000, wait=10, spread=SPREAD)
+print("the busiest second:", max(back.values()), "requests")
+print("the last ones are back in second", max(back))
+//////
+check("no second gets more than 50", max(back.values()) <= 50, True)
+check("all are back within 40 seconds", 10 + SPREAD <= 40, True)
+```
+hint: 1,000 divided by 50 is 20, so 20 seconds would do if they came back evenly. Dice aren't even. Try it and look at the busiest second.
+done: The average second is easy to work out, and it isn't the one that hurts. Leave room for the busiest.
+@ bug 20m | Find the bug first
+The model's answer arrives in pieces, and the page should show as much of it as there is. `so_far(text)` gets JSON that was cut off somewhere, and returns the value up to there. It's for looking at, and never for acting on.
+
+It has two bugs, and both of them show the reader something that isn't true or hide something that is. Find an input for each **before you change a line**. Cutting `whole` in every possible place is a good way to look for them.
+
+- Text that was cut is shown as far as it goes: `{"to": "An` gives `{"to": "An"}`. If the cut is inside an escape like `\n` or `\u00e9`, leave out that one character.
+- A number at the very end may not be all there, so leave it out. `{"n": 41` gives `{}`, and `{"n": 41,` gives `{"n": 41}`. A list works the same way: `[7, 41` gives `[7]`.
+- If the name of a field is cut, or its value hasn't begun, leave the field out.
+- If there's nothing to show yet, return `None`.
+```
+import json
++|import re
+
+
+def so_far(text):
+    closers, inside, escaped = [], False, False
+    for char in text:
+-|        if char == '"':
+-|            inside = not inside
++|        if escaped:
++|            escaped = False
++|        elif inside and char == "\\":
++|            escaped = True
++|        elif char == '"':
++|            inside = not inside
+        elif not inside and char in "{[":
+            closers.append("}" if char == "{" else "]")
+        elif not inside and char in "}]":
+            closers.pop()
++|    if not inside:
++|        text = re.sub(r"-?\d[\d.eE+-]*$", "", text)
+    end = "".join(reversed(closers))
+    while text:  # close it, and if that's no good, cut one more
+        for quote in ('"', "") if inside else ("",):
+            try:
+                return json.loads(text + quote + end)
+            except ValueError:
+                pass
+        text = text[:-1]
+    return None
+
+
+whole = r'{"to": "An \"old\" caf\u00e9", "n": 4100, "ok": true}'
+for cut in (12, 20, 42, len(whole)):
+    print(whole[:cut], "->", so_far(whole[:cut]))
+//////
+check("text that was cut", so_far('{"to": "An'), {"to": "An"})
+check("a quote inside the text", so_far(r'{"to": "An \"old'), {"to": 'An "old'})
+check("a quote, and then a bracket", so_far(r'{"to": "a \" {[", "ok": tr'), {"to": 'a " {['})
+check("a list that comes after a quote like that", so_far(r'{"to": "a \"b\"", "in": [80, {"x": "y'), {"to": 'a "b"', "in": [80, {"x": "y"}]})
+check("a backslash at the end of the text", so_far('{"path": "C:\\\\", "to": "An'), {"path": "C:\\", "to": "An"})
+check("cut inside an escape", [so_far(r'{"to": "An' + tail) for tail in ("\\", r"\u", r"\u00", r"\u00e")], [{"to": "An"}] * 4)
+check("a number that may not be finished", so_far('{"n": 41'), {})
+check("a number that is", so_far('{"n": 41,'), {"n": 41})
+check("the last number in a list", so_far('[7, -41'), [7])
+check("a number like 4.1e3, cut anywhere", [so_far('{"a": 1, "n": 4.1e+3'[:cut]) for cut in range(15, 21)], [{"a": 1}] * 6)
+check("digits inside a text are only text", so_far('{"to": "room 41'), {"to": "room 41"})
+check("a true at the end is all there", so_far('{"ok": true'), {"ok": True})
+check("a field with half a name", so_far('{"a": 1, "am'), {"a": 1})
+check("a field with no value yet", so_far('{"a": 1, "am":'), {"a": 1})
+check("lists in objects in lists", so_far('[{"a": [1, {"b": "x'), [{"a": [1, {"b": "x"}]}])
+check("nothing to show", (so_far(""), so_far("tr")), (None, None))
+
+
+def fits(part, all_of_it):
+    """Is this something that you'd see on the way to the whole value?"""
+    if isinstance(all_of_it, str):
+        return isinstance(part, str) and all_of_it.startswith(part)
+    if isinstance(all_of_it, dict):
+        return isinstance(part, dict) and all(k in all_of_it and fits(v, all_of_it[k]) for k, v in part.items())
+    if isinstance(all_of_it, list):
+        return isinstance(part, list) and len(part) <= len(all_of_it) and all(map(fits, part, all_of_it))
+    return part == all_of_it and type(part) is type(all_of_it)
+
+
+big = json.dumps({"to": 'She said "no" \\ caf\u00e9 {[', "sums": [4100, -2.5e-07, [80, "x"]], "ok": True, "none": None, "in": {"n": 41}})
+wrong = [big[:cut] for cut in range(2, len(big)) if not fits(so_far(big[:cut]), json.loads(big))]
+check("a long one, cut in every place: cuts that show something untrue", wrong[:1], [])
+check("and in one piece", so_far(big), json.loads(big))
+```
+hint: One bug is about a `"` that doesn't end the text, because there's a `\` in front of it. (And a `\` can have a `\` in front of it too.) The other is about what `4100` looks like when only half of it is there.
+done: You had an input that failed before you had an idea why. In a round, say that input out loud first: it proves that you've found the bug, and afterwards it proves that you've fixed it.
+@ bug 30m | Fix the pull request
+This is the limiter from "Read this code". Both servers use it, and they share the table `asks`, with the columns `key` and `at`.
+
+- In any 60 seconds, at most `LIMIT` requests of one key get in, even when both servers ask at the same moment. A request that came in exactly 60 seconds ago doesn't count any more.
+- A refused request leaves no trace. It returns `{"status": 429, "wait": w}`, where `w` is the number of seconds until there's room, plus `10 * clock.dice()`. `dice()` gives a number from 0 to 1.
+- `model.ask(request)` can raise an error. Ask at most three times in all, and then return `{"status": 503}`. However often you ask, it's one request of the customer's. (The model's client waits between tries, so you don't have to.)
+- Rows of this key that don't count any more get deleted.
+- The table isn't locked while the model is working.
+
+The connection makes every statement final at once. For several statements that belong together, start with `BEGIN IMMEDIATE`, which keeps the other server out until you `COMMIT`.
+```
+LIMIT, WINDOW = 10, 60  # ten requests in 60 seconds
+
+
++|def let_in(db, key, now):
++|    """0 if it's in, or else how long until there's room."""
++|    db.execute("BEGIN IMMEDIATE")
++|    db.execute("DELETE FROM asks WHERE key = ? AND at <= ?",
++|               (key, now - WINDOW))
++|    used, oldest = db.execute(
++|        "SELECT count(*), min(at) FROM asks WHERE key = ?",
++|        (key,)).fetchone()
++|    if used < LIMIT:
++|        db.execute("INSERT INTO asks VALUES (?, ?)", (key, now))
++|    db.execute("COMMIT")
++|    return 0 if used < LIMIT else oldest + WINDOW - now
++|
++|
+def handle(db, key, request, model, clock):
+-|    now = clock.now()
+-|    used = db.execute(
+-|        """SELECT count(*) FROM asks
+-|           WHERE key = ? AND at > ?""",
+-|        (key, now - WINDOW)).fetchone()[0]
+-|    db.execute("INSERT INTO asks VALUES (?, ?)", (key, now))
+-|    if used >= LIMIT:
+-|        return {"status": 429, "wait": WINDOW}
+-|    try:
+-|        return {"status": 200, "text": model.ask(request)}
+-|    except Exception:
+-|        # the model is busy, so go round again
+-|        return handle(db, key, request, model, clock)
++|    wait = let_in(db, key, clock.now())
++|    if wait:
++|        return {"status": 429,
++|                "wait": wait + 10 * clock.dice()}
++|    for _ in range(3):
++|        try:
++|            return {"status": 200, "text": model.ask(request)}
++|        except Exception:
++|            pass  # it's still the same request
++|    return {"status": 503}
+//////
+import sqlite3
+
+
+class TwoServers(sqlite3.Connection):
+    """If ours looks before it takes, the other server lets a request in between the two."""
+
+    other_at = None
+
+    def execute(self, sql, values=()):
+        words = sql.upper().split()
+        cursor = super().execute(sql, values)
+        if self.other_at is None or words[0] not in ("SELECT", "WITH") or "INSERT" in words:
+            return cursor
+        if self.locked:
+            return cursor
+        rows, at, self.other_at = cursor.fetchall(), self.other_at, None
+        if self.in_transaction:
+            raise sqlite3.OperationalError("database is locked: a plain BEGIN lets the other server in, so use BEGIN IMMEDIATE")
+        super().execute("INSERT INTO asks VALUES ('acme', ?)", (at,))
+        return type("Rows", (), {"fetchone": lambda _: rows[0] if rows else None, "fetchall": lambda _: rows, "__iter__": lambda _: iter(rows)})()
+
+    @property
+    def locked(self):
+        return self.in_transaction and self.kind in ("IMMEDIATE", "EXCLUSIVE")
+
+    kind = ""
+
+
+def watch(db):
+    def seen(sql):
+        words = sql.upper().replace(";", " ").split()
+        if words and words[0] == "BEGIN":
+            db.kind = words[1] if len(words) > 1 else ""
+    db.set_trace_callback(seen)
+    return db
+
+
+class Clock:
+    def __init__(self, at=1000, dice=0.0):
+        self.at, self.roll = at, dice
+
+    def now(self):
+        return self.at
+
+    def dice(self):
+        return self.roll
+
+
+class Model:
+    def __init__(self, db, fails=0):
+        self.db, self.fails, self.asked, self.held = db, fails, 0, False
+
+    def ask(self, request):
+        self.asked += 1
+        self.held = self.held or self.db.in_transaction
+        if self.asked > 50:
+            raise SystemExit("not yet  it asks the model for ever")
+        if self.asked <= self.fails:
+            raise ConnectionError("the model is busy")
+        return "answer to " + request
+
+
+def server(*rows, at=1000, dice=0.0, fails=0):
+    db = watch(sqlite3.connect(":memory:", isolation_level=None, factory=TwoServers))
+    db.execute("CREATE TABLE asks (key TEXT, at REAL)")
+    db.executemany("INSERT INTO asks VALUES (?, ?)", rows)
+    return db, Clock(at, dice), Model(db, fails)
+
+
+def ask(db, clock, model, key="acme"):
+    return handle(db, key, "q", model, clock)
+
+
+def ages(db, key="acme"):
+    return [at for at, in db.execute("SELECT at FROM asks WHERE key = ? ORDER BY at", (key,)).fetchall()]
+
+
+ok = {"status": 200, "text": "answer to q"}
+db, clock, model = server()
+check("ten requests get in", [ask(db, clock, model) for _ in range(10)], [ok] * 10)
+check("the eleventh is told when", ask(db, clock, model), {"status": 429, "wait": 60})
+check("another key isn't affected", ask(db, clock, model, "zenith"), ok)
+
+rows = [("acme", 950 + n) for n in range(10)]
+db, clock, model = server(*rows)
+check("there's room in 10 seconds", ask(db, clock, model), {"status": 429, "wait": 10})
+check("and the model wasn't asked", model.asked, 0)
+db, clock, model = server(*rows, dice=0.5)
+check("the same, with some chance in it", ask(db, clock, model), {"status": 429, "wait": 15.0})
+for _ in range(20):
+    ask(db, clock, model)
+check("20 more refused requests leave no trace", len(ages(db)), 10)
+clock.at = 1009
+check("one second too early", ask(db, clock, model)["status"], 429)
+clock.at = 1010
+check("exactly 60 seconds after the first one", ask(db, clock, model), ok)
+check("and it isn't in the table any more", ages(db), [951 + n for n in range(9)] + [1010])
+
+db, clock, model = server(*rows[1:])  # nine are in, so there's one place left
+db.other_at = 1000
+ask(db, clock, model)
+check("one place left, and both servers want it: requests let in", len(ages(db)) <= 10, True)
+
+db, clock, model = server(fails=2)
+check("the model is busy twice", ask(db, clock, model), ok)
+check("and that was one request of the customer's", len(ages(db)), 1)
+db, clock, model = server(fails=50)
+check("the model stays busy", ask(db, clock, model), {"status": 503})
+check("so it was asked", (model.asked, len(ages(db))), (3, 1))
+db, clock, model = server()
+ask(db, clock, model)
+check("the table was locked while the model worked", (model.held, db.in_transaction), (False, False))
+db, clock, model = server(*rows)
+ask(db, clock, model)
+check("or after a refusal", db.in_transaction, False)
+```
+hint: Split it in two. One function only decides whether the request gets in, and it's the one with `BEGIN IMMEDIATE` and `COMMIT` (on both ways out). `handle` calls it once and then loops over the tries. The oldest request that counts tells you when there's room.
+done: Look and take belong together, and trying again doesn't belong to them. Once those were in two functions, each fault had one obvious place to be fixed.
+@ build 40m | The rate limiter, against the clock
+Set a timer for 40 minutes, start a recording on your phone, and talk. Write it level by level, and run it after each. If you're done early, use the rest to break it yourself, and don't tidy.
+
+Write a class `Limiter(limit, seconds)`:
+
+- **Level 1.** `ask(who, now)` returns `0` if the request gets in. At most `limit` requests of each customer get in within any `seconds`, wherever you start counting. One that got in exactly `seconds` ago doesn't count any more. A refused request doesn't count at all.
+- **Level 2.** If it's refused, `ask` returns how many seconds later there'd be room.
+- **Level 3.** Memory. `held()` returns how many times or requests you're storing, for all customers together. After each `ask`, nothing may be left that's `seconds` old or older, even if it belongs to a customer who never came back. The same goes for the customers themselves: keep nothing about one who has no request that counts.
+
+`now` is in seconds, it can have a fraction, and it never goes backwards.
+```
++|from collections import Counter, deque
++|
++|
+class Limiter:
+    def __init__(self, limit, seconds):
+-|        pass
+-|
+-|    def ask(self, who, now):
+-|        return None  # <- write this class
+-|
+-|    def held(self):
+-|        return None
++|        self.limit, self.seconds = limit, seconds
++|        self.line = deque()    # (when, who), oldest first
++|        self.used = Counter()  # who -> how many count
++|
++|    def ask(self, who, now):
++|        old = now - self.seconds
++|        while self.line and self.line[0][0] <= old:
++|            _, gone = self.line.popleft()
++|            self.used[gone] -= 1
++|            if not self.used[gone]:
++|                del self.used[gone]
++|        if self.used[who] < self.limit:
++|            self.line.append((now, who))
++|            self.used[who] += 1
++|            return 0
++|        first = min(at for at, name in self.line
++|                    if name == who)
++|        return first + self.seconds - now
++|
++|    def held(self):
++|        return len(self.line)
+//////
+import random
+
+
+def stored(thing, seen=None):
+    """Counts what an object holds on to, however it's stored."""
+    seen = set() if seen is None else seen
+    if id(thing) in seen or isinstance(thing, (int, float, str, bool, type(None), type)):
+        return 0
+    seen.add(id(thing))
+    if isinstance(thing, dict):
+        return len(thing) + sum(stored(v, seen) for v in thing.values())
+    if hasattr(thing, "__dict__"):
+        return stored(vars(thing), seen)
+    try:
+        return len(thing) + sum(stored(v, seen) for v in thing)
+    except TypeError:
+        return 0
+
+
+def true_wait(times, limit, seconds, now):
+    """The slow and obvious way, to compare with."""
+    used = sorted(t for t in times if now - t < seconds)
+    return 0 if len(used) < limit else used[len(used) - limit] + seconds - now
+
+
+limiter = Limiter(3, 60)
+check("level 1: three get in", [limiter.ask("A", 0) for _ in range(3)], [0, 0, 0])
+check("and the fourth doesn't", bool(limiter.ask("A", 1)), True)
+check("another customer isn't affected", limiter.ask("B", 1), 0)
+check("60 seconds later there's room", limiter.ask("A", 60), 0)
+limiter = Limiter(3, 60)
+got = [limiter.ask("A", now) == 0 for now in (59, 59.5, 59.9, 61, 62, 118.9, 119, 119.2, 119.5)]
+check("around the turn of a minute", got, [True] * 3 + [False] * 3 + [True, False, True])
+limiter = Limiter(1, 60)
+got = [limiter.ask("A", now) == 0 for now in range(0, 121, 10)]
+check("a customer who keeps asking still gets in", got, [now % 60 == 0 for now in range(0, 121, 10)])
+
+limiter = Limiter(2, 60)
+check("level 2: how long until there's room", [limiter.ask("A", now) for now in (0, 25, 30, 59)], [0, 0, 30, 1])
+check("it's right about that", [limiter.ask("A", now) for now in (60, 61)], [0, 24])
+
+dice = random.Random(7)
+for limit, seconds in ((1, 7), (3, 20), (5, 60)):
+    limiter, let_in, now = Limiter(limit, seconds), {}, 0
+    for n in range(400):
+        now, who = now + dice.choice((0, 0, 1, 2, 5, 30)), dice.choice("ABC")
+        wanted = true_wait(let_in.get(who, []), limit, seconds, now)
+        got = limiter.ask(who, now)
+        if got != wanted:
+            check(f"400 random requests, {limit} in {seconds}s: number {n}, {who} at {now}s", got, wanted)
+        if wanted == 0:
+            let_in.setdefault(who, []).append(now)
+check("1,200 random requests, compared with the slow way", True, True)
+
+limiter = Limiter(3, 60)
+for n in range(500):
+    limiter.ask(f"customer {n}", n / 100)
+check("level 3: 500 customers, one request each", limiter.held(), 500)
+limiter.ask("A", 200)
+check("a long time later, one request", limiter.held(), 1)
+check("and nothing else is left in there either", stored(limiter) < 20, True)
+for _ in range(1000):
+    limiter.ask("A", 201)
+check("1,000 more, and only two of those get in", limiter.held(), 3)
+check("the refused ones left nothing", stored(limiter) < 30, True)
+```
+hint: For level 1, keep the times of the requests that got in, for each customer. For level 2, look at the oldest one that still counts. Level 3 is easier with one line for everyone, oldest first: what's too old is always at the front.
+done: Now listen to the recording. Did you say what you'd build before you built it? How many minutes were left when level 2 ran? Those are what you'd talk about two servers in.
+@ build 25m | Which test would you write next?
+An assistant has written ten limiters, and all of them look good. Three are right, and seven have a bug. Write `fine(Limiter)`, which returns `True` for a limiter that's right and `False` for one that isn't.
+
+`Limiter(limit, seconds)` has one method: `allow(who, now)` returns `True` or `False`. The rules are the ones in this chapter: at most `limit` requests of each customer in any `seconds`, one that's exactly `seconds` old doesn't count any more, and refused ones don't count at all.
+
+It already has the three tests that most people write first. They catch two of the seven. You can write more tests by hand, or compare with a slow version over random requests, or both. (Make a new `Limiter` for each test. `now` never goes backwards.)
+```
+def fine(Limiter):
+    a = Limiter(3, 60)
+    said = [a.allow("A", now) for now in range(4)]
+    if said != [True, True, True, False]:
+        return False  # three get in, and the fourth doesn't
+    if not a.allow("B", 4):
+        return False  # another customer isn't affected
+    if not a.allow("A", 300):
+        return False  # much later there's room again
++|    dice = random.Random(3)
++|    for _ in range(300):
++|        limit, seconds = dice.randint(1, 4), dice.randint(5, 90)
++|        a, let_in, now = Limiter(limit, seconds), [], 0
++|        for _ in range(30):
++|            now += dice.choice((0, 1, 4, seconds // 2, seconds))
++|            who = dice.choice("AB")
++|            used = sum(name == who and now - at < seconds
++|                       for at, name in let_in)
++|            if a.allow(who, now) != (used < limit):
++|                return False
++|            if used < limit:
++|                let_in.append((now, who))
+    return True
+//////
+import random
+from collections import defaultdict, deque
+
+
+def make(allow):
+    class Limiter:
+        def __init__(self, limit, seconds):
+            self.limit, self.seconds, self.times, self.all, self.count = limit, seconds, defaultdict(list), deque(), defaultdict(int)
+
+        def allow(self, who, now):
+            return allow(self, who, now)
+    return Limiter
+
+
+def usual(me, who, now, *, age=lambda me, t, now: now - t < me.seconds, limit=lambda me: me.limit, refused=False):
+    me.times[who] = [t for t in me.times[who] if age(me, t, now)]
+    ok = len(me.times[who]) < limit(me)
+    if ok or refused:
+        me.times[who].append(now)
+    return ok
+
+
+def one_line(me, who, now):
+    while me.all and now - me.all[0][0] >= me.seconds:
+        me.all.popleft()
+    ok = sum(name == who for _, name in me.all) < me.limit
+    if ok:
+        me.all.append((now, who))
+    return ok
+
+
+def last_few(me, who, now):
+    times = me.times[who]
+    ok = len(times) < me.limit or now - times[-me.limit] >= me.seconds
+    if ok:
+        times.append(now)
+    return ok
+
+
+def by_the_minute(me, who, now):
+    me.count[who, now // me.seconds] += 1
+    return me.count[who, now // me.seconds] <= me.limit
+
+
+def everyone(me, who, now):
+    return usual(me, "all of them", now)
+
+
+def for_ever(me, who, now):
+    me.count[who] += 1
+    return me.count[who] <= me.limit
+
+
+def starts_again(me, who, now):
+    """The window starts with a request, and the count goes back to nothing when it's over."""
+    if not me.times[who] or now - me.times[who][0] >= me.seconds:
+        me.times[who] = []
+    ok = len(me.times[who]) < me.limit
+    if ok:
+        me.times[who].append(now)
+    return ok
+
+
+good = {"it keeps a list for each customer": usual, "it keeps one line for everyone": one_line, "it looks at the last few times": last_few}
+bad = {
+    "it starts again at every full minute": by_the_minute,
+    "all customers share one limit": everyone,
+    "it never forgets": for_ever,
+    "it counts refused requests": lambda me, who, now: usual(me, who, now, refused=True),
+    "a request that's exactly 60 seconds old still counts": lambda me, who, now: usual(me, who, now, age=lambda me, t, now: now - t <= me.seconds),
+    "it's always 60 seconds, whatever you ask for": lambda me, who, now: usual(me, who, now, age=lambda me, t, now: now - t < 60),
+    "it starts again when the first request is old": starts_again,
+}
+for n, (what, allow) in enumerate(good.items(), 1):
+    check(f"right one {n}, {what}", fine(make(allow)), True)
+got = {what: fine(make(allow)) for what, allow in bad.items()}
+missed = [n for n, passed in enumerate(got.values(), 1) if passed]
+print(f"         you caught {7 - len(missed)} of the 7 wrong ones")
+check("the wrong ones that got past you", missed, [])
+```
+hint: Number 1 fails around the turn of a minute. Number 4 fails when a refused customer keeps asking. Numbers 5 and 6 need the exact second, and a window that isn't 60. Number 7 needs requests that are spread out within the window.
+done: "It passes its tests" said very little about those seven. If you have ten minutes left in a round with an assistant, this is the best way that I know to spend them.
+@ build 45m | It grows while you're writing it
+Some rounds don't get harder to break. They get bigger: you pass one level, and the next one changes the rules. Here a customer buys credits and uses them up. Finish each level before you read the next one, and see what it costs you.
+
+Write a class `Credits`. `now` never goes backwards, and amounts are whole numbers.
+
+- **Level 1.** `add(who, amount)` gives credits to a customer. `balance(who, now)` says how many there are. `spend(who, amount, now)` takes some and returns `True`. If there aren't enough, it takes none and returns `False`.
+- **Level 2.** Credits can run out: with `add(who, amount, until=100)` they're gone from second 100 on. Without `until` they last. `spend` uses the ones that run out first.
+- **Level 3.** Requests get sent twice. `spend(who, amount, now, job="j1")` with a `job` that has already been paid for takes nothing, and returns `True`. One that was refused may try again. Each customer has job names of their own.
+- **Level 4.** `refund(who, job)` puts the credits of a job back where they came from, so what would have run out at 100 still does. It returns `True`, or `False` if that job hasn't been paid for, or has been refunded already. After a refund, the same job can be paid for again.
+```
++|from collections import defaultdict
++|
++|
+class Credits:
+    def __init__(self):
+-|        pass
+-|
+-|    def balance(self, who, now):
+-|        return None  # <- write this class, level by level
++|        self.lots = defaultdict(list)  # who -> [until, left]
++|        self.paid = {}  # (who, job) -> [(lot, how many)]
++|
++|    def add(self, who, amount, until=float("inf")):
++|        self.lots[who].append([until, amount])
++|
++|    def balance(self, who, now):
++|        return sum(left for until, left in self.lots[who]
++|                   if now < until)
++|
++|    def spend(self, who, amount, now, job=None):
++|        if job is not None and (who, job) in self.paid:
++|            return True
++|        if amount > self.balance(who, now):
++|            return False
++|        taken = []
++|        for lot in sorted(self.lots[who], key=lambda x: x[0]):
++|            if now < lot[0] and amount:
++|                some = min(lot[1], amount)
++|                lot[1] -= some
++|                amount -= some
++|                taken.append((lot, some))
++|        if job is not None:
++|            self.paid[who, job] = taken
++|        return True
++|
++|    def refund(self, who, job):
++|        if (who, job) not in self.paid:
++|            return False
++|        for lot, some in self.paid.pop((who, job)):
++|            lot[1] += some
++|        return True
+//////
+c = Credits()
+check("level 1: a customer you don't know has", c.balance("A", 0), 0)
+c.add("A", 100)
+c.add("A", 50)
+check("add", c.balance("A", 0), 150)
+check("spend", (c.spend("A", 120, 1), c.balance("A", 1)), (True, 30))
+check("too much", (c.spend("A", 31, 2), c.balance("A", 2)), (False, 30))
+check("the last of them", (c.spend("A", 30, 3), c.balance("A", 3)), (True, 0))
+check("another customer has nothing to do with it", (c.spend("B", 1, 3), c.balance("B", 3)), (False, 0))
+
+c = Credits()
+c.add("A", 10)
+c.add("A", 10, until=200)
+c.add("A", 10, until=100)
+check("level 2: all three count", c.balance("A", 99), 30)
+check("the first to run out are used first", (c.spend("A", 5, 99), c.balance("A", 99), c.balance("A", 100)), (True, 25, 20))
+check("what has run out can't be spent", (c.spend("A", 21, 100), c.balance("A", 100)), (False, 20))
+check("over two lots", (c.spend("A", 15, 150), c.balance("A", 150), c.balance("A", 200)), (True, 5, 5))
+
+c = Credits()
+c.add("A", 100)
+c.add("B", 100)
+check("level 3: sent twice", [c.spend("A", 40, 1, job="j1") for _ in range(2)], [True, True])
+check("and paid once", c.balance("A", 1), 60)
+check("no job name: that's two requests", ([c.spend("A", 10, 1) for _ in range(2)], c.balance("A", 1)), ([True, True], 40))
+check("another customer's j1 is another job", (c.spend("B", 40, 1, job="j1"), c.balance("B", 1)), (True, 60))
+check("a refused job", c.spend("A", 70, 2, job="j2"), False)
+c.add("A", 100)
+check("can try again", (c.spend("A", 70, 3, job="j2"), c.balance("A", 3)), (True, 70))
+check("paid for, so it's still fine with nothing left", (c.spend("A", 70, 4), c.spend("A", 70, 4, job="j2"), c.balance("A", 4)), (True, True, 0))
+
+c = Credits()
+c.add("A", 10, until=100)
+c.add("A", 10)
+c.spend("A", 15, 1, job="j1")
+check("level 4: a refund", (c.refund("A", "j1"), c.balance("A", 1)), (True, 20))
+check("what would have run out still does", c.balance("A", 100), 10)
+check("only once", (c.refund("A", "j1"), c.balance("A", 1)), (False, 20))
+check("a job that you don't know, and another customer's", (c.refund("A", "j9"), c.refund("B", "j1")), (False, False))
+check("pay for it again", (c.spend("A", 15, 2, job="j1"), c.balance("A", 2)), (True, 5))
+check("a refund that comes too late for some of it", (c.refund("A", "j1"), c.balance("A", 150)), (True, 10))
+```
+hint: One number for each customer is enough for level 1, and level 2 breaks it: keep a list of lots, each with its end and what's left. For level 4, remember which lots a job took from, and how much from each.
+done: Which level made you throw code away? That's the question to ask at the start of a round like this: "what's likely to change?"

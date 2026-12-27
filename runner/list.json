@@ -3396,6 +3396,78 @@
     "made": "e6c566bbc8c59bc9"
   },
   {
+    "id": "59.1",
+    "chapter": "59. Break it before they do",
+    "title": "How far apart is far enough?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/59_break_it_before_they_do/1_how_far_apart_is_far_enough.py",
+    "solution": "solutions/59_break_it_before_they_do/1_how_far_apart_is_far_enough.py",
+    "hint": "1,000 divided by 50 is 20, so 20 seconds would do if they came back evenly. Dice aren't even. Try it and look at the busiest second.",
+    "done": "The average second is easy to work out, and it isn't the one that hurts. Leave room for the busiest.",
+    "made": "abc84f4a4ac69388"
+  },
+  {
+    "id": "59.2",
+    "chapter": "59. Break it before they do",
+    "title": "Find the bug first",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/59_break_it_before_they_do/2_find_the_bug_first.py",
+    "solution": "solutions/59_break_it_before_they_do/2_find_the_bug_first.py",
+    "hint": "One bug is about a `\"` that doesn't end the text, because there's a `\\` in front of it. (And a `\\` can have a `\\` in front of it too.) The other is about what `4100` looks like when only half of it is there.",
+    "done": "You had an input that failed before you had an idea why. In a round, say that input out loud first: it proves that you've found the bug, and afterwards it proves that you've fixed it.",
+    "made": "e841e00df59b8453"
+  },
+  {
+    "id": "59.3",
+    "chapter": "59. Break it before they do",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/59_break_it_before_they_do/3_fix_the_pull_request.py",
+    "solution": "solutions/59_break_it_before_they_do/3_fix_the_pull_request.py",
+    "hint": "Split it in two. One function only decides whether the request gets in, and it's the one with `BEGIN IMMEDIATE` and `COMMIT` (on both ways out). `handle` calls it once and then loops over the tries. The oldest request that counts tells you when there's room.",
+    "done": "Look and take belong together, and trying again doesn't belong to them. Once those were in two functions, each fault had one obvious place to be fixed.",
+    "made": "6dd3376af0c36f83"
+  },
+  {
+    "id": "59.4",
+    "chapter": "59. Break it before they do",
+    "title": "The rate limiter, against the clock",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/59_break_it_before_they_do/4_the_rate_limiter_against_the_clock.py",
+    "solution": "solutions/59_break_it_before_they_do/4_the_rate_limiter_against_the_clock.py",
+    "hint": "For level 1, keep the times of the requests that got in, for each customer. For level 2, look at the oldest one that still counts. Level 3 is easier with one line for everyone, oldest first: what's too old is always at the front.",
+    "done": "Now listen to the recording. Did you say what you'd build before you built it? How many minutes were left when level 2 ran? Those are what you'd talk about two servers in.",
+    "made": "377ac36be0133f60"
+  },
+  {
+    "id": "59.5",
+    "chapter": "59. Break it before they do",
+    "title": "Which test would you write next?",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/59_break_it_before_they_do/5_which_test_would_you_write_next.py",
+    "solution": "solutions/59_break_it_before_they_do/5_which_test_would_you_write_next.py",
+    "hint": "Number 1 fails around the turn of a minute. Number 4 fails when a refused customer keeps asking. Numbers 5 and 6 need the exact second, and a window that isn't 60. Number 7 needs requests that are spread out within the window.",
+    "done": "\"It passes its tests\" said very little about those seven. If you have ten minutes left in a round with an assistant, this is the best way that I know to spend them.",
+    "made": "fab8c331da4b1e65"
+  },
+  {
+    "id": "59.6",
+    "chapter": "59. Break it before they do",
+    "title": "It grows while you're writing it",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/59_break_it_before_they_do/6_it_grows_while_youre_writing_it.py",
+    "solution": "solutions/59_break_it_before_they_do/6_it_grows_while_youre_writing_it.py",
+    "hint": "One number for each customer is enough for level 1, and level 2 breaks it: keep a list of lots, each with its end and what's left. For level 4, remember which lots a job took from, and how much from each.",
+    "done": "Which level made you throw code away? That's the question to ask at the start of a round like this: \"what's likely to change?\"",
+    "made": "e046e5f04b13e9f9"
+  },
+  {
     "id": "60.1",
     "chapter": "60. Show the evidence",
     "title": "How many questions beat luck?",

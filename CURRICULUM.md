@@ -616,12 +616,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Out loud:** Design a runtime for coding agents that work for hours. Design a workflow engine for agents, and tell me why not to use Temporal.
 - **In the wild:** `tiny-shop` is the second of these. Bring it with you.
 
-### 59. Coding rounds
+### 59. Break it before they do
 *Forty minutes with a blank file, and two hours with an AI assistant.*
-- **Opener:** "Write a rate limiter. You've got 40 minutes." The code works on the first run. The round is lost at minute 35, when they ask what happens with two servers.
-- **Primitive:** Rate limiter, retry with backoff, replay, BM25, a parser for partial JSON and tool calls in pieces, a context compactor, a bounded worker pool with cancelling. For each one: say the plan, get the small case working, then break it yourself. Then the newer kind of round: build something in two hours with an AI assistant, show it, and defend it.
+- **Opener:** "Write a rate limiter: ten requests a minute for each customer. You've got 40 minutes." The code works on the first run. The round is lost at minute 35, when they ask what happens with two servers.
+- **Primitive:** Ask until there are three examples. Get the smallest version running by about minute 16. Then break it yourself, out loud: the edge of the minute, "no" without a time, the crowd that comes back, two servers. Then the newer kind of round, two hours with an AI assistant: read what it wrote, compare it with a slow version, and list what you checked. The same routine for retry with backoff, replay, BM25, a streaming parser, a context compactor and a worker pool, which are built in their own chapters.
 - **Sum:** 1,000 clients are rate-limited in the same second, and all wait exactly 10 seconds: 1,000 come back at once. Spread at random over those 10: 100 a second.
-- **Exercises:** 1. The rate limiter, in 40 minutes. 2. The partial JSON parser, with a bug to find first. 3. Two hours, an assistant and a vague request: build it, and list what you checked. The other coding rounds are extras.
+- **Exercises:** 1. Spread a crowd until no second is too full. 2. Find two bugs in a parser for partial JSON. 3. Fix the pull request: a limiter for two servers. 4. The rate limiter, in 40 minutes. 5. Write the tests that catch seven wrong limiters. 6. Prepaid credits, in four levels that change the rules. The two-hour build is under "Your turn", because no machine can mark it.
 - **Out loud:** Talk me through this code as if I'd just joined. Which test would you write next?
 - **In the wild:** Sierra and Applied Intuition both have a two-hour build followed by a demo. Anthropic and Datadog forbid AI in live rounds unless they've told you otherwise. The rule can change from one round to the next, so ask.
 
@@ -759,4 +759,5 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 55 | interview loop, scorecard, debrief |
 | 56 | design round, envelope sum |
 | 57 | pre-filtering |
+| 59 | fixed window, sliding window, test oracle |
 | 60 | recording, held-out question, evidence pack |
