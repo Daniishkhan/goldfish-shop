@@ -2136,6 +2136,66 @@
     "made": "12c7b48fc51f13bf"
   },
   {
+    "id": "36.1",
+    "chapter": "36. Undo in reverse",
+    "title": "When do you cancel again?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/36_undo_in_reverse/1_when_do_you_cancel_again.py",
+    "solution": "solutions/36_undo_in_reverse/1_when_do_you_cancel_again.py",
+    "hint": "Two numbers decide it: the slowest arrival, and the end of the free day. Anything between them will do.",
+    "done": "The second look has to come after the last booking that could still arrive, and before a cancel starts to cost money. If there's no room between those two, you need the other side to remember the cancel.",
+    "made": "2af1d36006e57192"
+  },
+  {
+    "id": "36.2",
+    "chapter": "36. Undo in reverse",
+    "title": "The room that wasn't on the list",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/36_undo_in_reverse/2_the_room_that_wasnt_on_the_list.py",
+    "solution": "solutions/36_undo_in_reverse/2_the_room_that_wasnt_on_the_list.py",
+    "hint": "Two lines are in the wrong order. After you've swapped them, the sold-out step is on the list too, so its cancel needs a `try` of its own.",
+    "done": "Write down how to undo a step before you do it. The price is an undo that sometimes finds nothing, so it has to be able to cope with that.",
+    "made": "d85173c58b48a7e4"
+  },
+  {
+    "id": "36.3",
+    "chapter": "36. Undo in reverse",
+    "title": "The hotel that remembers",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/36_undo_in_reverse/3_the_hotel_that_remembers.py",
+    "solution": "solutions/36_undo_in_reverse/3_the_hotel_that_remembers.py",
+    "hint": "Start `cancel` with the mark: `INSERT` a row that says `cancelled`, and `ON CONFLICT (key) DO NOTHING`. After that no booking can get in. Then change `booked` to `cancelled`, and let `rowcount` tell you whether there was a room to give back.",
+    "done": "The mark goes in first, so whichever arrives second finds a row. Your callers can stop waiting to see whether a slow booking turns up.",
+    "made": "418abd2e85e8b4c7"
+  },
+  {
+    "id": "36.4",
+    "chapter": "36. Undo in reverse",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/36_undo_in_reverse/4_fix_the_pull_request.py",
+    "solution": "solutions/36_undo_in_reverse/4_fix_the_pull_request.py",
+    "hint": "Write `undo_trip` first. For each open key: if it's the budget and something else is open, stop. Try the cancel, and go on if the supplier is down. Close the key if it was cancelled, or if it's too late for the booking to arrive. After the loop, look at whether anything is still open. Then `book_trip` only has to call `note` before each step, and `undo_trip` when something fails.",
+    "done": "One function undoes a trip, whoever left it halfway: a sold-out car, a timeout or a dead worker. And the traveller only hears what's already true.",
+    "made": "7690cbfac5debcfe"
+  },
+  {
+    "id": "36.5",
+    "chapter": "36. Undo in reverse",
+    "title": "A saga that survives a crash",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/36_undo_in_reverse/5_a_saga_that_survives_a_crash.py",
+    "solution": "solutions/36_undo_in_reverse/5_a_saga_that_survives_a_crash.py",
+    "hint": "Four kinds of entry are enough: started, done, failed and undone, each with the step's name. Write \"started\" before you call `do`. When `run()` begins, look for a \"failed\" in the log. If there is one, skip the way forward.",
+    "done": "Everything that matters is in the log, and it's written before the step and not after. That's why the crash can come at any moment. A workflow engine keeps this log for you.",
+    "made": "336c746962a3a83b"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

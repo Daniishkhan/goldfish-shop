@@ -374,12 +374,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 36. Undo in reverse
 *Sagas, compensation and child workflows.*
-- **Opener:** A travel agent has booked the flight and the hotel, and the car is sold out. There's no `ROLLBACK` across three companies.
-- **Primitive:** For each step, record how to undo it before doing it. When something fails, undo in reverse. An undo can fail too. A child job that can be stopped with its parent.
-- **Sum:** Five bookings, each fine 98% of the time: 9.6% of trips need something undone. At 1,000 trips a day, rollback isn't a corner case. It's 96 jobs.
-- **Exercises:** 1. Put the undo steps in the right order. 2. Find the bug: the undo is recorded after the step. 3. Build `Saga`, with `do`, `undo` and `run`.
-- **Out loud:** How do you roll back something that touched three other companies? What if the undo fails?
-- **In the wild:** A plain `try` and a list in Temporal. Its child workflows have a rule for what happens when the parent closes.
+- **Opener:** A company's travel agent books 1,000 trips a day, and when one booking in a trip fails, it cancels the others. The June report says that all 2,882 failed trips were undone. Then the suppliers' invoices arrive, with 288 bookings for trips that no longer exist.
+- **Primitive:** For each step, write down how to undo it before doing it. When something fails, undo in reverse, and keep at it, because an undo can fail too. "Nothing here" isn't the same as "nothing will come": a slow booking can arrive after its own cancel. A child job that's asked to stop with its parent, and not killed.
+- **Sum:** Five bookings, each fine 98% of the time: 9.6% of trips need something undone. At 1,000 trips a day that's 96 a day, and 2,882 a month. If one in ten of them failed because a booking was slow, and it goes through after the cancel, that's 288 bookings a month for trips that don't exist: $57,600 at $200 each.
+- **Exercises:** 1. Choose when to cancel a second time. 2. Find the bug: the undo is recorded after the step. 3. Write the hotel's side, which remembers a cancel. 4. Fix the pull request from the review. 5. Build `Saga`, which survives a crash at any moment.
+- **Out loud:** How do you roll back something that touched three other companies? What if the undo fails? The cancel says that there's nothing to cancel: are you done?
+- **In the wild:** A plain `try` and a list in Temporal, a `Saga` class in its Java SDK, an `error_handler` for each node in LangGraph, and a fence in Seata that refuses a late step. Temporal's child workflows have a rule for what happens when the parent closes.
 - **Paper:** *Sagas* (Garcia-Molina and Salem, 1987): a long job made of small ones, each with its own undo.
 
 ### 37. Ship a fix to a six-week-old job

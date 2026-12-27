@@ -1,0 +1,644 @@
+@ number 5m | When do you cancel again?
+These bookings all timed out, and the first cancel found nothing. Then they arrived anyway, some of them hours later. `LOOK_AGAIN` is how many minutes after the first cancel you send the second one. At 5 minutes, four of them are left behind.
+
+Cancelling is free for the first 24 hours, and after that you pay for the room. Set `LOOK_AGAIN` so that no booking is left behind and no cancel costs anything.
+```
+-|LOOK_AGAIN = 5  # minutes. <- change this number
++|LOOK_AGAIN = 12 * 60  # minutes. <- change this number
+
+# how long after our first cancel each booking arrived
+arrived_after = {
+    "T-813/hotel": 1,
+    "T-840/car": 48,
+    "T-877/flight": 610,
+    "T-902/hotel": 6,
+    "T-951/train": 95,
+}
+
+left_behind = [key for key, minutes in arrived_after.items()
+               if minutes > LOOK_AGAIN]
+print("left behind:", left_behind)
+//////
+check("bookings that are left behind", left_behind, [])
+check("the second cancel is still free", 0 < LOOK_AGAIN < 24 * 60, True)
+```
+hint: Two numbers decide it: the slowest arrival, and the end of the free day. Anything between them will do.
+done: The second look has to come after the last booking that could still arrive, and before a cancel starts to cost money. If there's no room between those two, you need the other side to remember the cancel.
+@ bug 10m | The room that wasn't on the list
+The hotel booked the room, and its answer got lost. So `book_trip` sees a `TimeoutError`, and the hotel isn't on the list of things to undo.
+
+Put that right. Now `cancel` will sometimes be called for a booking that was never made, and then it raises `NotFound`. That's fine, so go on to the next one. If `cancel` raises anything else, let it out as before. (Going on to the others and trying again later is for exercise 36.4.)
+
+`book_trip` still returns `True` when everything is booked, and `False` when the trip was undone.
+```
+STEPS = ("budget", "flight", "hotel", "car")
+
+
+class NotFound(Exception):
+    """There's no such booking."""
+
+
+def book_trip(trip, api):
+    undo = []
+    try:
+        for step in STEPS:
+            key = f"{trip}/{step}"
+-|            api.book(key)
+-|            undo.append(key)
++|            undo.append(key)
++|            api.book(key)
+        return True
+    except Exception as error:
+        print("failed:", error)
+        for key in reversed(undo):
+-|            api.cancel(key)
++|            try:
++|                api.cancel(key)
++|            except NotFound:
++|                pass
+        return False
+//////
+class Api:
+    def __init__(self, bad="", how="", broken=""):
+        self.bad, self.how, self.broken = bad, how, broken
+        self.booked, self.log = [], []
+
+    def book(self, key):
+        step = key.split("/")[1]
+        if step == self.bad and self.how == "sold out":
+            raise LookupError(f"the {step} is sold out")
+        self.booked.append(key)
+        if step == self.bad:
+            raise TimeoutError(f"no answer from the {step}")
+
+    def cancel(self, key):
+        step = key.split("/")[1]
+        if step == self.broken:
+            raise ConnectionError(f"the {step} is down")
+        if key not in self.booked:
+            raise NotFound(key)
+        self.booked.remove(key)
+        self.log.append(step)
+
+
+def attempt(trip, api):
+    try:
+        return book_trip(trip, api)
+    except NotFound:
+        return "NotFound got out"
+    except Exception as error:
+        return type(error).__name__
+
+
+api = Api()
+check("a quiet day", (attempt("T-1", api), len(api.booked)), (True, 4))
+for bad in STEPS:
+    api = Api(bad, "no answer")
+    said = attempt("T-2", api)
+    check(f"no answer from the {bad}, though it was booked", (said, api.booked), (False, []))
+    api = Api(bad, "sold out")
+    said = attempt("T-3", api)
+    check(f"the {bad} is sold out", (said, api.booked), (False, []))
+api = Api("car", "no answer")
+attempt("T-4", api)
+check("undone in this order", api.log, ["car", "hotel", "flight", "budget"])
+api = Api("car", "sold out", broken="flight")
+check("a cancel that fails for another reason isn't hidden", attempt("T-5", api), "ConnectionError")
+```
+hint: Two lines are in the wrong order. After you've swapped them, the sold-out step is on the list too, so its cancel needs a `try` of its own.
+done: Write down how to undo a step before you do it. The price is an undo that sometimes finds nothing, so it has to be able to cope with that.
+@ fill 20m | The hotel that remembers
+Now you're the hotel, or any service that other teams book from. Write its two functions, so that a cancel wins even if it arrives before its booking.
+
+`bookings` has a `key`, which is unique, and a `state`: `booked` or `cancelled`. `hotel` has one row, and `free` is how many rooms are left. There's always room in these checks.
+
+- `book(db, key)` books a room and takes one off `free`. If the key is already there, booked or cancelled, it changes nothing. It returns `True` if the key has a room, and `False` if it was cancelled.
+- `cancel(db, key)` gives the room back, if there was one. If there wasn't, it still leaves a row that says `cancelled`, so that a late booking is refused.
+
+Both may be called twice. And another request can get in between any two of your queries, so don't look first and change afterwards.
+```
+def book(db, key):
+-|    return True  # <- write this part
++|    new = db.execute("""
++|        INSERT INTO bookings VALUES (?, 'booked')
++|        ON CONFLICT (key) DO NOTHING""", (key,)).rowcount
++|    if new:
++|        db.execute("UPDATE hotel SET free = free - 1")
++|    row = db.execute("SELECT state FROM bookings WHERE key = ?",
++|                     (key,)).fetchone()
++|    return row[0] == "booked"
+
+
+def cancel(db, key):
+-|    pass  # <- write this part
++|    db.execute("""
++|        INSERT INTO bookings VALUES (?, 'cancelled')
++|        ON CONFLICT (key) DO NOTHING""", (key,))
++|    freed = db.execute("""
++|        UPDATE bookings SET state = 'cancelled'
++|        WHERE key = ? AND state = 'booked'""", (key,)).rowcount
++|    if freed:
++|        db.execute("UPDATE hotel SET free = free + 1")
+//////
+import sqlite3
+
+
+class Busy(sqlite3.Connection):
+    """Lets another request in, straight after our query number `after`."""
+
+    after, other = 0, None
+
+    def execute(self, sql, values=()):
+        cursor = super().execute(sql, values)
+        if sql.split()[0].upper() == "BEGIN":
+            self.after = 0  # the table is locked, so the other one has to wait
+        if self.after:
+            self.after -= 1
+            if not self.after:
+                rows = cursor.fetchall()
+                count = cursor.rowcount
+                self.other(self)
+                return type("Rows", (), {"rowcount": count, "fetchone": lambda _: rows[0] if rows else None, "fetchall": lambda _: rows, "__iter__": lambda _: iter(rows)})()
+        return cursor
+
+
+def hotel():
+    db = sqlite3.connect(":memory:", isolation_level=None, factory=Busy)
+    db.execute("CREATE TABLE bookings (key TEXT PRIMARY KEY, state TEXT)")
+    db.execute("CREATE TABLE hotel (free INTEGER)")
+    db.execute("INSERT INTO hotel VALUES (10)")
+    return db
+
+
+def now(db, key):
+    row = db.execute("SELECT state FROM bookings WHERE key = ?", (key,)).fetchone()
+    return (row and row[0], db.execute("SELECT free FROM hotel").fetchone()[0])
+
+
+db = hotel()
+check("a booking gets a room", book(db, "T-1"), True)
+check("and there's one room less", now(db, "T-1"), ("booked", 9))
+check("the same booking again", (book(db, "T-1"), now(db, "T-1")), (True, ("booked", 9)))
+book(db, "T-2")
+cancel(db, "T-1")
+check("a cancel gives the room back", now(db, "T-1"), ("cancelled", 9))
+cancel(db, "T-1")
+check("a second cancel doesn't give back another", now(db, "T-1"), ("cancelled", 9))
+check("and the other booking is still there", now(db, "T-2"), ("booked", 9))
+check("a booking that's sent again after its cancel is refused", (book(db, "T-1"), now(db, "T-1")), (False, ("cancelled", 9)))
+
+db = hotel()
+cancel(db, "T-3")
+check("a cancel that arrives first", now(db, "T-3"), ("cancelled", 10))
+check("the late booking is refused", (book(db, "T-3"), now(db, "T-3")), (False, ("cancelled", 10)))
+
+for after in (1, 2, 3):
+    db = hotel()
+    db.after, db.other = after, lambda db: book(db, "T-4")
+    cancel(db, "T-4")
+    db.after = 0
+    book(db, "T-4")
+    check(f"the booking lands after query {after} of the cancel", now(db, "T-4"), ("cancelled", 10))
+
+for after in (1, 2, 3):
+    db = hotel()
+    db.after, db.other = after, lambda db: book(db, "T-5")
+    try:
+        book(db, "T-5")
+    except sqlite3.IntegrityError:
+        print("your INSERT ran into the other one")
+    db.after = 0
+    check(f"the same booking twice at once, after query {after}", now(db, "T-5"), ("booked", 9))
+```
+hint: Start `cancel` with the mark: `INSERT` a row that says `cancelled`, and `ON CONFLICT (key) DO NOTHING`. After that no booking can get in. Then change `booked` to `cancelled`, and let `rowcount` tell you whether there was a room to give back.
+done: The mark goes in first, so whichever arrives second finds a row. Your callers can stop waiting to see whether a slow booking turns up.
+@ bug 30m | Fix the pull request
+This is the code from "Read this code". Below the line is a bad week.
+
+The trip's state and its list of undos are in the database now, and these functions are ready to use:
+
+- `note(db, trip, key, now)` writes down that `key` may have to be cancelled.
+- `open_keys(db, trip)` gives `(key, asked_at)` for each one that isn't closed yet, newest first.
+- `close(db, key)` takes a key off the list.
+- `set_trip(db, trip, state)`.
+
+`api.book(key)` raises `SoldOut` for a clear no, and `TimeoutError` when there's no answer. After a timeout, a booking can still arrive up to `LATEST` seconds (an hour) after you asked for it. `api.cancel(key)` returns `"cancelled"` or `"nothing here"`, and raises `ConnectionError` when the supplier is down. The hotel takes its fee from the trip's budget, so the budget goes back last, when nothing else is open.
+
+A sweeper calls `undo_trip` every ten minutes for each trip that isn't `booked` or `undone`. So one pass is enough, and what's still open can wait for the next.
+
+The traveller gets one message: `"Booked"` when the whole trip is, or `"Cancelled"` when everything has been undone.
+```
+STEPS = ("budget", "flight", "hotel", "car")
+
+
+def book_trip(db, trip, api, clock):
+-|    booked = []
+-|    try:
+-|        for step in STEPS:
+-|            key = f"{trip}/{step}"
+-|            api.book(key)
+-|            booked.append(key)
+-|            api.tell(trip, f"Your {step} is booked")
+-|    except Exception as error:
+-|        print("failed:", trip, error)
+-|        for key in booked:
+-|            answer = api.cancel(key)
+-|            print("cancelled:", key, answer)
+-|        set_trip(db, trip, "undone")
+-|        api.tell(trip, "Cancelled, at no charge")
+-|        return
+-|    set_trip(db, trip, "booked")
++|    try:
++|        for step in STEPS:
++|            key = f"{trip}/{step}"
++|            note(db, trip, key, clock.now())
++|            api.book(key)
++|    except Exception as error:
++|        print("failed:", trip, error)
++|        if isinstance(error, SoldOut):
++|            close(db, key)  # a clear no, so nothing will come
++|        set_trip(db, trip, "undoing")
++|        undo_trip(db, trip, api, clock)
++|        return
++|    set_trip(db, trip, "booked")
++|    api.tell(trip, "Booked")
+
+
+def undo_trip(db, trip, api, clock):
+    """For a trip that a dead worker left halfway."""
+-|    set_trip(db, trip, "failed")
++|    for key, asked_at in open_keys(db, trip):
++|        others = len(open_keys(db, trip)) > 1
++|        if key.endswith("/budget") and others:
++|            break
++|        try:
++|            answer = api.cancel(key)
++|        except ConnectionError:
++|            continue
++|        too_late = clock.now() - asked_at > LATEST
++|        if answer == "cancelled" or too_late:
++|            close(db, key)
++|    if not open_keys(db, trip):
++|        set_trip(db, trip, "undone")
++|        api.tell(trip, "Cancelled")
+//////
+import sqlite3
+
+LATEST = 3600
+
+
+class SoldOut(Exception):
+    """A clear no. Nothing was booked, and nothing will be."""
+
+
+# ---- The functions that are ready to use ----
+def note(db, trip, key, now):
+    """Writes down that this may have to be cancelled. A second time changes nothing."""
+    db.execute("INSERT INTO undo (trip, key, asked_at) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING", (trip, key, now))
+
+
+def open_keys(db, trip):
+    """What still has to be cancelled, as (key, asked_at), newest first."""
+    return db.execute("SELECT key, asked_at FROM undo WHERE trip = ? AND open = 1 ORDER BY n DESC", (trip,)).fetchall()
+
+
+def close(db, key):
+    """There's nothing left to do for this one."""
+    db.execute("UPDATE undo SET open = 0 WHERE key = ?", (key,))
+
+
+def set_trip(db, trip, state):
+    db.execute("UPDATE trips SET state = ? WHERE trip = ?", (state, trip))
+
+
+# ---- A bad week ----
+class Died(BaseException):
+    """The worker's process is gone."""
+
+
+class Clock:
+    t = 0
+
+    def now(self):
+        return self.t
+
+
+class Api:
+    def __init__(self, clock, down=None, dies="", **how):
+        self.clock, self.how, self.down, self.dies = clock, how, down or {}, dies
+        self.live, self.coming, self.told, self.log, self.unpaid = [], [], [], [], []
+
+    def arrive(self):
+        for at, key in list(self.coming):
+            if at <= self.clock.t:
+                self.coming.remove((at, key))
+                self.live.append(key)
+
+    def book(self, key):
+        step, now = key.split("/")[1], self.clock.t
+        how = self.how.get(step, "fine")
+        if how == "sold out":
+            raise SoldOut(step)
+        if how == "strange":
+            raise RuntimeError("an error that your code has never seen")
+        if isinstance(how, int):  # it arrives this many seconds later
+            self.coming.append((now + how, key))
+        elif how != "lost":
+            self.live.append(key)
+        if self.dies == step:
+            self.dies = ""
+            raise Died
+        if how != "fine":
+            self.clock.t += 30
+            raise TimeoutError(f"no answer from the {step}")
+
+    def cancel(self, key):
+        self.arrive()
+        step = key.split("/")[1]
+        if self.clock.t < self.down.get(step, 0):
+            raise ConnectionError(f"the {step} is down")
+        if key not in self.live:
+            return "nothing here"
+        if step == "hotel" and key.split("/")[0] + "/budget" not in self.live:
+            self.unpaid.append(key)
+        self.live.remove(key)
+        self.log.append(step)
+        if self.dies == "cancel " + step:
+            self.dies = ""
+            raise Died
+        return "cancelled"
+
+    def tell(self, trip, text):
+        self.told.append((trip, text))
+
+
+def week(**about):
+    db, clock = sqlite3.connect(":memory:", isolation_level=None), Clock()
+    db.execute("CREATE TABLE trips (trip TEXT PRIMARY KEY, state TEXT)")
+    db.execute("CREATE TABLE undo (n INTEGER PRIMARY KEY, trip TEXT, key TEXT UNIQUE, asked_at INTEGER, open INTEGER DEFAULT 1)")
+    return db, clock, Api(clock, **about)
+
+
+def safely(what, *values):
+    try:
+        what(*values)
+    except Died:
+        pass
+    except Exception as error:
+        print("your code stopped with", repr(error))
+
+
+def start(db, clock, api, trip="T-1"):
+    db.execute("INSERT INTO trips VALUES (?, 'booking')", (trip,))
+    safely(book_trip, db, trip, api, clock)
+
+
+def sweep(db, clock, api, hours=3.0):
+    end = clock.t + hours * 3600
+    while clock.t < end:
+        clock.t += 600
+        api.arrive()
+        for (trip,) in db.execute("SELECT trip FROM trips WHERE state NOT IN ('booked', 'undone')").fetchall():
+            safely(undo_trip, db, trip, api, clock)
+
+
+def state(db, trip="T-1"):
+    return db.execute("SELECT state FROM trips WHERE trip = ?", (trip,)).fetchone()[0]
+
+
+ALL = [f"T-1/{step}" for step in ("budget", "flight", "hotel", "car")]
+
+db, clock, api = week()
+start(db, clock, api)
+check("a quiet day: the trip is", state(db), "booked")
+check("the suppliers have", api.live, ALL)
+check("the traveller has heard", api.told, [("T-1", "Booked")])
+sweep(db, clock, api)
+check("three hours later they still have", api.live, ALL)
+
+db, clock, api = week(car="sold out")
+start(db, clock, api)
+check("the car is sold out: undone in this order", api.log, ["hotel", "flight", "budget"])
+check("a clear no needs no second look, so the trip is", state(db), "undone")
+check("the hotel's fee was paid from the budget, so unpaid is", api.unpaid, [])
+check("the traveller has heard", api.told, [("T-1", "Cancelled")])
+
+for step in ("flight", "hotel", "car"):
+    db, clock, api = week(**{step: "worked"})
+    start(db, clock, api)
+    sweep(db, clock, api)
+    check(f"no answer from the {step}, though it was booked: left behind", (api.live, state(db)), ([], "undone"))
+
+for late in (900, 3500):
+    db, clock, api = week(hotel=late)
+    start(db, clock, api)
+    check(f"the hotel books the room {late} seconds later: until then, the traveller has heard", api.told, [])
+    check("and the budget is still held", "T-1/budget" in api.live, True)
+    sweep(db, clock, api)
+    check("after three hours, left behind and unpaid", (api.live, api.unpaid), ([], []))
+    check("the traveller has heard, once", (state(db), api.told), ("undone", [("T-1", "Cancelled")]))
+
+db, clock, api = week(hotel="lost")
+start(db, clock, api)
+sweep(db, clock, api)
+check("a request that never arrives: the trip is closed in the end", (state(db), api.live), ("undone", []))
+
+db, clock, api = week(car="sold out", down={"hotel": 1800})
+start(db, clock, api)
+check("the hotel can't be cancelled for half an hour: the flight is, straight away", api.log, ["flight"])
+check("the budget is still held, and the traveller has heard", ("T-1/budget" in api.live, api.told), (True, []))
+sweep(db, clock, api)
+check("in the end", (state(db), api.live, api.unpaid), ("undone", [], []))
+
+for step in ("flight", "hotel", "car"):
+    db, clock, api = week(dies=step)
+    start(db, clock, api)
+    sweep(db, clock, api)
+    check(f"the worker dies as it books the {step}: left behind", (state(db), api.live), ("undone", []))
+
+db, clock, api = week(car="sold out", dies="cancel hotel")
+start(db, clock, api)
+sweep(db, clock, api)
+check("the worker dies while it's undoing: left behind", (state(db), api.live), ("undone", []))
+check("the traveller has heard", api.told, [("T-1", "Cancelled")])
+
+db, clock, api = week(car="strange")
+start(db, clock, api)
+sweep(db, clock, api)
+check("an error that's new to you: left behind", (state(db), api.live), ("undone", []))
+
+db, clock, api = week()
+start(db, clock, api)
+api.how["car"] = "sold out"
+start(db, clock, api, "T-2")
+sweep(db, clock, api)
+check("two trips, and only the second one fails", (state(db), state(db, "T-2"), api.live), ("booked", "undone", ALL))
+```
+hint: Write `undo_trip` first. For each open key: if it's the budget and something else is open, stop. Try the cancel, and go on if the supplier is down. Close the key if it was cancelled, or if it's too late for the booking to arrive. After the loop, look at whether anything is still open. Then `book_trip` only has to call `note` before each step, and `undo_trip` when something fails.
+done: One function undoes a trip, whoever left it halfway: a sold-out car, a timeout or a dead worker. And the traveller only hears what's already true.
+@ build 40m | A saga that survives a crash
+Write the class that you'd draw on a whiteboard.
+
+- `Saga(log)` gets a list. It's the only thing that survives a crash, so write down there, with `log.append(...)`, whatever the next `Saga` needs to know. What an entry looks like is up to you.
+- `add(name, do, undo)` adds a step. `do` and `undo` are functions without arguments.
+- `run()` does the steps in order and returns `"done"`. If a `do` raises an `Exception`, no further step is done. The steps that were started are undone, the last one first, and it returns `"undone"`. The step that failed is undone too, because it may have worked.
+- If an `undo` raises an `Exception`, `run()` stops there and returns `"stuck"`. Calling `run()` again carries on from that one. (This `Saga` can't know which steps lean on each other, so it assumes that they all do. That's safe, and slower than going on.)
+
+After a crash, a new `Saga` gets the same log and the same steps, and `run()` carries on. A step that finished isn't done again. One that was started and never finished is done again, and that's safe, because its supplier knows the key. Once a step has failed there's no way forward any more, only back. A step that was never started isn't undone.
+
+A crash is a `BaseException`, so `except Exception` lets it through.
+```
+class Saga:
+    def __init__(self, log: list):
+        self.log = log
+-|        # <- write the rest
++|        self.steps = []
+
+    def add(self, name, do, undo):
+-|        pass
++|        self.steps.append((name, do, undo))
+
+    def run(self) -> str:
+-|        return ""
++|        if not any(what == "failed" for what, _ in self.log):
++|            if self.forward():
++|                return "done"
++|        return self.back()
++|
++|    def forward(self):
++|        for name, do, _ in self.steps:
++|            if ("done", name) in self.log:
++|                continue
++|            self.log.append(("started", name))
++|            try:
++|                do()
++|            except Exception:
++|                self.log.append(("failed", name))
++|                return False
++|            self.log.append(("done", name))
++|        return True
++|
++|    def back(self):
++|        for name, _, undo in reversed(self.steps):
++|            started = ("started", name) in self.log
++|            if not started or ("undone", name) in self.log:
++|                continue
++|            try:
++|                undo()
++|            except Exception:
++|                return "stuck"
++|            self.log.append(("undone", name))
++|        return "undone"
+//////
+class Died(BaseException):
+    """The process is gone."""
+
+
+class Log(list):
+    """A list that's kept on disk. The worker can die just before or just after it writes."""
+
+    world = None
+
+    def append(self, entry):
+        self.world.moment()
+        super().append(entry)
+        self.world.moment()
+
+
+class World:
+    def __init__(self, steps, bad=None, broken=None, dies_at=None):
+        self.steps, self.bad, self.broken = steps, bad, dict(broken or {})
+        self.dies_at, self.moments = dies_at, 0
+        self.made, self.calls = [], []
+        self.log = Log()
+        self.log.world = self
+
+    def moment(self):
+        self.moments += 1
+        if self.moments == self.dies_at:
+            raise Died
+
+    def do(self, name):
+        self.calls.append(f"do {name}")
+        self.moment()
+        if name not in self.made:
+            self.made.append(name)
+        self.moment()
+        if name == self.bad:
+            raise TimeoutError(name)
+
+    def undo(self, name):
+        self.calls.append(f"undo {name}")
+        self.moment()
+        if self.broken.get(name, 0) > 0:
+            self.broken[name] -= 1
+            raise ConnectionError(name)
+        if name in self.made:
+            if self.made[-1] != name:
+                self.calls.append(f"{name} was undone before {self.made[-1]}")
+            self.made.remove(name)
+        self.moment()
+
+    def run(self):
+        saga = Saga(self.log)
+        for name in self.steps:
+            saga.add(name, lambda name=name: self.do(name), lambda name=name: self.undo(name))
+        try:
+            return saga.run()
+        except Died:
+            return "died"
+
+
+ABC = ["flight", "hotel", "car"]
+w = World(ABC)
+check("a quiet day", (w.run(), w.calls), ("done", ["do flight", "do hotel", "do car"]))
+check("run it again, and nothing happens twice", (w.run(), len(w.calls)), ("done", 3))
+
+w = World(ABC, bad="hotel")
+check("the hotel fails", w.run(), "undone")
+check("so these were called", w.calls, ["do flight", "do hotel", "undo hotel", "undo flight"])
+check("run it again, and it stays undone", (w.run(), len(w.calls)), ("undone", 4))
+
+w = World(ABC, bad="car", broken={"hotel": 2})
+check("the hotel can't be cancelled", (w.run(), w.made), ("stuck", ["flight", "hotel"]))
+check("the car isn't undone twice", (w.run(), w.calls.count("undo car")), ("stuck", 1))
+check("the third time it works", (w.run(), w.made), ("undone", []))
+
+saga_1, saga_2 = World(ABC), World(ABC, bad="car")
+check("two sagas don't share anything", (saga_1.run(), saga_2.run(), saga_1.made), ("done", "undone", ABC))
+
+w = World(["flight", "hotel"], dies_at=3)
+w.run()
+w.run()
+check("it died during the first step: that one is done again, and the trip is finished", (w.made, w.calls), (["flight", "hotel"], ["do flight", "do flight", "do hotel"]))
+
+
+def crash_everywhere(**about):
+    """Dies once at each possible moment, and is then run again. What went wrong, and when?"""
+    wrong, n = [], 0
+    while True:
+        n += 1
+        w = World(ABC, dies_at=n, **about)
+        said = w.run()
+        if said != "died":
+            return wrong, n > 10
+        for _ in range(4):
+            said = w.run()
+            if said not in ("stuck", "died"):
+                break
+        good = (said, w.made) in ([("undone", [])] if "bad" in about else [("done", ABC)])
+        first_undo = next((i for i, call in enumerate(w.calls) if call.startswith("undo")), len(w.calls))
+        forward_again = any(call.startswith("do ") for call in w.calls[first_undo:])
+        out_of_order = any("before" in call for call in w.calls)
+        redone = max(w.calls.count(f"do {name}") for name in ABC) > 2
+        if not good or forward_again or out_of_order or redone:
+            wrong.append((n, said, w.made, w.calls[-3:]))
+
+
+check("a crash at any moment of a good trip: what went wrong", crash_everywhere(), ([], True))
+check("a crash at any moment, and the car fails", crash_everywhere(bad="car"), ([], True))
+check("a crash at any moment, and the hotel fails", crash_everywhere(bad="hotel"), ([], True))
+check("a crash at any moment, and a cancel is stuck as well", crash_everywhere(bad="car", broken={"flight": 1}), ([], True))
+```
+hint: Four kinds of entry are enough: started, done, failed and undone, each with the step's name. Write "started" before you call `do`. When `run()` begins, look for a "failed" in the log. If there is one, skip the way forward.
+done: Everything that matters is in the log, and it's written before the step and not after. That's why the crash can come at any moment. A workflow engine keeps this log for you.
