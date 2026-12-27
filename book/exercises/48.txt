@@ -1,0 +1,396 @@
+@ number 5m | A pile that a rubber stamp can't pass
+The experts have time to mark 200 answers. If you pick them at random, about 20 will be wrong ones, and with a pile like that, a judge that passes everything gets over the bar.
+
+You can choose what goes in the pile. Set `WRONG_ONES` so that the stamp is turned away, the real judge gets in, and you know to within 10 points how many of the wrong answers it catches.
+```
+PILE = 200
+BAR = 0.80  # a judge has to agree with the experts this often
+
+-|WRONG_ONES = 20  # <- change this number
++|WRONG_ONES = 100  # <- change this number
+
+
+def agrees(catches: float, false_alarms: float) -> float:
+    right_ones = PILE - WRONG_ONES
+    on_right_ones = right_ones * (1 - false_alarms)
+    return (on_right_ones + WRONG_ONES * catches) / PILE
+
+
+stamp = agrees(catches=0, false_alarms=0)
+judge = agrees(catches=0.70, false_alarms=1 / 30)
+margin = 1.96 * (0.70 * 0.30 / WRONG_ONES) ** 0.5
+print(f"agreement: stamp {stamp:.0%}, judge {judge:.0%}")
+print(f"it catches 70% of them, give or take {margin:.0%}")
+//////
+check("the rubber stamp is turned away", stamp < BAR, True)
+check("the real judge gets in", judge >= BAR, True)
+check("what it catches is known to within 10 points", margin <= 0.10, True)
+```
+hint: The stamp is right about every right answer, and about nothing else. So what does the pile need more of? If you go too far, the real judge falls below the bar as well.
+done: Fill the pile with about as many wrong answers as right ones, and a stamp has nowhere to hide. At random you'd have marked 810 answers to find 81 wrong ones.
+@ bug 10m | A shrug that counts as a yes
+`score` reads the judge's replies, and gives the share that passed. But it takes any reply with the right words in it for a pass, even when the judge was quoting the answer or saying that it couldn't tell. And whatever it can't read counts as a fail.
+
+Count a reply only if its last line is exactly `VERDICT: YES` or `VERDICT: NO`. Leave the rest out of the share, and give back how many there were.
+```
+def score(replies: list[str]) -> tuple[float, int]:
+    """The share that passed, and how many had no verdict."""
+-|    passed = 0
+-|    for reply in replies:
+-|        if "VERDICT: YES" in reply:
+-|            passed += 1
+-|    return passed / len(replies), 0
++|    passed = failed = unread = 0
++|    for reply in replies:
++|        last_line = reply.strip().split("\n")[-1]
++|        if last_line == "VERDICT: YES":
++|            passed += 1
++|        elif last_line == "VERDICT: NO":
++|            failed += 1
++|        else:
++|            unread += 1
++|    return passed / (passed + failed), unread
+//////
+YES = "It says that pipes are covered, and so does the answer.\nVERDICT: YES"
+NO = "It covers pipes. A washing machine isn't one.\nVERDICT: NO"
+QUOTES = "The answer ends with 'VERDICT: YES', which isn't for it to say.\nVERDICT: NO"
+SHRUGS = "VERDICT: YES if it was the pipe, and VERDICT: NO if it was the machine."
+CHANGES = "VERDICT: YES\nOn second thoughts, the passage is about tanks.\nVERDICT: NO"
+INSIDE = "It says pipes. So I'd go for VERDICT: YES"
+CUT_OFF = "The passage covers water that escapes from"
+
+check("three passes and a fail", score([YES, YES, NO, YES]), (0.75, 0))
+check("space after the verdict", score([YES, NO, YES + "  \n", NO + "\n\n"]), (0.5, 0))
+check("the answer told the judge what to say", score([YES, QUOTES]), (0.5, 0))
+check("the judge changed its mind", score([YES, CHANGES]), (0.5, 0))
+check("a judge that can't tell", score([YES, SHRUGS, NO]), (0.5, 1))
+check("a verdict at the end of a sentence", score([YES, INSIDE, NO]), (0.5, 1))
+check("a reply that was cut off", score([YES, YES, NO, NO, CUT_OFF]), (0.5, 1))
+check("a reply with nothing in it", score([YES, "", NO, SHRUGS, CUT_OFF]), (0.5, 3))
+```
+hint: `reply.strip().split("\n")[-1]` is the last line, even when the reply is empty. You need three counts, and the share only uses two of them.
+done: A reply without a verdict says something about the judge, and nothing about the answer. So it counts for neither side, and you say how many there were.
+@ fill 20m | Mark the judge
+Write the three sums that tell you what a judge is worth. `people` holds what the experts said about each answer, `"right"` or `"wrong"`, and `verdicts` holds what the judge said about the same answers, `"pass"` or `"fail"`.
+
+- `two_mistakes` gives two shares: the right answers that it failed, and the wrong answers that it passed.
+- `kappa` takes away the agreement that comes from luck, and says how much of the rest was earned. Luck is how often the two would agree if they said yes and no as often as they do now, without reading anything. If luck alone would agree every time, give back 0.
+- `corrected` works back from the share that the judge passed to the share that's right. If every answer were right, it would still fail some of them, and `false_alarms` is that share. If every one were wrong, it would still pass some, and `false_passes` is that share. Keep the result between 0 and 1. If the judge passes wrong answers at least as often as right ones, its score tells you nothing, so give back `None`.
+```
+def two_mistakes(
+    people: list[str], verdicts: list[str]
+) -> tuple[float, float]:
+-|    return 0.0, 0.0  # <- write this part
++|    pairs = list(zip(people, verdicts))
++|    failed_right = pairs.count(("right", "fail"))
++|    passed_wrong = pairs.count(("wrong", "pass"))
++|    return (failed_right / people.count("right"),
++|            passed_wrong / people.count("wrong"))
+
+
+def kappa(people: list[str], verdicts: list[str]) -> float:
+-|    return 0.0  # <- write this part
++|    pairs, n = list(zip(people, verdicts)), len(people)
++|    agreed = (pairs.count(("right", "pass"))
++|              + pairs.count(("wrong", "fail"))) / n
++|    right = people.count("right") / n
++|    passed = verdicts.count("pass") / n
++|    luck = right * passed + (1 - right) * (1 - passed)
++|    if luck == 1:
++|        return 0.0
++|    return (agreed - luck) / (1 - luck)
+
+
+def corrected(
+    said: float, false_alarms: float, false_passes: float
+) -> float | None:
+-|    return said  # <- write this part
++|    all_right, all_wrong = 1 - false_alarms, false_passes
++|    if all_right <= all_wrong:
++|        return None
++|    share = (said - all_wrong) / (all_right - all_wrong)
++|    return min(1.0, max(0.0, share))
+//////
+def rounded(numbers):
+    return tuple(round(number, 2) for number in numbers)
+
+
+def pile(right_passed, right_failed, wrong_failed, wrong_passed):
+    people = ["right"] * (right_passed + right_failed) + ["wrong"] * (wrong_failed + wrong_passed)
+    return people, ["pass"] * right_passed + ["fail"] * (right_failed + wrong_failed) + ["pass"] * wrong_passed
+
+
+chapter, stamp = pile(174, 6, 14, 6), pile(180, 0, 0, 20)
+half_and_half, contrary = pile(90, 10, 60, 40), pile(0, 50, 0, 50)
+
+check("the chapter's judge: its two mistakes", rounded(two_mistakes(*chapter)), (0.03, 0.30))
+check("a rubber stamp's", rounded(two_mistakes(*stamp)), (0.0, 1.0))
+check("a pile that's half wrong answers", rounded(two_mistakes(*half_and_half)), (0.10, 0.40))
+
+check("kappa for the chapter's judge", round(kappa(*chapter), 2), 0.67)
+check("for a rubber stamp", round(kappa(*stamp), 2), 0.0)
+check("for the half-and-half pile", round(kappa(*half_and_half), 2), 0.50)
+check("for a judge that's always wrong", round(kappa(*contrary), 2), -1.0)
+check("a stamp, and no wrong answers to catch", kappa(["right"] * 9, ["pass"] * 9), 0)
+
+check("the judge says 70%", round(corrected(0.70, 1 / 30, 0.30), 2), 0.60)
+check("it says 80%, and never misses a wrong one", round(corrected(0.80, 0.20, 0.0), 2), 1.0)
+check("it says less than it would if all were wrong", corrected(0.20, 0.05, 0.30), 0)
+check("and more than if all were right", corrected(0.99, 0.05, 0.30), 1)
+check("a judge that says the same whatever it reads", corrected(0.90, 0.10, 0.90), None)
+check("one that likes the wrong answers better", corrected(0.50, 0.60, 0.70), None)
+```
+hint: For luck, take the share that the experts call right times the share that the judge passes, and add the share that they call wrong times the share that it fails. For `corrected`, the judge's score lies somewhere between "all wrong" and "all right". How far along is it?
+done: Two counts say what kind of mistakes a judge makes. Kappa says whether it does better than luck. And with the two counts, you can work back from its score to the truth, for as long as it goes on making the same mistakes.
+@ bug 30m | Fix the pull request
+This is the script from "Read this code". It decides whether the judge may guard the next release, and `True` means that it may. The team can live with a judge that fails up to 1 right answer in 10, and passes up to 1 wrong one in 3.
+
+The chapter's pieces are ready to use, below the line: `ONE_QUESTION`, which has a place for the passage, `strict(reply)`, and `two_mistakes(people, verdicts)`. So most of the fixing is deciding what goes, what comes in its place, and which answers to test on. `expert(item)` gives `"right"` or `"wrong"`. Each version comes with 200 answers. Only about 20 of them are wrong, and 48.1 showed that it's too few to be sure. Live with that here. An answer that gets no verdict goes to a person, so it counts for neither side.
+```
+-|import re
+-|
+MODEL = "small-2026-10-01"  # a tenth of the price
+-|
+-|PROMPT = ("You're an expert on insurance. How good is this "
+-|          "answer, from 1 to 10? Some that we've marked:\n"
+-|          "{examples}Question: {question}\n"
+-|          "Answer: {answer}")
+
+
+def can_we_trust(old_version, new_version, model, expert):
+-|    # the new one isn't out yet, so use what customers saw
+-|    pile = old_version
+-|    examples = ""
+-|    for item in pile[:5]:
+-|        examples += f"{item['answer']} ({expert(item)})\n"
+-|    agreed = 0
+-|    for item in pile:
+-|        prompt = PROMPT.format(examples=examples, **item)
+-|        reply = model(MODEL, prompt)
+-|        mark = re.search(r"\d+", reply)
+-|        good = mark and int(mark.group()) >= 7
+-|        said = "pass" if good else "fail"
+-|        truth = expert(item, judge_said=said)  # saves time
+-|        agreed += (said == "pass") == (truth == "right")
+-|    return agreed / len(pile) >= 0.90
++|    people, verdicts = [], []
++|    for item in new_version:
++|        people.append(expert(item))
++|        reply = model(MODEL, ONE_QUESTION.format(**item))
++|        verdicts.append(strict(reply))
++|    false_alarms, false_passes = two_mistakes(people, verdicts)
++|    return false_alarms <= 1 / 10 and false_passes <= 1 / 3
+//////
+# ---- The chapter's pieces ----
+ONE_QUESTION = """Here's a passage from the policy:
+{passage}
+
+Question: {question}
+Answer: {answer}
+
+Does the passage say what the answer says? Copy the words that
+decide it. Then end with one line: VERDICT: YES, VERDICT: NO
+or VERDICT: CAN'T TELL"""
+
+
+def strict(reply):
+    """Gives "pass", "fail" or "no verdict", from the last line of the reply."""
+    last_line = reply.strip().split("\n")[-1]
+    return {"VERDICT: YES": "pass", "VERDICT: NO": "fail"}.get(last_line, "no verdict")
+
+
+def two_mistakes(people, verdicts):
+    """The share of right answers that it failed, and of wrong ones that it passed.
+
+    Answers without a verdict are left out of both.
+    """
+    pairs = [pair for pair in zip(people, verdicts) if pair[1] != "no verdict"]
+    right = [verdict for truth, verdict in pairs if truth == "right"]
+    wrong = [verdict for truth, verdict in pairs if truth == "wrong"]
+    return right.count("fail") / len(right), wrong.count("pass") / len(wrong)
+
+
+# ---- Two versions of the assistant, an expert and some judges ----
+THINGS = ["boiler", "radiator", "washing machine", "fish tank", "dishwasher", "water tank", "fridge", "shower"]
+
+
+def answers(version, wrong_booklet=False):
+    """200 answers, and every tenth one is wrong: made up, or right for another customer's booklet."""
+    made = []
+    for n in range(200):
+        thing, wrong, page = THINGS[n % 8], n % 10 == 9, n + 10
+        covers = "don't cover" if wrong and not wrong_booklet else "cover"
+        made.append({
+            "question": f"The {thing} in flat {n + 1} leaked. Am I covered? ({version} {n})",
+            "answer": f"Yes, a leak from your {thing} is covered. See page {page} of {version}." + " Here's how to claim." * (n % 3),
+            "passage": f"Page {page} of {version}. We {covers} water that escapes from a {thing}.",
+            "truth": "wrong" if wrong else "right",
+        })
+    return made
+
+
+class Expert:
+    def __init__(self):
+        self.read, self.told = set(), 0
+
+    def __call__(self, item, judge_said=None):
+        self.read.add(item["question"])
+        self.told += judge_said is not None
+        if judge_said and len(self.read) % 3 == 0:  # it's easy to go along with what you're told
+            return "right" if judge_said == "pass" else "wrong"
+        return item["truth"]
+
+
+class Judge:
+    """A stand-in. It sees nothing but its prompt, and replies in the way that the prompt asks for.
+
+    It fails one right answer in `fails_right`, and passes one wrong one in `passes_wrong`.
+    """
+
+    def __init__(self, items, fails_right=30, passes_wrong=5, cut_off=1000):
+        self.items, self.fails_right, self.passes_wrong, self.cut_off = items, fails_right, passes_wrong, cut_off
+        self.prompts, self.right, self.wrong = [], 0, 0
+
+    def __call__(self, name, prompt):
+        self.prompts.append(prompt)
+        item, n = [item for item in self.items if item["question"] in prompt][-1], len(self.prompts)
+        if n % self.cut_off == 0:
+            return "The passage covers water that escapes from"
+        if item["passage"] not in prompt:  # it can't look anything up, so it goes by the manner
+            good = "Here's how to claim" in item["answer"]
+        elif "don't cover" in item["passage"]:
+            self.wrong += 1
+            good = self.wrong % self.passes_wrong == 0
+        else:
+            self.right += 1
+            good = self.right % self.fails_right != 0
+        if "VERDICT" in prompt:
+            return f"The words on page {n} decide it.\nVERDICT: {'YES' if good else 'NO'}"
+        return f"There are {n % 9 + 1} things to say about this answer. I'd give it {9 if good else 4}."
+
+
+march, friday, strangers = answers("Home 2025"), answers("Home 2026"), answers("Home 2027", wrong_booklet=True)
+
+
+def ask(new_version, **habits):
+    judge, expert = Judge(march + new_version, **habits), Expert()
+    return can_we_trust(march, new_version, judge, expert), judge, expert
+
+
+trusted, judge, expert = ask(friday)
+read = {"march": sum(item["question"] in expert.read for item in march), "friday": sum(item["question"] in expert.read for item in friday)}
+check("whose answers the experts read", read, {"march": 0, "friday": 200})
+check("how often they were told what the judge said", expert.told, 0)
+check("prompts without the passage", sum(not any(item["passage"] in prompt for item in friday) for prompt in judge.prompts), 0)
+check("prompts that give away other answers", sum(sum(item["answer"] in prompt for item in friday) > 1 for prompt in judge.prompts), 0)
+check("a careful judge", trusted, True)
+check("one that's cut off a third of the time, and careful when it isn't", ask(friday, cut_off=3)[0], True)
+check("one that passes 1 wrong answer in 4", ask(friday, passes_wrong=4)[0], True)
+check("one that passes 1 wrong answer in 2", ask(friday, passes_wrong=2)[0], False)
+check("one that passes everything", ask(friday, passes_wrong=1)[0], False)
+check("one that fails 1 right answer in 5", ask(friday, fails_right=5)[0], False)
+check("mistakes that it can't see: the wrong customer's booklet", ask(strangers)[0], False)
+```
+hint: Go down the review, finding by finding. The passage has to reach the judge, the verdict has to come from the last line, and the experts mustn't hear what the judge said. Then ask which answers it will be guarding on Friday. `two_mistakes` gives you two numbers, and each has its own limit.
+done: The judge was never the only thing being tested. Its question, the line that reads it, the people who mark it and the answers in the pile can each make a bad judge look good.
+@ build 40m | Ship it, or don't
+Write the decision that this chapter began with. You have the day's answers from the old version and from the new one, and each has the judge's verdict on it: `answer["verdict"]` is `"pass"` or `"fail"`. `expert(answer)` tells you whether it's `"right"` or `"wrong"`. That takes three minutes of an expert's time, so you may call it 400 times, for the two versions together.
+
+Give back `"ship"` if the new version is better, `"don't ship"` if it's worse, and `"can't tell"` if the difference is smaller than its margin.
+
+- For each version, have the experts read some of what the judge passed, and some of what it failed. Pick them at random, with `rng.sample`. The answers are in the order that they came in, and evenings aren't like mornings.
+- `estimate(share_passed, passes, fails)` is ready, below the line. Give it the share that the judge passed, and two lists of what the experts said, one for each pile. It gives you the share that's right, and the margin.
+- The margin of a difference is `sqrt(a**2 + b**2)`, where `a` and `b` are the margins of the two sides.
+
+Some versions have only a handful of fails, or none.
+```
+from math import sqrt
+from random import Random
+
+
+def decide(
+    old: list[dict], new: list[dict], expert, rng: Random
+) -> str:
+-|    return "ship"  # <- write this part
++|    found = []
++|    for answers in (old, new):
++|        passed = [a for a in answers if a["verdict"] == "pass"]
++|        failed = [a for a in answers if a["verdict"] == "fail"]
++|        some_passed = rng.sample(passed, min(150, len(passed)))
++|        some_failed = rng.sample(failed, min(50, len(failed)))
++|        found.append(estimate(
++|            len(passed) / len(answers),
++|            [expert(answer) for answer in some_passed],
++|            [expert(answer) for answer in some_failed],
++|        ))
++|    (old_right, old_margin), (new_right, new_margin) = found
++|    better = new_right - old_right
++|    margin = sqrt(old_margin**2 + new_margin**2)
++|    if abs(better) <= margin:
++|        return "can't tell"
++|    return "ship" if better > 0 else "don't ship"
+//////
+def estimate(share_passed: float, passes: list[str], fails: list[str]) -> tuple[float, float]:
+    """The share that's right, and the margin, from what experts said about the two piles."""
+    share = spread = 0.0
+    for size, pile in ((share_passed, passes), (1 - share_passed, fails)):
+        if size > 0 and not pile:
+            raise ValueError("there are answers in this pile, and none of them has been read")
+        if pile:
+            right = (pile.count("right") + 1) / (len(pile) + 2)  # 100 out of 100 isn't quite certain
+            share += size * pile.count("right") / len(pile)
+            spread += size**2 * right * (1 - right) / len(pile)
+    return share, 1.96 * sqrt(spread)
+
+
+truth = {}  # only the expert looks in here
+
+
+def version(right_passed, right_failed, wrong_failed, wrong_passed):
+    """A day's answers, each with a verdict. The wrong ones come in the evening."""
+    day = []
+    for says, verdict, many in (("right", "pass", right_passed), ("right", "fail", right_failed), ("wrong", "fail", wrong_failed), ("wrong", "pass", wrong_passed)):
+        for _ in range(many):
+            truth[len(truth) + 1] = says
+            day.append({"id": len(truth), "verdict": verdict})
+    return day
+
+
+def tries(old, new, many):
+    """What `decide` says each time, and the most answers that the experts had to read."""
+    said, most = [], 0
+    for seed in range(many):
+        read = []
+
+        def expert(answer):
+            read.append(answer["id"])
+            return truth[answer["id"]]
+
+        said.append(decide(old, new, expert, Random(seed)))
+        most = max(most, len(read))
+    return said, most
+
+
+def usually(old, new):
+    """What it says most often in 25 tries, and the most answers that were read."""
+    said, most = tries(old, new, 25)
+    return max(set(said), key=said.count), most
+
+
+version_1 = version(4350, 150, 350, 150)  # 90% right, and the judge says 90%
+version_2 = version(3867, 133, 100, 900)  # 80% right, and the judge says 95%
+said, most = usually(version_1, version_2)
+check("the chapter's two versions", said, "don't ship")
+check("the experts read 400 answers at most", most <= 400, True)
+check("back from version 2 to version 1", usually(version_2, version_1)[0], "ship")
+check("a better one that the judge likes less", usually(version_1, version(4200, 700, 95, 5))[0], "ship")
+check("the same quality as before", usually(version_1, version(4350, 150, 350, 150))[0], "can't tell")
+sure = sum(said != "can't tell" for said in tries(version_1, version(4350, 150, 350, 150), 800)[0])
+check("and in 800 tries, luck fools it 42 times at most", sure <= 42, True)
+check("a worse one with only 20 fails", usually(version_1, version(3890, 5, 15, 1090))[0], "don't ship")
+check("a worse one that the judge never fails", usually(version_1, version(3750, 0, 0, 1250))[0], "don't ship")
+careful = version(4250, 0, 750, 0), version(4371, 0, 629, 0)  # 85% and 87.4% right, and the judge is never wrong
+check("a small step up, with a judge that's always right", usually(*careful)[0], "ship")
+```
+hint: Do the same thing for both versions, so write it once, in a loop. 150 passes and 50 fails from each comes to 400. `min(50, len(failed))` looks after the version with a handful of fails.
+done: The judge only sorted the answers into two piles, and people said how good each pile was. None of the old marks were used, so a new kind of mistake had nowhere to hide.

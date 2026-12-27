@@ -165,9 +165,14 @@
 47|statistical power|How likely your test is to notice a difference that's really there. If it's low, "we saw no change" means very little.|statistical power
 47|paired comparison|Trying both versions on the same tasks, and looking only at the tasks where they differ. Hard and easy tasks cancel out, so you need fewer of them.|paired comparison,paired comparisons
 47|bootstrap|Finding out how much a score could wobble by drawing from your own results again and again, and working it out each time. You don't need a formula for it.|bootstrap,bootstrapping
-48|model judge|A model that marks another model's answers. It can read thousands in an hour, but you only know what its marks are worth after comparing them with a person's.|model judge,model judges
-48|position bias|A judge's habit of preferring an answer because of where it stands, first or second. You find it by swapping the two and asking again.|position bias
-48|Cohen's kappa|A score for how often two judges agree beyond what luck would give them: 1 is always, and 0 is no better than luck. It shows up a judge that says "good" to everything.|Cohen's kappa,kappa
+48|model judge|A model that reads another model's answers and says which ones are good. It saves you from reading 20,000 of them a day yourself. It makes mistakes of its own, so have people mark some of its work before you believe it.|model judge,model judges,LLM-as-a-judge
+48|position bias|Choosing an answer for its place, and not for what it says. Show a judge the same two answers in both orders. If it changes its mind, you know to throw that verdict away.|position bias
+48|rubric|The list of questions that a marker has to answer, with what counts as a yes for each. It keeps two markers from meaning different things by "good".|rubric,rubrics
+48|calibration|Checking an instrument against something that you trust more. For a model judge, that's a pile of answers that experts have marked. Without it, you don't know how often the judge is wrong, or which way.|calibration
+48|false alarm|A right answer that the judge failed. It wastes the time of whoever looks into it. It's counted apart from false passes, because the two cost different things.|false alarm,false alarms
+48|false pass|A wrong answer that the judge passed. It reaches the customer, and nothing warns you. You only find these if people read some of what was passed.|false pass,false passes
+48|Cohen's kappa|How often two markers agree, after taking away what luck alone would give them. 0 is no better than luck, and 1 is every time. It keeps you from being impressed by a judge that says yes to everything.|Cohen's kappa,kappa
+48|faithfulness|Whether an answer says what its source says. Also called groundedness. It catches an answer that the model made up, and it misses one that's true to the wrong page.|faithfulness,Faithfulness,groundedness
 49|trajectory|Everything that an agent did on the way to its result, step by step.|trajectory,trajectories
 49|outcome grading|Marking what's different in the world afterwards, like whether the refund is really there, and not what the agent says or which way it went.|outcome grading
 49|component eval|A test of one part by itself, such as the search. When the whole system gets something wrong, it tells you which part to fix.|component eval,component evals

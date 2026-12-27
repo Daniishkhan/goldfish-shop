@@ -482,13 +482,13 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 48. Grade the grader
 *Model judges, and calibrating them.*
-- **Opener:** The model judge gives 92% of answers a pass. Swap the order of the two answers it's comparing, and it changes its mind.
-- **Primitive:** Yes-or-no questions in place of marks out of ten. A judge tested against an expert's own marks. Agreement beyond luck.
-- **Sum:** If 90 answers in 100 are good, a judge that says "good" to everything agrees with your expert 90% of the time, and has never found a bad one.
-- **Exercises:** 1. Swap the order of two answers, and watch the judge change its mind. 2. Find the vague question. 3. Build Cohen's kappa, and use it to say no to a judge.
-- **Out loud:** When would you trust a model as a judge? Your judge and your expert disagree on 20%: what next?
-- **In the wild:** Every eval tool has a model judge built in. Few make you calibrate it.
-- **Paper:** *Judging LLM-as-a-Judge* (Zheng et al., 2023): judges like the first answer, and the longer one. It looked for a taste for their own answers too, and couldn't tell.
+- **Opener:** A model marks every answer that an insurer's assistant gives. It passes 90% of them, and 95% once a new version is out. An auditor reads a few hundred, and finds that the wrong ones have doubled. That judge had been tested, and it agreed with the experts 94 times in 100.
+- **Primitive:** The calibrated judge: one yes-or-no question, with the evidence beside it, and a third pile for whatever it can't decide. Experts mark 200 of the same answers, and you count its two kinds of mistake, each by itself. Every new version needs fresh marks, and people read some of what the judge passed.
+- **Sum:** Of 20,000 answers a day, version 1 gets 2,000 wrong, and the judge passes 3 in 10 of those. Version 2 gets 4,000 wrong in a new way, and it passes 9 in 10. The share that it passes goes up, from 90% to 95%. The share that's right goes down, from 90% to 80%. (It fails 1 right answer in 30, both times.)
+- **Exercises:** 1. Choose a pile that a rubber stamp can't pass. 2. Find the bug: a judge's shrug counts as a yes. 3. Fill in the two kinds of mistake, kappa and the correction. 4. Fix the pull request from the review. 5. Build the decision to ship, from 400 marks for two versions, with its margin.
+- **Out loud:** Our assistant answers 20,000 policy questions a day, and we ship a new version every two weeks. How do you know that it isn't getting worse? Your judge agrees with your experts 94 times in 100: is that good?
+- **In the wild:** Inspect, promptfoo, Ragas, LangSmith, MLflow on Databricks, Google Cloud and Langfuse all have a model judge. They differ in what they do with a verdict that they can't read, and in how much they help you to mark the judge.
+- **Paper:** *Judging LLM-as-a-Judge* (Zheng et al., 2023): judges go for the first answer, and for the longer one. It looked for a taste for their own writing as well, and couldn't tell.
 
 ### 49. Outcome before path
 *Judging retrieval and agents.*
@@ -702,7 +702,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 45 | release bundle, canary rollout, tenant isolation |
 | 46 | task, trial, grader, pass@k, pass^k |
 | 47 | confidence interval, statistical power, paired comparison, bootstrap |
-| 48 | model judge, position bias, Cohen's kappa |
+| 48 | model judge, position bias, rubric, calibration, false alarm, false pass, Cohen's kappa, faithfulness |
 | 49 | trajectory, outcome grading, component eval |
 | 50 | error analysis, failure mode |
 | 51 | implicit signal, stratified sample, eval flywheel |

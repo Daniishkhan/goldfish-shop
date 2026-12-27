@@ -118,5 +118,65 @@
     "hint": "Work out `right` first, and don't round it until the end. `at_most` is `at_least` plus the share of the files that aren't done. Test for `None` with `is None`, because 0 is false too.",
     "done": "The old report wasn't lying. It left out one line, \"100 and over: 0% done\", and that was the only line that mattered.",
     "made": "6a1e694eaf56f13c"
+  },
+  {
+    "id": "48.1",
+    "chapter": "48. Grade the grader",
+    "title": "A pile that a rubber stamp can't pass",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/48_grade_the_grader/1_a_pile_that_a_rubber_stamp_cant_pass.py",
+    "solution": "solutions/48_grade_the_grader/1_a_pile_that_a_rubber_stamp_cant_pass.py",
+    "hint": "The stamp is right about every right answer, and about nothing else. So what does the pile need more of? If you go too far, the real judge falls below the bar as well.",
+    "done": "Fill the pile with about as many wrong answers as right ones, and a stamp has nowhere to hide. At random you'd have marked 810 answers to find 81 wrong ones.",
+    "made": "1eb22d2037f95868"
+  },
+  {
+    "id": "48.2",
+    "chapter": "48. Grade the grader",
+    "title": "A shrug that counts as a yes",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/48_grade_the_grader/2_a_shrug_that_counts_as_a_yes.py",
+    "solution": "solutions/48_grade_the_grader/2_a_shrug_that_counts_as_a_yes.py",
+    "hint": "`reply.strip().split(\"\\n\")[-1]` is the last line, even when the reply is empty. You need three counts, and the share only uses two of them.",
+    "done": "A reply without a verdict says something about the judge, and nothing about the answer. So it counts for neither side, and you say how many there were.",
+    "made": "fca60945cefee69b"
+  },
+  {
+    "id": "48.3",
+    "chapter": "48. Grade the grader",
+    "title": "Mark the judge",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/48_grade_the_grader/3_mark_the_judge.py",
+    "solution": "solutions/48_grade_the_grader/3_mark_the_judge.py",
+    "hint": "For luck, take the share that the experts call right times the share that the judge passes, and add the share that they call wrong times the share that it fails. For `corrected`, the judge's score lies somewhere between \"all wrong\" and \"all right\". How far along is it?",
+    "done": "Two counts say what kind of mistakes a judge makes. Kappa says whether it does better than luck. And with the two counts, you can work back from its score to the truth, for as long as it goes on making the same mistakes.",
+    "made": "9f59debec951724b"
+  },
+  {
+    "id": "48.4",
+    "chapter": "48. Grade the grader",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/48_grade_the_grader/4_fix_the_pull_request.py",
+    "solution": "solutions/48_grade_the_grader/4_fix_the_pull_request.py",
+    "hint": "Go down the review, finding by finding. The passage has to reach the judge, the verdict has to come from the last line, and the experts mustn't hear what the judge said. Then ask which answers it will be guarding on Friday. `two_mistakes` gives you two numbers, and each has its own limit.",
+    "done": "The judge was never the only thing being tested. Its question, the line that reads it, the people who mark it and the answers in the pile can each make a bad judge look good.",
+    "made": "ecd53d37ccc4a852"
+  },
+  {
+    "id": "48.5",
+    "chapter": "48. Grade the grader",
+    "title": "Ship it, or don't",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/48_grade_the_grader/5_ship_it_or_dont.py",
+    "solution": "solutions/48_grade_the_grader/5_ship_it_or_dont.py",
+    "hint": "Do the same thing for both versions, so write it once, in a loop. 150 passes and 50 fails from each comes to 400. `min(50, len(failed))` looks after the version with a handful of fails.",
+    "done": "The judge only sorted the answers into two piles, and people said how good each pile was. None of the old marks were used, so a new kind of mistake had nowhere to hide.",
+    "made": "4e1ca24880d0c439"
   }
 ]
