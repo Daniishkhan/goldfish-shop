@@ -1,0 +1,473 @@
+@ number 5m | How many drafts?
+A letter that's refused `MAX_DRAFTS` times goes to a person. The letters team can take 1,100 a month. But every draft is also another chance for a hopeless letter to slip past the reviewer, which misses a bad one in ten.
+
+Set `MAX_DRAFTS` so that the team can keep up, and no more than 35% of the hopeless letters get approved.
+```
+-|MAX_DRAFTS = 5  # <- change this number
++|MAX_DRAFTS = 4  # <- change this number
+
+total, hopeless, again, missed = 20_000, 600, 0.38, 0.10
+
+
+def month(drafts: int) -> tuple[int, float]:
+    slipped = 1 - (1 - missed) ** drafts
+    fixable = (total - hopeless) * again**drafts
+    return round(hopeless * (1 - slipped) + fixable), slipped
+
+
+for drafts in range(1, 8):
+    people, slipped = month(drafts)
+    print(f"{drafts} drafts: {people:5,} to a person,",
+          f"{slipped:.0%} of the hopeless ones approved")
+//////
+people, slipped = month(MAX_DRAFTS)
+check("the letters team can take them", people <= 1100, True)
+check("hopeless letters that slip through, at most 35%", slipped <= 0.35, True)
+```
+hint: Run it first and read the table. One column falls as the other rises, and there's one row where both are low enough.
+done: A limit is a choice between two kinds of trouble, more work for people or more bad letters that get through. It isn't only about cost.
+@ bug 10m | A loop that isn't getting anywhere
+`after_review` has the bank's hole in it, and it never notices that a letter is stuck. `state["notes"]` has one note for each review so far, the newest last. The answers that it may give are `"send"`, `"again"` and `"person"`.
+
+- An approved letter is always sent, even if it's the last draft that's allowed.
+- After `MAX_DRAFTS` drafts without an approval, a person gets it.
+- If the last two notes say the same thing, a person gets it at once. The same words with other capital letters or other spaces are the same thing.
+- Otherwise it goes round again.
+```
+MAX_DRAFTS = 5
+
+
++|def tidy(note):
++|    return " ".join(note.lower().split())
++|
++|
+def after_review(state):
+-|    if state["approved"] or state["drafts"] >= MAX_DRAFTS:
+-|        return "send"
++|    if state["approved"]:
++|        return "send"
++|    if state["drafts"] >= MAX_DRAFTS:
++|        return "person"
++|    last_two = [tidy(note) for note in state["notes"][-2:]]
++|    if len(last_two) == 2 and last_two[0] == last_two[1]:
++|        return "person"
+    return "again"
+//////
+def ask(approved, *notes, drafts=None):
+    return after_review({"approved": approved, "drafts": drafts or len(notes), "notes": list(notes)})
+
+
+check("refused once", ask(False, "Too long."), "again")
+check("refused twice, for two reasons", ask(False, "Too long.", "It names an employee."), "again")
+check("approved on the first draft", ask(True, "Good."), "send")
+check("approved on the fifth and last draft", ask(True, "a", "b", "c", "d", "Good."), "send")
+check("refused five times, for five reasons", ask(False, "a", "b", "c", "d", "e"), "person")
+check("refused four times, for four reasons", ask(False, "a", "b", "c", "d"), "again")
+check("the same note twice in a row", ask(False, "Say who decided.", "Say who decided."), "person")
+check("with other capitals and spaces", ask(False, "Too long.", "Say who  decided. ", "say who\ndecided."), "person")
+check("the same note, but not in a row", ask(False, "Too long.", "Too cold.", "Too long."), "again")
+check("an old pair, and a new note since", ask(False, "Too long.", "Too long.", "Too cold."), "again")
+check("one note contains the other", ask(False, "Too long.", "Too long. And it names an employee."), "again")
+check("approved, with the same note twice", ask(True, "Fine.", "Fine."), "send")
+state = {"approved": False, "drafts": 2, "notes": ["Too Long.", "too long."]}
+after_review(state)
+check("the state is as it was, because an edge only reads", state, {"approved": False, "drafts": 2, "notes": ["Too Long.", "too long."]})
+```
+hint: Take the `if` with the `or` apart first, because its two halves lead to different places now. For the notes, `" ".join(note.lower().split())` makes two versions of one sentence equal.
+done: "Finished" and "gave up" are two ways out. And a repeated note says that you're stuck long before the limit does.
+@ fill 20m | The runner
+Write the runner from this chapter, from memory if you can. `nodes` is a dict of functions. In `edges`, what comes after a node is either a name or a pair: a function, and a dict that says where each of its answers leads.
+
+`run` returns the state at the end. These are the rules:
+
+- A node gets the state and returns an update. Join them with `|`. Don't change the dict that you were given.
+- Give an edge's function a copy of the state, `dict(state)`, so that it can't write in it.
+- If its answer isn't in its dict, raise a `LookupError`. (A `KeyError` is one.)
+- Run at most `limit` nodes. A job that reaches `END` with exactly that many is fine. Otherwise raise `TooManySteps(state)`, with the state so far, so that the work isn't lost.
+```
+END = "end"
+
+
+class TooManySteps(Exception):
+    def __init__(self, state):
+        super().__init__("too many steps")
+        self.state = state
+
+
+def run(nodes, edges, state, start, limit=50):
+-|    return state  # <- write this part
++|    name = start
++|    for _ in range(limit):
++|        state = state | nodes[name](state)
++|        edge = edges[name]
++|        if not isinstance(edge, str):
++|            choose, ways = edge
++|            edge = ways[choose(dict(state))]
++|        if edge == END:
++|            return state
++|        name = edge
++|    raise TooManySteps(state)
+//////
+def trying(*args, **more):
+    """What came back, or what was raised."""
+    try:
+        return run(*args, **more)
+    except Exception as error:
+        return error
+
+
+path = []
+
+
+def node(name, **update):
+    return lambda state: path.append(name) or dict(update)
+
+
+line = {"a": "b", "b": "c", "c": END}
+three = {name: node(name, **{name: 1}) for name in "abc"}
+given = {"case": 4107}
+check("three nodes in a row", trying(three, line, given, "a"), {"case": 4107, "a": 1, "b": 1, "c": 1})
+check("in this order", path, ["a", "b", "c"])
+check("the dict that you were given is as it was", given, {"case": 4107})
+path.clear()
+check("starting in the middle", trying(three, line, {}, "b"), {"b": 1, "c": 1})
+check("exactly as many nodes as the limit", trying(three, line, {}, "a", limit=3), {"a": 1, "b": 1, "c": 1})
+path.clear()
+error = trying(three, line, {}, "a", limit=2)
+check("one too many", type(error).__name__, "TooManySteps")
+check("it ran only", path, ["a", "b"])
+check("and it hands over the work so far", error.state, {"a": 1, "b": 1})
+
+seen = []
+
+
+def write(state):
+    return {"drafts": state.get("drafts", 0) + 1}
+
+
+def review(state):
+    seen.append(state["drafts"])
+    return {"approved": state["drafts"] == state["good_one"]}
+
+
+def choose(state):
+    if state["approved"]:
+        return "good"
+    return "stuck" if state["drafts"] >= 5 else "again"
+
+
+letters = {"write": write, "review": review, "send": node("send", sent=True), "person": node("person", waiting=True)}
+ways = {"write": "review", "review": (choose, {"good": "send", "again": "write", "stuck": "person"}), "send": END, "person": END}
+check("approved on the third draft", trying(letters, ways, {"good_one": 3}, "write"), {"good_one": 3, "drafts": 3, "approved": True, "sent": True})
+check("the reviewer saw drafts", seen, [1, 2, 3])
+check("never approved", trying(letters, ways, {"good_one": 0}, "write"), {"good_one": 0, "drafts": 5, "approved": False, "waiting": True})
+straight = ways | {"review": (choose, {"good": END, "again": "write", "stuck": END})}
+check("an edge can lead straight to the end", trying(letters, straight, {"good_one": 2}, "write"), {"good_one": 2, "drafts": 2, "approved": True})
+
+
+def scribble(state):
+    state["count"] = state.get("count", 0) + 1
+    return "good" if state["count"] >= 2 else "again"
+
+
+error = trying(letters, ways | {"review": (scribble, {"good": "send", "again": "write"})}, {"good_one": 0}, "write", limit=20)
+check("an edge that counts gets nowhere", type(error).__name__, "TooManySteps")
+check("and leaves nothing in the state", getattr(error, "state", {}).get("count"), None)
+error = trying(letters, ways | {"review": (lambda state: "perfect", {"good": "send"})}, {"good_one": 0}, "write")
+check("an answer that isn't in the dict", isinstance(error, LookupError), True)
+quiet = {"a": lambda state: {}, "b": lambda state: {"seen": state["old"]}}
+check("a node with nothing to report changes nothing", trying(quiet, {"a": "b", "b": END}, {"old": 7}, "a"), {"old": 7, "seen": 7})
+```
+hint: A `for` loop over `range(limit)`, with four things in it: run the node, look up its edge, ask the function if there is one, and return if you're at the end. What comes after the loop only runs when the limit is used up.
+done: That's a graph runner. LangGraph adds saving, waiting and running several nodes at once, and you've built what all of that stands on.
+@ bug 30m | Fix the pull request
+This is the code from "Read this code". The checks below are a bad Monday.
+
+What you have to work with:
+
+- `bank.wrong_amounts(case, draft)` returns a list of the amounts that don't match the records. An empty list is good. It raises `TimeoutError` when it's too slow, and then you don't know.
+- `writer.write(case, notes)` writes a draft. `notes` is what the reviewer said about the last one, and an empty text for the first. `writer.polish(draft)` returns another wording, and it can get things wrong too.
+- `reviewer.read(draft)` answers `Approved`, or `Not approved: ` and a reason, or `Refused: ` and a reason. Capital letters vary, and so do spaces around it. Only an answer that is `approved` and nothing else is a yes.
+- `post(case_id, draft)` sends the letter, and `desk(case_id, draft, notes)` gives it to a person, with the last draft and the reviewer's last answer. The pull request never calls `desk`.
+
+Every complaint ends in exactly one of those two. The text that's posted has to be one that both checks have passed. Write at most `MAX_DRAFTS` drafts, and send the last one if it's good. The runner is ready to use, below the line.
+```
+MAX_DRAFTS = 5
+
+
+def answer(case, bank, writer, reviewer, post, desk):
+    def write(state):
+-|        draft = writer.write(state["case"])
+-|        return {"draft": draft}
++|        draft = writer.write(state["case"], state["notes"])
++|        return {"draft": draft, "drafts": state["drafts"] + 1}
+
+    def facts(state):
+        try:
+            wrong = bank.wrong_amounts(case, state["draft"])
+        except TimeoutError:
+-|            return {}  # the next lap will look again
+-|        return {"facts_ok": not wrong}
++|            return {}  # the old approval is for another text
++|        return {} if wrong else {"facts_ok": state["draft"]}
+
+    def policy(state):
+        reply = reviewer.read(state["draft"])
+-|        ok = "approved" in reply.lower()
+-|        return {"policy_ok": ok, "notes": reply}
++|        ok = reply.strip().lower() == "approved"
++|        return {"notes": reply,
++|                "policy_ok": state["draft"] if ok else None}
+
+    def polish(state):
+        return {"draft": writer.polish(state["draft"])}
+
+    def send(state):
+        post(case["id"], state["draft"])
+        return {"sent": True}
+
++|    def person(state):
++|        desk(case["id"], state["draft"], state["notes"])
++|        return {"sent": False}
++|
+    def after_policy(state):
+-|        state["drafts"] = state.get("drafts", 0) + 1
+-|        ok = state["facts_ok"] and state["policy_ok"]
+-|        if ok or state["drafts"] >= MAX_DRAFTS:
++|        draft = state["draft"]
++|        if state["facts_ok"] == draft == state["policy_ok"]:
+            return "good"
++|        if state["drafts"] >= MAX_DRAFTS:
++|            return "stuck"
+        return "again"
+
+    nodes = {"write": write, "facts": facts,
+             "policy": policy, "polish": polish,
+-|             "send": send}
++|             "send": send, "person": person}
+    edges = {
+-|        "write": "facts",
++|        "write": "polish",
++|        "polish": "facts",
+        "facts": "policy",
+        "policy": (after_policy,
+-|                   {"good": "polish", "again": "write"}),
+-|        "polish": "send",
++|                   {"good": "send", "again": "write",
++|                    "stuck": "person"}),
+        "send": END,
++|        "person": END,
+    }
+-|    state = {"case": case}
++|    state = {"case": case, "notes": "", "drafts": 0,
++|             "facts_ok": None, "policy_ok": None}
+    return run(nodes, edges, state, "write", limit=50)
+//////
+import re
+
+# ---- The chapter's runner ----
+END = "end"
+
+
+class TooManySteps(Exception):
+    pass
+
+
+def run(nodes, edges, state, start, limit=50):
+    """An edge is a name, or a function and a dict of where its answers lead. The function gets a copy of the state."""
+    name = start
+    for _ in range(limit):
+        state = state | nodes[name](state)
+        edge = edges[name]
+        if not isinstance(edge, str):
+            choose, ways = edge
+            edge = ways[choose(dict(state))]
+        if edge == END:
+            return state
+        name = edge
+    raise TooManySteps(f"{limit} steps, and next is {name!r}")
+
+
+# ---- A bad Monday ----
+class Bank:
+    """The records say $410. It's too slow on the look-ups in `slow`, counted from 1."""
+
+    def __init__(self, slow=()):
+        self.slow, self.asked, self.passed = slow, 0, set()
+
+    def wrong_amounts(self, case, draft):
+        self.asked += 1
+        if self.asked in self.slow:
+            raise TimeoutError
+        wrong = [a for a in re.findall(r"\$[\d,]*\d", draft) if a != "$410"]
+        if not wrong:
+            self.passed.add(draft)
+        return wrong
+
+
+class Writer:
+    """Writes the next draft in the list, and the last one again and again."""
+
+    def __init__(self, drafts, polish=lambda draft: draft):
+        self.drafts, self.polish, self.notes = drafts, polish, []
+
+    def write(self, case, notes=""):
+        self.notes.append(notes)
+        return self.drafts[min(len(self.notes), len(self.drafts)) - 1]
+
+
+class Reviewer:
+    def __init__(self, say):
+        self.say, self.passed = say, set()
+
+    def read(self, draft):
+        reply = self.say(draft)
+        if reply.strip().lower() == "approved":
+            self.passed.add(draft)
+        return reply
+
+
+def careful(draft):
+    if "never" in draft:
+        return "Not approved: don't say never."
+    return "Refused: it names an employee." if "Sam" in draft else " APPROVED\n"
+
+
+def monday(drafts, slow=(), say=careful, polish=lambda draft: draft):
+    bank, writer, reviewer, posted, desk = Bank(slow), Writer(drafts, polish), Reviewer(say), [], []
+    try:
+        answer({"id": 4107, "text": "Where is my refund?"}, bank, writer, reviewer, lambda *a: posted.append(a), lambda *a: desk.append(a))
+    except TooManySteps as error:
+        check("the runner's own limit is only for bugs", f"stopped: {error}", "it never gets there")
+    unchecked = [text for _, text in posted if text not in bank.passed or text not in reviewer.passed]
+    return posted, desk, writer, unchecked
+
+
+GOOD, WRONG, NEVER, SAM = "We owe you $410.", "We owe you $4,100.", "We owe you $410. It will never happen again.", "Sam owes you $410."
+
+posted, desk, writer, _ = monday([GOOD])
+check("a quiet day: posted", posted, [(4107, GOOD)])
+check("and with a person", desk, [])
+check("drafts written", len(writer.notes), 1)
+
+posted, desk, writer, _ = monday([SAM, GOOD])
+check("refused once: posted", posted, [(4107, GOOD)])
+check("the writer was told why", writer.notes, ["", "Refused: it names an employee."])
+
+posted, desk, writer, _ = monday([NEVER, GOOD])
+check('the reviewer said "Not approved": posted', posted, [(4107, GOOD)])
+
+posted, desk, writer, _ = monday([GOOD], say=lambda draft: "Approved? Not by me: it's too cold.")
+check("an answer that isn't a clear yes: posted", posted, [])
+check("with a person", len(desk), 1)
+
+posted, desk, writer, _ = monday([SAM])
+check("never approved: posted", posted, [])
+check("with a person, and why", desk, [(4107, SAM, "Refused: it names an employee.")])
+check("after this many drafts", len(writer.notes), 5)
+
+posted, desk, writer, _ = monday([SAM, SAM, SAM, SAM, GOOD])
+check("approved on the last draft that's allowed: posted", posted, [(4107, GOOD)])
+check("and with a person", desk, [])
+
+posted, desk, writer, _ = monday([WRONG])
+check("the amount is always wrong: posted", posted, [])
+check("with a person", len(desk), 1)
+
+posted, desk, writer, _ = monday([NEVER, WRONG, GOOD], slow=[2])
+check("the look-up times out on the second draft: posted", posted, [(4107, GOOD)])
+
+posted, desk, writer, _ = monday([NEVER, WRONG], slow=range(2, 99))
+check("it times out from then on: posted", posted, [])
+check("with a person", len(desk), 1)
+
+posted, desk, writer, _ = monday([GOOD], slow=range(1, 99))
+check("it times out every time, from the first draft: posted", posted, [])
+check("with a person", len(desk), 1)
+
+posted, desk, writer, unchecked = monday([GOOD], polish=lambda draft: draft.replace("$410", "$4,100"))
+check("polishing breaks the amount: posted without both checks", unchecked, [])
+check("so it's with a person", len(desk), 1)
+
+posted, desk, writer, unchecked = monday([GOOD], polish=lambda draft: draft + " Yours, the bank")
+check("polishing changes the words: posted without both checks", unchecked, [])
+check("and what was posted", posted, [(4107, GOOD + " Yours, the bank")])
+```
+hint: Start with the order in `edges`: whatever changes the text comes before the checks. Then move the count into `write`, with `"drafts": 0` in the first state. Then give `after_policy` three answers instead of two. For the time-out, store the draft that was approved instead of `True`, and compare it with the draft you're about to send.
+done: The runner didn't change at all. Every fault was in what the edges decide, and in what the state says about an old draft.
+@ build 25m | Check the drawing before you run it
+LangGraph finds an edge to a node that doesn't exist, if you list the ways out. It doesn't tell you about a node that nothing leads to, or a loop with no way out. Write a check that finds all three.
+
+`problems(nodes, edges, start)` returns a sorted list of pairs, and an empty one if all is well. `edges` has the shape of exercise 24.3: a name, or a function and a dict of ways out. Don't call the functions. Look at the dicts.
+
+- `("unknown", name)`: an edge leads to `name`, or the graph starts there, and there's no such node
+- `("no edge", name)`: it's a node, and nothing says what comes after it
+- `("unreached", name)`: it's a node, and you can't get there from `start`
+- `("never ends", name)`: you can get to this node from `start`, and from there you can't get to `END`
+
+A node with no edge can't get to the end either. For that one, report only `"no edge"`. But a node that leads only to it is `"never ends"`.
+```
+END = "end"
+
+
+-|def problems(nodes, edges, start):
+-|    return []  # <- write this part
++|def ways_out(edge):
++|    if isinstance(edge, str):
++|        return {edge}
++|    return set(edge[1].values())
++|
++|
++|def reach(first, leads):
++|    """Everything that you can get to from here, with here."""
++|    seen, todo = set(), [first]
++|    while todo:
++|        name = todo.pop()
++|        if name not in seen:
++|            seen.add(name)
++|            todo += leads.get(name, ())
++|    return seen
++|
++|
++|def problems(nodes, edges, start):
++|    leads = {name: ways_out(e) for name, e in edges.items()}
++|    names = {start}.union(*leads.values())
++|    known = set(nodes) | {END}
++|    found = {("unknown", n) for n in names - known}
++|    found |= {("no edge", n) for n in nodes if n not in edges}
++|    here = reach(start, leads)
++|    found |= {("unreached", n) for n in set(nodes) - here}
++|    for n in here & set(nodes) & set(edges):
++|        if END not in reach(n, leads):
++|            found.add(("never ends", n))
++|    return sorted(found)
+//////
+def do(state):
+    raise AssertionError("don't call the functions")
+
+
+def graph(*names, **edges):
+    ways = {name: edge if isinstance(edge, str) else (do, edge) for name, edge in edges.items()}
+    return {name: do for name in names}, ways
+
+
+LETTER = {"write": "review", "review": {"good": "send", "again": "write", "stuck": "person"}, "send": END, "person": END}
+FOUR = ("write", "review", "send", "person")
+check("the chapter's graph", problems(*graph(*FOUR, **LETTER), "write"), [])
+check("one node", problems(*graph("a", a=END), "a"), [])
+check("a typo in a way out", problems(*graph(*FOUR, **LETTER | {"review": {"good": "send", "again": "write", "stuck": "persn"}}), "write"), [("unknown", "persn"), ("unreached", "person")])
+check("a typo in a plain edge", problems(*graph("a", "b", a="c", b=END), "a"), [("never ends", "a"), ("unknown", "c"), ("unreached", "b")])
+check("a typo in the start", problems(*graph("a", a=END), "aa"), [("unknown", "aa"), ("unreached", "a")])
+check("a node that nothing leads to", problems(*graph(*FOUR, "polish", **LETTER, polish="send"), "write"), [("unreached", "polish")])
+check("two that only lead to each other", problems(*graph("a", "b", "c", a=END, b="c", c="b"), "a"), [("unreached", "b"), ("unreached", "c")])
+check("a loop with no way out", problems(*graph("write", "review", write="review", review="write"), "write"), [("never ends", "review"), ("never ends", "write")])
+check("a node that leads to itself, and out", problems(*graph("a", a={"again": "a", "good": END}), "a"), [])
+check("a trap behind a good graph", problems(*graph("a", "b", "c", "d", a={"x": "b", "y": "c"}, b=END, c="d", d="c"), "a"), [("never ends", "c"), ("never ends", "d")])
+check("a node with no edge", problems(*graph("a", "b", "c", a="b", b="c"), "a"), [("never ends", "a"), ("never ends", "b"), ("no edge", "c")])
+check("a node with no edge that nothing leads to", problems(*graph("a", "b", a=END), "a"), [("no edge", "b"), ("unreached", "b")])
+check("a long way round", problems(*graph(*"abcdef", a="b", b="c", c="d", d="e", e="f", f={"back": "a", "out": END}), "a"), [])
+long = {f"n{i}": f"n{i + 1}" for i in range(3000)} | {"n3000": END}
+check("a graph with 3,001 nodes in a row, from near the end", problems(*graph(*long, **long), "n2990")[:1], [("unreached", "n0")])
+```
+hint: Make one small dict first: for each node, the set of names that it can lead to. Then write a function that collects everything you can reach from a name, with a list of names still to visit, so that a cycle doesn't go on for ever. The start uses it once, and "never ends" uses it once for each node.
+done: Four lines of answers, before a single letter is written. In a real project, this is a test that runs on every commit.

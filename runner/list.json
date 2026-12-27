@@ -1200,6 +1200,66 @@
     "made": "8660ffa8fd7c44ab"
   },
   {
+    "id": "24.1",
+    "chapter": "24. Nodes, edges and cycles",
+    "title": "How many drafts?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/24_nodes_edges_and_cycles/1_how_many_drafts.py",
+    "solution": "solutions/24_nodes_edges_and_cycles/1_how_many_drafts.py",
+    "hint": "Run it first and read the table. One column falls as the other rises, and there's one row where both are low enough.",
+    "done": "A limit is a choice between two kinds of trouble, more work for people or more bad letters that get through. It isn't only about cost.",
+    "made": "91e7cc126646bc88"
+  },
+  {
+    "id": "24.2",
+    "chapter": "24. Nodes, edges and cycles",
+    "title": "A loop that isn't getting anywhere",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/24_nodes_edges_and_cycles/2_a_loop_that_isnt_getting_anywhere.py",
+    "solution": "solutions/24_nodes_edges_and_cycles/2_a_loop_that_isnt_getting_anywhere.py",
+    "hint": "Take the `if` with the `or` apart first, because its two halves lead to different places now. For the notes, `\" \".join(note.lower().split())` makes two versions of one sentence equal.",
+    "done": "\"Finished\" and \"gave up\" are two ways out. And a repeated note says that you're stuck long before the limit does.",
+    "made": "9083de536dd6b803"
+  },
+  {
+    "id": "24.3",
+    "chapter": "24. Nodes, edges and cycles",
+    "title": "The runner",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/24_nodes_edges_and_cycles/3_the_runner.py",
+    "solution": "solutions/24_nodes_edges_and_cycles/3_the_runner.py",
+    "hint": "A `for` loop over `range(limit)`, with four things in it: run the node, look up its edge, ask the function if there is one, and return if you're at the end. What comes after the loop only runs when the limit is used up.",
+    "done": "That's a graph runner. LangGraph adds saving, waiting and running several nodes at once, and you've built what all of that stands on.",
+    "made": "62ac729edc5e6278"
+  },
+  {
+    "id": "24.4",
+    "chapter": "24. Nodes, edges and cycles",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/24_nodes_edges_and_cycles/4_fix_the_pull_request.py",
+    "solution": "solutions/24_nodes_edges_and_cycles/4_fix_the_pull_request.py",
+    "hint": "Start with the order in `edges`: whatever changes the text comes before the checks. Then move the count into `write`, with `\"drafts\": 0` in the first state. Then give `after_policy` three answers instead of two. For the time-out, store the draft that was approved instead of `True`, and compare it with the draft you're about to send.",
+    "done": "The runner didn't change at all. Every fault was in what the edges decide, and in what the state says about an old draft.",
+    "made": "da19ce5ff8630c3e"
+  },
+  {
+    "id": "24.5",
+    "chapter": "24. Nodes, edges and cycles",
+    "title": "Check the drawing before you run it",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/24_nodes_edges_and_cycles/5_check_the_drawing_before_you_run_it.py",
+    "solution": "solutions/24_nodes_edges_and_cycles/5_check_the_drawing_before_you_run_it.py",
+    "hint": "Make one small dict first: for each node, the set of names that it can lead to. Then write a function that collects everything you can reach from a name, with a list of names still to visit, so that a cycle doesn't go on for ever. The start uses it once, and \"never ends\" uses it once for each node.",
+    "done": "Four lines of answers, before a single letter is written. In a real project, this is a test that runs on every commit.",
+    "made": "27278d1dce4b2711"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

@@ -256,13 +256,13 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** LangGraph writes it as `Annotated[list, add]` on a typed state. `add_messages` is a reducer that merges by id.
 
 ### 24. Nodes, edges and cycles
-*A graph runner in 30 lines.*
-- **Opener:** The agent's control flow is a `while` loop with eleven flags in it. Somebody adds a twelfth for the review step, and drafts that were approved start going back for review.
-- **Primitive:** A graph as a table of functions and a table of what comes next. An edge that asks the state where to go. A cycle, and a limit on it.
-- **Sum:** A reviewer node that rejects 40% of drafts makes each one take 1.67 drafts on average. That sounds harmless, but 1% go round more than five times.
-- **Exercises:** 1. Change one edge so that rejected drafts go back. 2. Find the node that nothing leads to. 3. Build the runner in 30 lines.
-- **Out loud:** When is a graph clearer than a `while` loop? How do you stop a cycle that isn't getting anywhere?
-- **In the wild:** `StateGraph`, `add_node`, `add_edge`, `add_conditional_edges`, and a recursion limit.
+*A graph runner in 30 lines, and where its limit leads.*
+- **Opener:** A bank's agent answers 20,000 complaints a month by letter. A second model reviews each one, and a refused draft is written again, at most five times. An auditor finds 754 letters that were refused five times out of five, and all of them had been posted.
+- **Primitive:** A table of steps and a table of what comes next, with a runner that walks through them. An edge that asks the state where to go. A cycle, a limit on it, and a named way out for a job that reaches the limit. An approval that says which text it's for.
+- **Sum:** A reviewer refuses 40% of 20,000 first drafts. By the average, 205 letters are refused five times out of five. But if 600 of them can't be fixed by any draft, it's 754. And if the limit leads to the post, all of those go out.
+- **Exercises:** 1. Choose the limit that the letters team can live with. 2. Find the bug: a loop that isn't getting anywhere goes on, and then sends the letter. 3. Write the runner from memory. 4. Fix the pull request that puts the letters on a graph. 5. Build `problems(nodes, edges, start)`, which checks the drawing before it's run.
+- **Out loud:** When is a graph clearer than a `while` loop? How do you stop a cycle that isn't getting anywhere, and where does the job go then?
+- **In the wild:** LangGraph's `StateGraph`, `add_node`, `add_edge` and `add_conditional_edges`. Its recursion limit used to be 25, and is 10,007 now. OpenAI's Agents SDK raises an error at its limit, and CrewAI's agents give their best answer.
 
 ### 25. Super-steps
 *Fan-out, fan-in and merging.*
