@@ -32,7 +32,7 @@
   .chapter article{max-width:var(--measure);margin:0 auto;padding:clamp(2rem,7vw,5rem) 1.25rem 5rem}
   .chapter header{margin-bottom:2.5rem} .where{font:500 1.0625rem/1.4 var(--head);color:var(--soft);margin:0 0 .6rem}
   .chapter h1{font-size:clamp(2.5rem,1.6rem + 4.2vw,4.25rem);font-weight:700;letter-spacing:-.03em;line-height:1}
-  .sub{font-size:1.1em;line-height:1.45;color:var(--soft);margin:1.1rem 0 0} .sub span{white-space:nowrap}
+  .sub{font-size:1.1em;line-height:1.45;color:var(--soft);margin:1.1rem 0 0} .sub span{display:inline-block}
   .chapter h2{font-size:1.62em;font-weight:700;margin:2.6em 0 .7em}
   article>p:first-of-type{margin-top:0}
   article code{font-size:.84em} p>code,li>code,td>code,strong>code,dd>code{background:var(--code);padding:.12em .34em;border-radius:.28em}
