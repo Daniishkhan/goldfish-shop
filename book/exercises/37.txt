@@ -1,0 +1,651 @@
+@ number 5m | When to close the book
+An agent makes 600 model calls in one job. Each call is given the whole conversation, and everything that a call is given goes into the job's history. A history starts with a summary of 40 KB, and each call makes the conversation 2 KB longer.
+
+Temporal sends a warning when a history passes 10 MB, so stay under that. But each new history begins with a summary, and a summary leaves things out, so don't make more than eight of the 600-call job's handovers. Set `CALLS` to the number of calls that one history gets.
+```
+-|CALLS = 150  # <- change this number
++|CALLS = 75  # <- change this number
+
+
+def history_mb(calls: int) -> float:
+    """How big one history gets, in megabytes."""
+    kb = sum(40 + 2 * call for call in range(1, calls + 1))
+    return kb / 1000
+
+
+def handovers(calls: int, job: int = 600) -> int:
+    histories = -(-job // calls)  # rounded up
+    return histories - 1
+
+
+print(f"each history: {history_mb(CALLS):.1f} MB")
+print("handovers:", handovers(CALLS))
+//////
+check("a history stays under 10 MB", history_mb(CALLS) < 10, True)
+check("and there are eight handovers at most", 0 <= handovers(CALLS) <= 8, True)
+```
+hint: Halve the number of calls, and look at what happens to the megabytes. They don't halve.
+done: The size grows with the square of the calls, so a history that's half as long is about a third of the size here. And every new one costs you a summary, so don't close it more often than you have to.
+@ bug 15m | The instruction that got lost
+A job closes its history and opens a new one. The state that it takes along gets notes, and a model writes those. That takes eight seconds, and members can send a message at any time. One wrote "only half" during those eight seconds, and all of the money moved.
+
+Fix `hand_over`, so that no message is lost, whenever it arrives:
+
+- A message counts as dealt with when it's in the new state's `asked` list, in the order in which it came. Only then may its `read` be 1.
+- A message that you leave at `read = 0` is fine. The new run starts by reading those, and adds them to `asked` itself.
+- `run` goes up by one, and the state gets its `notes`.
+- The server can die between any two queries. Then nothing may be half done.
+```
+import json
+
+
+def hand_over(db, job, write_notes):
+    """Closes this run of the job, and opens the next one."""
+    run, state = db.execute(
+        "SELECT run, state FROM jobs WHERE id = ?",
+        (job,)).fetchone()
+    state = json.loads(state)
+    state["notes"] = write_notes(job)  # takes eight seconds
+-|    db.execute("UPDATE messages SET read = 1 WHERE job = ?",
+-|               (job,))
+    db.execute(
+        "UPDATE jobs SET run = ?, state = ? WHERE id = ?",
+        (run + 1, json.dumps(state), job))
+//////
+import sqlite3
+
+
+class Died(BaseException):
+    """The server is gone."""
+
+
+class Busy(sqlite3.Connection):
+    """A database that members write to between our queries, and a server that can die."""
+
+    during = dies_before = None
+    count = 0
+
+    def execute(self, sql, values=()):
+        ours, first = self.during is not None or self.dies_before is not None, sql.split()[0].upper()
+        if ours and first in ("UPDATE", "SELECT", "INSERT", "DELETE", "WITH"):
+            self.count += 1
+            if self.dies_before == self.count:
+                raise Died
+        cursor = super().execute(sql, values)
+        if self.during is not None and self.during == self.count and not self.in_transaction:
+            self.during = None
+            rows = cursor.fetchall()
+            send(self, "812", "between two queries")
+            return type("Rows", (), {"fetchone": lambda _: rows[0] if rows else None, "fetchall": lambda _: rows, "__iter__": lambda _: iter(rows), "rowcount": cursor.rowcount})()
+        return cursor
+
+    def executemany(self, sql, rows):
+        for row in rows:
+            self.execute(sql, row)
+
+
+def job(*messages):
+    db = sqlite3.connect(":memory:", isolation_level=None, factory=Busy)
+    db.execute("CREATE TABLE jobs (id PRIMARY KEY, run, state)")
+    db.execute("CREATE TABLE messages (id INTEGER PRIMARY KEY, job, text, read DEFAULT 0)")
+    for id in ("811", "812", "813"):
+        db.execute("INSERT INTO jobs VALUES (?, 4, ?)", (id, json.dumps({"letters": 4, "asked": ["call me"]})))
+    for text in messages:
+        send(db, "812", text)
+    send(db, "813", "a message for another job")
+    return db
+
+
+def send(db, job, text):
+    sqlite3.Connection.execute(db, "INSERT INTO messages (job, text) VALUES (?, ?)", (job, text))
+
+
+def next_run(db):
+    """What the new run knows, once it has read what was left for it."""
+    db.during = db.dies_before = None
+    if db.in_transaction:
+        db.rollback()
+    run, state = db.execute("SELECT run, state FROM jobs WHERE id = '812'").fetchone()
+    state = json.loads(state)
+    left = [text for text, in db.execute("SELECT text FROM messages WHERE job = '812' AND read = 0 ORDER BY id")]
+    return run, state["asked"] + left
+
+
+def quiet(job):
+    return "they want form 17"
+
+
+db = job()
+hand_over(db, "812", quiet)
+check("nothing arrives: the new run, and what it was asked", next_run(db), (5, ["call me"]))
+state = json.loads(db.execute("SELECT state FROM jobs WHERE id = '812'").fetchone()[0])
+check("the state has its notes, and the rest is still there", (state.get("notes"), state.get("letters")), ("they want form 17", 4))
+
+db = job("ring after noon")
+hand_over(db, "812", quiet)
+check("a message from before the handover", next_run(db), (5, ["call me", "ring after noon"]))
+
+
+def writing(job):
+    send(db, job, "only half")
+    send(db, job, "and thank you")
+    return "they want form 17"
+
+
+db = job("ring after noon")
+hand_over(db, "812", writing)
+check("two more, while the notes are being written", next_run(db), (5, ["call me", "ring after noon", "only half", "and thank you"]))
+check("the other job's message is still waiting", db.execute("SELECT read FROM messages WHERE job = '813'").fetchone(), (0,))
+check("and the other jobs are where they were", db.execute("SELECT run FROM jobs WHERE id != '812'").fetchall(), [(4,), (4,)])
+
+for place in range(1, 7):
+    db = job("ring after noon")
+    db.during = place
+    hand_over(db, "812", quiet)
+    arrived = db.during is None
+    check(f"a message just after query {place}", next_run(db), (5, ["call me", "ring after noon"] + ["between two queries"] * arrived))
+
+for place in range(1, 7):
+    db = job("ring after noon")
+    db.dies_before = place
+    try:
+        hand_over(db, "812", quiet)
+    except Died:
+        pass
+    run, asked = next_run(db)
+    check(f"the server dies before query {place}: nothing is lost, and nothing is there twice", asked, ["call me", "ring after noon"])
+```
+hint: Which messages does that first `UPDATE` mark as read, and who has read them? You can fix this by adding code. You can also fix it by taking some away.
+done: "Read" has to mean that the message has got somewhere. The simplest handover leaves the messages alone: they belong to the job, and the next run finds them.
+@ fill 25m | Write the part that remembers
+Here's the engine, with one part missing. It keeps a job's history as a list of `(name, result)`, and `at` is the place in it that comes next.
+
+When a workflow yields `("patched", "some-name")`, `run` has to answer `True` for the new way or `False` for the old one:
+
+- The first time that this run of the function asks for a name, look at place `at`. If the history has ended there, add `("patched", name)` to it, and the answer is `True`. If that very entry is there already, the answer is `True`. If anything else is there, it's `False`, and nothing is written.
+- A note in the history takes up a place, so go one further after a `True`. After a `False`, stay where you are.
+- If the workflow asks for the same name again, give it the same answer, and write nothing.
+```
+class Mismatch(Exception):
+    """The code and the history don't agree."""
+
+
+def run(history, job, workflow, activities):
+    steps, result, at = workflow(job), None, 0
+    told = {}  # what it was told, for each name
+    while True:
+        try:
+            name, *args = steps.send(result)
+        except StopIteration as end:
+            return end.value
+        if name == "patched":
+-|            result = True  # <- write this part
++|            patch = args[0]
++|            if patch not in told:
++|                note = ("patched", patch)
++|                if at == len(history):
++|                    history.append(note)
++|                told[patch] = history[at] == note
++|                at += told[patch]
++|            result = told[patch]
+            continue
+        if at < len(history):
+            was, result = history[at]
+            if was != name:
+                raise Mismatch(f"it was {was}, not {name}")
+        else:
+            result = activities[name](*args)
+            history.append((name, result))
+        at += 1
+//////
+class Asleep(Exception):
+    pass
+
+
+done = []
+
+
+def sleep(job):
+    if awake:
+        awake.pop()
+        return None
+    raise Asleep
+
+
+def step(name):
+    def activity(job):
+        done.append(name)
+        return f"{name} for {job}"
+    return activity
+
+
+awake = []
+activities = {name: step(name) for name in ("read", "ask", "write", "log", "sign")} | {"sleep": sleep}
+
+
+def go(history, workflow, wakes=0):
+    """Runs it from the top until it sleeps or ends, and says what was really done."""
+    done.clear()
+    awake[:] = [1] * wakes
+    try:
+        run(history, "812", workflow, activities)
+    except Asleep:
+        pass
+    except Mismatch as error:
+        return f"Mismatch: {error}"
+    return list(done)
+
+
+def old(job):
+    while True:
+        yield "read", job
+        yield "sleep", job
+
+
+def one_name(job):
+    while True:
+        if (yield "patched", "ask"):
+            yield "ask", job
+        yield "read", job
+        yield "sleep", job
+
+
+def by_week(job):
+    week = 0
+    while True:
+        week += 1
+        if (yield "patched", f"ask-{week}"):
+            yield "ask", job
+        yield "read", job
+        yield "sleep", job
+
+
+new = []
+check("a new job takes the new way", go(new, one_name), ["ask", "read"])
+check("and it's in the history, before the step", [name for name, _ in new], ["patched", "ask", "read"])
+check("with the patch's name", new[0], ("patched", "ask"))
+check("run again from the top, it does nothing twice", go(new, one_name), [])
+check("a week later it's still on the new way", go(new, one_name, wakes=1), ["ask", "read"])
+check("and there's only one note", [name for name, _ in new].count("patched"), 1)
+
+history = []
+go(history, old)
+go(history, old, wakes=1)
+before = list(history)
+check("an old job goes on, the old way", go(history, one_name), [])
+check("and nothing was written for that", history, before)
+check("a week later it's still on the old way", go(history, one_name, wakes=1), ["read"])
+check("and it still has no note", [name for name, _ in history], ["read", "sleep", "read", "sleep", "read"])
+
+history = list(before)
+check("with a new name each week, an old job gets the new way", go(history, by_week, wakes=1), ["ask", "read"])
+check("and the note is in the right place", [name for name, _ in history], ["read", "sleep", "read", "sleep", "patched", "ask", "read"])
+check("with its week", history[4], ("patched", "ask-3"))
+check("run again, it does nothing twice", go(history, by_week), [])
+check("the week after that", go(history, by_week, wakes=1), ["ask", "read"])
+
+
+def first(job):
+    if (yield "patched", "a"):
+        yield "log", job
+    yield "read", job
+    yield "sleep", job
+
+
+def then_another(job):
+    if (yield "patched", "b"):
+        yield "sign", job
+    elif (yield "patched", "a"):
+        yield "log", job
+    yield "read", job
+    yield "sleep", job
+    if (yield "patched", "b"):
+        yield "write", job
+
+
+history = []
+go(history, first)
+check("two changes: a job from between them keeps the first one", go(history, then_another, wakes=1), [])
+check("a new job gets the second one, both times", go([], then_another, wakes=1), ["sign", "read", "write"])
+
+
+def unguarded(job):
+    yield "ask", job
+    yield "read", job
+
+
+check("a change without a patch still stops an old job", go(list(before), unguarded), "Mismatch: it was read, not ask")
+```
+hint: `told` is a dictionary from a name to the answer. Is the name in it? Then you're nearly done. If it isn't, there are only two questions: has the history ended here, and is my note here?
+done: That's what `patched` does in Temporal's Python SDK, as far as a loop can see: the first answer holds for the whole history. Now you know why the question has to change its name each week.
+@ bug 30m | Fix the pull request
+This is the new version of the pension job from "Read this code". Below the line there's a copy of the code that's running today, `transfer_today`, and jobs that have been going for weeks on it.
+
+Fix the five faults. The rules:
+
+- No job that's running today may stop, and both new steps have to reach it at its next weekly wake-up: `still_wanted`, before anything else in the week, and `score_risk`, just before `read_reply`.
+- A state that was written by today's code has no `firm_after`. Use 3.
+- Whatever a member has asked for has to reach `move_money`, whichever run it was said in.
+
+The engine works like the chapter's. `yield "messages", job` gives you the texts that are still unread, as a list, and marks them as read. Messages belong to the job, so one that's unread when a run closes is there for the next run. It doesn't stop you from closing. `yield "patched", name` gives you `True` or `False`, and remembers. `Again(state)` closes this history and opens a new one.
+```
+def transfer(job, state):
+    letters = state["letters"]
+-|    firm_after = state["firm_after"]
++|    firm_after = state.get("firm_after", 3)
+    half = state.get("half", False)
+    for week in range(1, 5):
+-|        if (yield "patched", "still-wanted"):
++|        if (yield "patched", f"still-wanted-{week}"):
+            if not (yield "still_wanted", job):
+                return "cancelled"
+        if "only half" in (yield "messages", job):
+            half = True
+-|        risk = yield "score_risk", job
++|        risk = 0
++|        if (yield "patched", f"score-risk-{week}"):
++|            risk = yield "score_risk", job
+        reply = yield "read_reply", job
+        if reply == "yes":
+            if risk > 70:
+                yield "ask_a_person", job
+            return (yield "move_money", job, half)
+        firm = letters >= firm_after
+        yield "remind", job, firm
+        letters += 1
+        yield "wait_a_week", job
+-|    yield "messages", job  # empty the box before we close
+    notes = yield "summarise", job
+    return Again({"notes": notes, "letters": letters,
+-|                  "firm_after": firm_after})
++|                  "firm_after": firm_after, "half": half})
+//////
+import json
+
+
+def transfer_today(job, state):
+    letters = state["letters"]
+    half = state.get("half", False)
+    for week in range(1, 5):
+        if "only half" in (yield "messages", job):
+            half = True
+        reply = yield "read_reply", job
+        if reply == "yes":
+            return (yield "move_money", job, half)
+        yield "remind", job
+        letters += 1
+        yield "wait_a_week", job
+    notes = yield "summarise", job
+    return Again({"notes": notes, "letters": letters, "half": half})
+
+
+class Mismatch(Exception):
+    pass
+
+
+class Again:
+    def __init__(self, state):
+        self.state = json.loads(json.dumps(state))
+
+
+class Job:
+    """One job, its runs, and the world around it."""
+
+    def __init__(self, letters=0, risk=10, **state):
+        self.state, self.history, self.runs = {"letters": letters, **state}, [], 1
+        self.box, self.wanted, self.reply, self.risk = [], True, "not yet", risk
+        self.did, self.end, self.now = [], None, False
+
+    def step(self, name, *args):
+        if name == "messages":
+            texts, self.box = self.box, []
+            return texts
+        if name != "wait_a_week":
+            self.did.append((name, *args[1:]))
+        return {"still_wanted": self.wanted, "score_risk": self.risk, "read_reply": self.reply, "summarise": "a model's notes", "move_money": "moved", "ask_a_person": "fine"}.get(name)
+
+    def run(self, code):
+        steps, result, at, told = code("812", dict(self.state)), None, 0, {}
+        while True:
+            try:
+                name, *args = steps.send(result)
+            except StopIteration as end:
+                return end.value
+            if name == "patched":
+                note = ("patched", args[0])
+                if args[0] not in told:
+                    if at == len(self.history):
+                        self.history.append(note)
+                    told[args[0]] = self.history[at] == note
+                    at += told[args[0]]
+                result = told[args[0]]
+                continue
+            if at < len(self.history):
+                if self.history[at][0] != name:
+                    raise Mismatch(f"step {at + 1} was {self.history[at][0]}, and the code asks for {name}")
+                result = self.history[at][1]
+            else:
+                if name == "wait_a_week" and not self.now:
+                    return "asleep"
+                if name == "wait_a_week":
+                    self.now = False
+                result = self.step(name, *args)
+                self.history.append((name, result))
+            at += 1
+
+    def wake(self, code=None):
+        """One week. It says what was really done, or why it stopped."""
+        code = code or transfer
+        self.did, self.now = [], bool(self.history)
+        try:
+            while isinstance(end := self.run(code), Again):
+                self.state, self.history, self.runs = end.state, [], self.runs + 1
+        except Mismatch as error:
+            return f"it stops: {error}"
+        except KeyError as error:
+            return f"it stops: the state has no {error}"
+        self.end = None if end == "asleep" else end
+        return self.did
+
+
+ROUND = ["still_wanted", "score_risk", "read_reply", "remind"]
+
+
+def names(did):
+    return did if isinstance(did, str) else [name for name, *_ in did if name != "summarise"]
+
+
+new = Job(firm_after=3)
+check("a new job, week 1", names(new.wake()), ROUND)
+check("week 2", names(new.wake()), ROUND)
+
+for weeks in (1, 2, 3, 4, 6):
+    job = Job(letters=0)
+    for _ in range(weeks):
+        job.wake(transfer_today)
+    check(f"a job that's {weeks} weeks old: its next week", names(job.wake()), ROUND)
+    check("and the week after", names(job.wake()), ROUND)
+
+job = Job()
+for _ in range(2):
+    job.wake(transfer_today)
+job.wake()
+job.wanted, job.reply = False, "yes"
+check("the member of an old job cancels, and then the yes comes", names(job.wake()), ["still_wanted"])
+check("so the job ends with", job.end, "cancelled")
+
+job = Job(risk=90)
+job.wake(transfer_today)
+job.reply = "yes"
+check("an old job with a high risk", names(job.wake()), ["still_wanted", "score_risk", "read_reply", "ask_a_person", "move_money"])
+job = Job(firm_after=3, risk=70)
+job.reply = "yes"
+check("a risk of exactly 70 doesn't need a person", names(job.wake()), ["still_wanted", "score_risk", "read_reply", "move_money"])
+
+
+def letters(job, weeks):
+    did = [step for _ in range(weeks) for step in job.wake()]
+    return [firm for name, *rest in did if name == "remind" for firm in rest]
+
+
+check("a new job's letters turn firm after three", letters(Job(firm_after=3), 6), [False] * 3 + [True] * 3)
+check("after five, if its state says so, in the next run too", letters(Job(firm_after=5), 7), [False] * 5 + [True] * 2)
+job = Job()
+for _ in range(2):
+    job.wake(transfer_today)
+check("an old job has sent two, so there's one friendly one left", letters(job, 3), [False, True, True])
+
+
+def moved(when, weeks, begin=0, code=None):
+    """The member says "only half" before (or while it sleeps, after) week `when`. What does move_money get?"""
+    job = Job() if begin else Job(firm_after=3)
+    for week in range(1, weeks + 1):
+        if week == when:
+            job.box.append("only half")
+        if week == weeks:
+            job.reply = "yes"
+        did = job.wake(transfer_today if week <= begin else None)
+    return did[-1] if isinstance(did, list) else did
+
+
+check("nothing was asked, so all of it moves", moved(0, 6), ("move_money", False))
+check("\"only half\", in the same run", moved(2, 3), ("move_money", True))
+check("in the run before", moved(2, 6), ("move_money", True))
+check("two runs before", moved(2, 10), ("move_money", True))
+check("in the week in which a run closes", moved(5, 5), ("move_money", True))
+check("in that week, and the yes comes later", moved(5, 7), ("move_money", True))
+check("on today's code, and then the deploy", moved(2, 7, begin=3), ("move_money", True))
+```
+hint: Go through it from the top, and ask of each line: what does a job find here that began before this change? For the two new steps, look at how the chapter got a question into a running loop. For the end, ask where `half` goes, and what the last `messages` does with what it reads.
+done: Five faults, and a test with a new job sees none of them. Keep a few histories from real jobs, and run every change on those.
+@ build 25m | Will the fix arrive?
+A replay test tells you which running jobs a deploy would stop. Write the report that also says which ones it would leave as they are. Run it before you deploy.
+
+`histories` is a dictionary from each open job to its history. `pretend` has a made-up answer for each step, because nothing real may happen in a rehearsal. `wanted` is the name of the new step. Put each job in one of three groups:
+
+- `stops`: the new code and the job's history don't agree
+- `fixed`: the job would do `wanted`, as a new step, within the next `more` new steps. The step that it would do next is the first of them.
+- `old way`: all the others
+
+`Rerun(workflow, job, history)` replays a job for you, and handles `patched`. If the history doesn't fit, it raises `Mismatch`, straight away. After that, `rerun.asks` is the name of the next new step, or `None` if the job has ended, and `rerun.answer(value)` goes on to the one after it. `answer` can raise nothing.
+
+`deploy_report` returns a dictionary with the three groups, each a sorted list of jobs, and with `reached`: the share of the open jobs that are in `fixed`, rounded to 2 places. If there are no open jobs, `reached` is `None`.
+```
+def deploy_report(workflow, histories, pretend, wanted,
+                  more=10):
+-|    return {}  # <- write this part
++|    groups = {"stops": [], "fixed": [], "old way": []}
++|    for job, history in sorted(histories.items()):
++|        try:
++|            rerun = Rerun(workflow, job, history)
++|        except Mismatch:
++|            groups["stops"].append(job)
++|            continue
++|        group = "old way"
++|        for _ in range(more):
++|            if rerun.asks == wanted:
++|                group = "fixed"
++|            if rerun.asks in (wanted, None):
++|                break
++|            rerun.answer(pretend[rerun.asks])
++|        groups[group].append(job)
++|    reached = None
++|    if histories:
++|        share = len(groups["fixed"]) / len(histories)
++|        reached = round(share, 2)
++|    return {**groups, "reached": reached}
+//////
+class Mismatch(Exception):
+    """The code and the history don't agree."""
+
+
+class Rerun:
+    """Replays a job, and stops at the first step that isn't in its history."""
+
+    def __init__(self, workflow, job, history):
+        self.steps, self.history, self.at, self.told = workflow(job), list(history), 0, {}
+        self.on(None)
+
+    def on(self, result):
+        while True:
+            try:
+                name, *args = self.steps.send(result)
+            except StopIteration:
+                self.asks = None
+                return
+            if name == "patched":
+                note = ("patched", args[0])
+                if args[0] not in self.told:
+                    if self.at == len(self.history):
+                        self.history.append(note)
+                    self.told[args[0]] = self.history[self.at] == note
+                    self.at += self.told[args[0]]
+                result = self.told[args[0]]
+                continue
+            if self.at == len(self.history):
+                self.asks = name
+                return
+            was, result = self.history[self.at]
+            if was != name:
+                raise Mismatch(f"step {self.at + 1} was {was}, not {name}")
+            self.at += 1
+
+    def answer(self, value):
+        if self.asks is None:
+            raise RuntimeError("the job has ended, so there's nothing to answer")
+        self.history.append((self.asks, value))
+        self.at += 1
+        self.on(value)
+
+
+WEEK = [("read_reply", "not yet"), ("remind", None), ("wait", None)]
+pretend = {"read_reply": "not yet", "remind": None, "wait": None, "still_wanted": True, "move_money": "moved"}
+
+
+def workflow(style):
+    def transfer(job):
+        week = 0
+        while True:
+            week += 1
+            new = True if style == "unguarded" else (yield "patched", {"one": "ask", "weekly": f"ask-{week}"}[style])
+            if new and not (yield "still_wanted", job):
+                return "cancelled"
+            if (yield "read_reply", job) == "yes":
+                return (yield "move_money", job)
+            yield "remind", job
+            yield "wait", job
+    return transfer
+
+
+asked = [("patched", "ask"), ("still_wanted", True)]
+histories = {"815": asked + WEEK + [("still_wanted", True)], "812": WEEK * 6, "813": WEEK * 2 + WEEK[:1], "814": []}
+saved = {job: list(history) for job, history in histories.items()}
+check("without a patch", deploy_report(workflow("unguarded"), histories, pretend, "still_wanted"), {"stops": ["812", "813", "815"], "fixed": ["814"], "old way": [], "reached": 0.25})
+check("one name for the whole job", deploy_report(workflow("one"), histories, pretend, "still_wanted"), {"stops": [], "fixed": ["814", "815"], "old way": ["812", "813"], "reached": 0.5})
+del histories["815"]
+check("a name for each week", deploy_report(workflow("weekly"), histories, pretend, "still_wanted"), {"stops": [], "fixed": ["812", "813", "814"], "old way": [], "reached": 1.0})
+check("the histories are as they were", histories, {job: saved[job] for job in histories})
+check("no open jobs", deploy_report(workflow("one"), {}, pretend, "still_wanted"), {"stops": [], "fixed": [], "old way": [], "reached": None})
+
+one = {"813": WEEK + WEEK[:1]}
+check("two steps ahead, and the question is the third", deploy_report(workflow("weekly"), one, pretend, "still_wanted", more=2)["old way"], ["813"])
+check("three steps ahead", deploy_report(workflow("weekly"), one, pretend, "still_wanted", more=3)["fixed"], ["813"])
+ending = {"812": WEEK, "816": WEEK * 3}
+check("jobs that would end before it comes", deploy_report(workflow("one"), ending, pretend | {"read_reply": "yes"}, "still_wanted"), {"stops": [], "fixed": [], "old way": ["812", "816"], "reached": 0.0})
+
+
+def once(job):
+    if (yield "patched", "ask"):
+        yield "still_wanted", job
+    while True:
+        yield "read_reply", job
+        yield "remind", job
+        yield "wait", job
+
+
+check("a job that was asked long ago, and won't be again", deploy_report(once, {"815": asked + WEEK}, pretend, "still_wanted")["old way"], ["815"])
+three = {"812": WEEK, "813": WEEK, "814": []}
+check("one job in three", deploy_report(workflow("one"), three, pretend, "still_wanted")["reached"], 0.33)
+```
+hint: One job at a time. Making the `Rerun` can fail, so put a `try` around that. Then look at `asks`: is it the step you want, is it `None`, or do you have to answer and look again?
+done: "No job will stop" and "every job gets the fix" are two different sentences. Most teams only test the first.

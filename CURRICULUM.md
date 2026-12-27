@@ -384,12 +384,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 37. Ship a fix to a six-week-old job
 *Continue-as-new, and versioning running work.*
-- **Opener:** You reorder two steps in a workflow and deploy. New runs are fine. Every run that started last month fails on its next step, because its history was written by the old code.
-- **Primitive:** Close a long history with a summary, and open a new one under the same id. For changed code: let old runs finish on the old version, or record in the history where the new code begins.
-- **Sum:** Temporal stops a history at 51,200 events and warns at 10,240. At about 8 events an activity, and two activities a step, that's 3,200 steps, with a warning at 640.
-- **Exercises:** 1. Change when the history is closed. 2. Find the bug: a signal that arrives during the handover is lost. 3. Build `patched(name)`, so that old runs and new ones both replay.
-- **Out loud:** A job has been running for six weeks, and you need to ship a fix: how? When do you continue as new?
-- **In the wild:** Temporal now recommends Worker Versioning first, with each run pinned to the build it began on, and patching for the runs that outlive a build.
+- **Opener:** A pension company's agent moves members' old pensions, eight weeks for each. In March it's told to ask each week whether the member still wants it. No job fails, and in May 72 members who had said no have had their money moved: $2.7 million.
+- **Primitive:** Decide which code an old job gets: the version that it began with, or a note in its history that says where the new code begins. In a loop that note needs a new name each time round. And give a long job a new history now and then.
+- **Sum:** Temporal stops a history at 51,200 events or 50 MB. At 6 events an activity and two activities a step, the events last 4,266 steps. But if each model call is given the whole conversation, 2 KB longer each time, the 50 MB are full at call 224, and the warning comes at call 100.
+- **Exercises:** 1. Choose how many calls one history gets. 2. Find the bug: a message that arrives during the handover is lost. 3. Write `patched`, so that old runs and new ones both replay. 4. Fix a pull request that would stop some jobs and quietly fail others. 5. Build the report that says which open jobs will get the fix.
+- **Out loud:** A job has been running for six weeks, and you need to ship a fix: how? When do you continue as new? How would you know that the fix has reached the running jobs?
+- **In the wild:** Temporal now recommends Worker Versioning first, with each run pinned to the build it began on, and patching for the runs that outlive a build. In its Python SDK a patch that has said no once says no for the whole run.
 
 ### 38. Never pay from a checkpoint
 *Checkpoints or an event history, your engine beside the real ones, and both together.*

@@ -2196,6 +2196,66 @@
     "made": "336c746962a3a83b"
   },
   {
+    "id": "37.1",
+    "chapter": "37. Ship a fix to a six-week-old job",
+    "title": "When to close the book",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/37_ship_a_fix_to_a_six_week_old_job/1_when_to_close_the_book.py",
+    "solution": "solutions/37_ship_a_fix_to_a_six_week_old_job/1_when_to_close_the_book.py",
+    "hint": "Halve the number of calls, and look at what happens to the megabytes. They don't halve.",
+    "done": "The size grows with the square of the calls, so a history that's half as long is about a third of the size here. And every new one costs you a summary, so don't close it more often than you have to.",
+    "made": "74a80bf345bba367"
+  },
+  {
+    "id": "37.2",
+    "chapter": "37. Ship a fix to a six-week-old job",
+    "title": "The instruction that got lost",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/37_ship_a_fix_to_a_six_week_old_job/2_the_instruction_that_got_lost.py",
+    "solution": "solutions/37_ship_a_fix_to_a_six_week_old_job/2_the_instruction_that_got_lost.py",
+    "hint": "Which messages does that first `UPDATE` mark as read, and who has read them? You can fix this by adding code. You can also fix it by taking some away.",
+    "done": "\"Read\" has to mean that the message has got somewhere. The simplest handover leaves the messages alone: they belong to the job, and the next run finds them.",
+    "made": "6ac2604c928263dd"
+  },
+  {
+    "id": "37.3",
+    "chapter": "37. Ship a fix to a six-week-old job",
+    "title": "Write the part that remembers",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/37_ship_a_fix_to_a_six_week_old_job/3_write_the_part_that_remembers.py",
+    "solution": "solutions/37_ship_a_fix_to_a_six_week_old_job/3_write_the_part_that_remembers.py",
+    "hint": "`told` is a dictionary from a name to the answer. Is the name in it? Then you're nearly done. If it isn't, there are only two questions: has the history ended here, and is my note here?",
+    "done": "That's what `patched` does in Temporal's Python SDK, as far as a loop can see: the first answer holds for the whole history. Now you know why the question has to change its name each week.",
+    "made": "b175c47645ff27e4"
+  },
+  {
+    "id": "37.4",
+    "chapter": "37. Ship a fix to a six-week-old job",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/37_ship_a_fix_to_a_six_week_old_job/4_fix_the_pull_request.py",
+    "solution": "solutions/37_ship_a_fix_to_a_six_week_old_job/4_fix_the_pull_request.py",
+    "hint": "Go through it from the top, and ask of each line: what does a job find here that began before this change? For the two new steps, look at how the chapter got a question into a running loop. For the end, ask where `half` goes, and what the last `messages` does with what it reads.",
+    "done": "Five faults, and a test with a new job sees none of them. Keep a few histories from real jobs, and run every change on those.",
+    "made": "27b5f5ea791d1e37"
+  },
+  {
+    "id": "37.5",
+    "chapter": "37. Ship a fix to a six-week-old job",
+    "title": "Will the fix arrive?",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/37_ship_a_fix_to_a_six_week_old_job/5_will_the_fix_arrive.py",
+    "solution": "solutions/37_ship_a_fix_to_a_six_week_old_job/5_will_the_fix_arrive.py",
+    "hint": "One job at a time. Making the `Rerun` can fail, so put a `try` around that. Then look at `asks`: is it the step you want, is it `None`, or do you have to answer and look again?",
+    "done": "\"No job will stop\" and \"every job gets the fix\" are two different sentences. Most teams only test the first.",
+    "made": "5c2fbaf3d9664612"
+  },
+  {
     "id": "38.1",
     "chapter": "38. Never pay from a checkpoint",
     "title": "How much goes into one activity?",
