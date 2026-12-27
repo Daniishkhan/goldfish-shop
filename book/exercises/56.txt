@@ -1,0 +1,378 @@
+@ number 5m | How many can you afford to ask twice more?
+This is another company, where a query takes seven seconds, and nothing has been signed: every question runs a query. The careful way runs two more, to compare the results. The warehouse has room for ten queries at once, and you want to keep a fifth of it free, because questions don't arrive evenly. So eight is the most.
+
+Set `CAREFUL` to the largest whole percentage of questions that can go the careful way on a Monday at nine.
+```
+-|CAREFUL = 100  # per cent of questions  <- change this number
++|CAREFUL = 18  # per cent of questions  <- change this number
+
+A_DAY = 12_000
+BUSIEST_HOUR = 1 / 4  # of the day's questions
+QUERY_SECONDS = 7
+
+
+def queries_at_once(careful: int) -> float:
+    a_minute = A_DAY * BUSIEST_HOUR / 60
+    queries_each = 1 + 2 * careful / 100
+    return a_minute * queries_each * QUERY_SECONDS / 60
+
+
+print(f"{CAREFUL}% careful:",
+      f"{queries_at_once(CAREFUL):.1f} queries at once")
+//////
+check("a whole percentage, from 0 to 100", type(CAREFUL) is int and 0 <= CAREFUL <= 100, True)
+check("no more than eight queries at once", queries_at_once(CAREFUL) <= 8, True)
+check("one more per cent wouldn't have fitted", queries_at_once(CAREFUL + 1) > 8, True)
+```
+hint: Even if no question goes the careful way, it isn't zero. Run it with 0 first. How much room is left, and how much of it does each per cent use?
+done: Fewer than one question in five can have the extra care, until some of them have a signed number that takes no room. So the design has to say which ones, and that's a better conversation than "we'd check everything".
+@ fill 15m | The sum, for three different questions
+Two small functions that you can use in any design round. Write them, and look at what they say about three systems.
+
+- `at_once(jobs, hours, steps, seconds)`: `jobs` arrive evenly over `hours` hours, and each has `steps` steps of `seconds` seconds, one after the other. How many are being worked on at any moment? Don't round it.
+- `last_wait(arrive, can_do)`: for one hour, `arrive` jobs come in every minute, and the system gets through `can_do` a minute. How many minutes does the job that arrives at the end of that hour wait before its turn? If the system keeps up, that's 0.
+```
+def at_once(jobs, hours, steps, seconds):
+-|    return 0  # <- write this part
++|    a_second = jobs / (hours * 3600)
++|    return a_second * steps * seconds
+
+
+def last_wait(arrive, can_do):
+-|    return 0  # <- write this part
++|    left_over = max(0, arrive - can_do) * 60
++|    return left_over / can_do
+
+
+print("an agent that fixes code, day and night:",
+      round(at_once(10_000, 24, steps=40, seconds=6)))
+print("the same agent, half of it from 9 to 11:",
+      round(at_once(5_000, 2, steps=40, seconds=6)))
+print("a chat, 1,200 questions in an hour:",
+      round(at_once(1_200, 1, steps=2, seconds=3)))
+print("the last one in waits, in minutes:",
+      round(last_wait(arrive=50, can_do=25)))
+//////
+def near(x):
+    return round(float(x), 3)
+
+
+check("10,000 jobs in 24 hours, 40 steps of 6 seconds", near(at_once(10_000, 24, 40, 6)), 27.778)
+check("5,000 of them in two hours", near(at_once(5_000, 2, 40, 6)), 166.667)
+check("1,200 in one hour, 2 steps of 3 seconds", near(at_once(1_200, 1, 2, 3)), 2.0)
+check("90 in half an hour, one step of 10 seconds", near(at_once(90, 0.5, 1, 10)), 0.5)
+check("50 a minute arrive and 25 get done", near(last_wait(50, 25)), 60.0)
+check("50 arrive and 40 get done", near(last_wait(50, 40)), 15.0)
+check("9 arrive and 4 get done", near(last_wait(9, 4)), 75.0)
+check("30 arrive and 30 get done", near(last_wait(30, 30)), 0.0)
+check("it can do more than it has to", near(last_wait(10, 75)), 0.0)
+```
+hint: For the first, find how many jobs arrive in one second, and multiply by how many seconds each one stays. For the second, find how many are still waiting when the hour is over, and then how long the system needs to get through those.
+done: 28 at once over the whole day, and 167 from nine to eleven. It's the same agent and the same day, and only the second number tells you what to build.
+@ bug 20m | The need that a fix forgot
+The design was finished, and then a cache was added to save money. It keeps each answer and gives it to the next person who asks the same thing. It went live, and a trainee asked for the sales team's pay and got it.
+
+The warehouse still does its part: it runs each query with the rights of the person who asks. `warehouse.rights(person)` gives you the names of the tables that a person may read, as a list in no fixed order. `warehouse.loaded` is the day of the data that's in there, and it changes every night.
+
+Repair `ask`, so that the cache only ever gives an answer that this person would get from the warehouse right now. Two people with the same rights should still share an answer, or the cache saves nothing.
+```
+cache = {}
+
+
+def ask(person, question, warehouse):
+-|    key = question
++|    key = (question, warehouse.loaded,
++|           frozenset(warehouse.rights(person)))
+    if key not in cache:
+        cache[key] = warehouse.run(question, person)
+    return cache[key]
+//////
+class Warehouse:
+    def __init__(self):
+        self.loaded, self.ran = "Monday", 0
+        self.tables = {
+            "Hana": ["sales", "pay"],
+            "Omar": ["pay", "sales"],
+            "Tess": ["sales"],
+            "Yun": ["sales"],
+            "Ravi": ["stock"],
+        }
+        self.numbers = {"sales": {"Monday": 2900, "Tuesday": 3100, "Friday": 3300}, "pay": {"Monday": 610, "Tuesday": 615, "Friday": 640}}
+
+    def rights(self, person):
+        return list(self.tables[person])
+
+    def run(self, question, person):
+        self.ran += 1
+        if question not in self.tables[person]:
+            return "you can't see that"
+        return self.numbers[question][self.loaded]
+
+
+def fresh():
+    cache.clear()
+    return Warehouse()
+
+
+w = fresh()
+check("Hana may see the pay", ask("Hana", "pay", w), 610)
+check("Tess asks the same, and she may not", ask("Tess", "pay", w), "you can't see that")
+check("Hana still gets it", ask("Hana", "pay", w), 610)
+check("Omar has the same rights as Hana", ask("Omar", "pay", w), 610)
+check("so the warehouse ran only two queries", w.ran, 2)
+
+w = fresh()
+check("the other way round: Tess asks first", ask("Tess", "pay", w), "you can't see that")
+check("and Hana still gets the number", ask("Hana", "pay", w), 610)
+
+w = fresh()
+check("one table each: Tess may see the sales", ask("Tess", "sales", w), 2900)
+check("Ravi, who has one table too, may not", ask("Ravi", "sales", w), "you can't see that")
+check("Yun may", ask("Yun", "sales", w), 2900)
+check("and Tess and Yun shared a query", w.ran, 2)
+
+w = fresh()
+ask("Hana", "pay", w)
+w.tables["Hana"] = ["sales"]
+check("Hana changes teams and loses the right", ask("Hana", "pay", w), "you can't see that")
+w.tables["Hana"] = ["pay", "sales"]
+check("she gets it back", ask("Hana", "pay", w), 610)
+
+w = fresh()
+check("Monday's sales", ask("Yun", "sales", w), 2900)
+w.loaded = "Tuesday"
+check("Tuesday's", ask("Yun", "sales", w), 3100)
+w.loaded = "Friday"
+check("and Friday's", ask("Yun", "sales", w), 3300)
+
+w = fresh()
+check("two questions from one person: the sales", ask("Hana", "sales", w), 2900)
+check("and the pay", ask("Hana", "pay", w), 610)
+for _ in range(5):
+    ask("Hana", "pay", w)
+check("asking again costs nothing", w.ran, 2)
+```
+hint: What does an answer depend on? Everything on that list has to be in the key. A list can't be part of a key, and the same rights can come in a different order, so think about which type ignores the order.
+done: The cache was a fix for step five, and it broke a promise from step one. After every fix, go back to the needs and read them again, and not only the ones with a number.
+@ bug 30m | Fix the pull request
+This is the program from "Read this code". Make it tell the truth about the design.
+
+`plan(day, steps, limits)` now gets `limits["busiest"]` as well, which is the share of the day's questions that come in the busiest hour. It returns two things:
+
+- a list of the names of the limits that are in trouble, in this order: `"wait"`, `"queries"`, `"tokens"`, `"year"`. If the design fits, the list is empty.
+- the report, with those same four names. `wait` is in seconds for each question, `queries` is how many run at once in the busiest hour, `tokens` is how many go in during a minute of that hour, and `year` is in dollars.
+
+Every box counts, checks too. A question goes through a box `times` times on average, and that goes for its tokens, its dollars and its queries. `wait` is the exception: it's already what the person waits for that box, on average and in all.
+
+Queries and tokens are rates, and questions don't arrive evenly, so those two are in trouble above 80% of their limit. The wait and the year are in trouble above the limit itself.
+```
+WORKDAYS = 250
+IN, OUT = 2 / 1e6, 10 / 1e6  # dollars for a token
+
+
+def plan(day, steps, limits):
+-|    a_minute = day / (24 * 60)
++|    a_minute = day * limits["busiest"] / 60
+    wait = tokens = dollars = querying = 0
+    for step in steps:
+-|        if step["check"]:
+-|            continue  # it isn't part of the answer
++|        times = step["times"]
+        wait += step["wait"]
+-|        tokens += step["tokens_in"]
+-|        dollars += (step["tokens_in"] * IN
+-|                    + step["tokens_out"] * OUT)
+-|        querying += step["query"]
++|        tokens += times * step["tokens_in"]
++|        dollars += times * (step["tokens_in"] * IN
++|                            + step["tokens_out"] * OUT)
++|        querying += times * step["query"]
+    queries = a_minute * querying / 60
+    year = dollars * day * WORKDAYS
+-|    fits = (tokens * a_minute <= limits["tokens"]
+-|            and year <= limits["year"])
+-|    return fits, {"wait": wait, "queries": queries,
+-|                  "tokens": tokens * a_minute, "year": year}
++|    report = {"wait": wait, "queries": queries,
++|              "tokens": tokens * a_minute, "year": year}
++|    room = {"wait": 1, "queries": 0.8, "tokens": 0.8, "year": 1}
++|    trouble = [name for name in report
++|               if report[name] > limits[name] * room[name]]
++|    return trouble, report
+//////
+def step(name, times, wait, tokens_in=0, tokens_out=0, query=0, check=False):
+    return {"name": name, "times": times, "wait": wait, "tokens_in": tokens_in, "tokens_out": tokens_out, "query": query, "check": check}
+
+
+LIMITS = {"busiest": 1 / 4, "wait": 30, "queries": 10, "tokens": 3_000_000, "year": 400_000}
+first_drawing = [
+    step("understand", 1, 4, 10_000, 300),
+    step("find tables", 1, 4, 10_000, 300),
+    step("write query", 1, 4, 10_000, 300),
+    step("run query", 1, 8, query=8),
+    step("write answer", 1, 4, 10_000, 300),
+]
+three_ways = [
+    step("understand", 1, 4, 10_000, 300),
+    step("find tables", 1, 4, 10_000, 300),
+    step("write query", 3, 5, 10_000, 300),
+    step("repair query", 0.75, 1, 10_000, 300, check=True),
+    step("run query", 3, 10, query=8),
+    step("write answer", 1, 4, 10_000, 300),
+]
+everything = [*three_ways, step("judge", 1, 4, 10_000, 300, check=True)]
+
+
+def tidy(result):
+    trouble, report = result
+    trouble = trouble if isinstance(trouble, bool) else list(trouble)
+    return trouble, {name: round(float(report[name]), 2) for name in ("wait", "queries", "tokens", "year")}
+
+
+trouble, report = tidy(plan(12_000, first_drawing, LIMITS))
+check("the first drawing, on Monday at nine: queries at once", report["queries"], 6.67)
+check("tokens a minute", report["tokens"], 2_000_000.0)
+check("a year", report["year"], 276_000.0)
+check("and nothing is in trouble", trouble, [])
+
+trouble, report = tidy(plan(12_000, three_ways, LIMITS))
+check("three ways, with repairs", report, {"wait": 28.0, "queries": 20.0, "tokens": 3_375_000.0, "year": 465_750.0})
+check("in trouble", trouble, ["queries", "tokens", "year"])
+
+trouble, report = tidy(plan(12_000, everything, LIMITS))
+check("with the judge as well", report, {"wait": 32.0, "queries": 20.0, "tokens": 3_875_000.0, "year": 534_750.0})
+check("everything is in trouble", trouble, ["wait", "queries", "tokens", "year"])
+
+calm = {**LIMITS, "busiest": 1 / 8}
+trouble, report = tidy(plan(12_000, first_drawing, calm))
+check("a company without a bad Monday: queries at once", report["queries"], 3.33)
+check("the year doesn't depend on the busiest hour", report["year"], 276_000.0)
+
+one = [step("run query", 0.5, 6, query=12), step("check", 0.25, 1, 8_000, 100, check=True)]
+trouble, report = tidy(plan(6_000, one, {"busiest": 0.2, "wait": 7, "queries": 2.51, "tokens": 40_000, "year": 6_376}))
+check("boxes that only some questions go through", report, {"wait": 7.0, "queries": 2.0, "tokens": 40_000.0, "year": 6_375.0})
+check("a wait at its limit is fine, and so are queries just under 80%. Tokens at 100% aren't", trouble, ["tokens"])
+
+nearly = [step("run query", 1, 8, query=8)]
+check("84% of the warehouse is too much", tidy(plan(12_000, nearly, {**LIMITS, "queries": 7.9}))[0], ["queries"])
+check("67% isn't", tidy(plan(12_000, nearly, LIMITS))[0], [])
+check("only the wait", tidy(plan(12_000, first_drawing, {**LIMITS, "wait": 20}))[0], ["wait"])
+check("only the year", tidy(plan(12_000, first_drawing, {**LIMITS, "year": 275_000}))[0], ["year"])
+```
+hint: Go through the review from top to bottom. The first three are one line each, or one word. For the last two, make the report first, and then go through its four names and compare each with its limit.
+done: The formula in this program was never the problem. It left out the busiest hour, the checks and the repeats, and each time the design looked better than it was. When a sum says that all is well, ask what isn't in it.
+@ build 45m | Spend what's left
+You have the first drawing, a list of fixes, and room for some of them. Build `afford(steps, fixes, fits, cost)`, which chooses.
+
+A fix is a dictionary with:
+
+- `name`
+- `adds`: a list of steps that it adds to the design
+- `catches`: how many wrong answers it stops in a day
+- `must`: `True` for a fix that isn't up for discussion, like running each query with the asker's own rights
+- `needs`: the name of another fix that has to be in as well, or `None`
+
+`fits(steps)` tells you whether a design, given as a list of steps, stays within its limits. `cost(steps)` gives its price for a year.
+
+Return the names of the fixes to build, in the order in which they're listed. All the `must` fixes have to be in. Of all the choices that fit, take the one that catches the most. If two catch the same, take the cheaper one. If the design doesn't fit with its `must` fixes, or one of those needs something that makes it too big, return `None`: then the needs have to change, and that's a talk with a person.
+
+There are never more than ten fixes, so you can afford to try every combination. Leave `steps` and `fixes` as they were.
+```
+-|def afford(steps, fixes, fits, cost):
+-|    return None  # <- write this part
++|from itertools import product
++|
++|
++|def allowed(chosen, fixes):
++|    names = {fix["name"] for fix in chosen}
++|    if any(f["must"] and f["name"] not in names for f in fixes):
++|        return False
++|    return all(f["needs"] is None or f["needs"] in names
++|               for f in chosen)
++|
++|
++|def afford(steps, fixes, fits, cost):
++|    best, best_score = None, None
++|    for picks in product((False, True), repeat=len(fixes)):
++|        chosen = [f for f, pick in zip(fixes, picks) if pick]
++|        if not allowed(chosen, fixes):
++|            continue
++|        design = list(steps)
++|        for fix in chosen:
++|            design += fix["adds"]
++|        if not fits(design):
++|            continue
++|        catches = sum(fix["catches"] for fix in chosen)
++|        score = (catches, -cost(design))
++|        if best is None or score > best_score:
++|            best = [fix["name"] for fix in chosen]
++|            best_score = score
++|    return best
+//////
+import copy
+
+
+def box(calls=0, queries=0, seconds=0):
+    return {"calls": calls, "queries": queries, "seconds": seconds}
+
+
+def fix(name, catches, *adds, must=False, needs=None):
+    return {"name": name, "adds": list(adds), "catches": catches, "must": must, "needs": needs}
+
+
+def total(steps, what):
+    return sum(step[what] for step in steps)
+
+
+def limits(calls, queries, seconds):
+    room = {"calls": calls, "queries": queries, "seconds": seconds}
+    return lambda steps: all(total(steps, what) <= most for what, most in room.items())
+
+
+def cost(steps):
+    return total(steps, "calls") * 70_000 + total(steps, "queries") * 5_000
+
+
+def try_it(fixes, fits, steps=None):
+    steps = [box(calls=4, queries=1, seconds=24)] if steps is None else steps
+    before = copy.deepcopy((steps, fixes))
+    got = afford(steps, fixes, fits, cost)
+    check("(your function left the lists as they were)", (steps, fixes) == before, True)
+    return got if got is None else list(got)
+
+
+rights = fix("own rights", 0, must=True)
+repair = fix("repair", 300, box(calls=0.25, seconds=1))
+three = fix("three ways", 500, box(calls=2.75, queries=2, seconds=3))
+judge = fix("judge", 200, box(calls=1, seconds=4))
+adds_up = fix("parts add up", 150)
+ask_back = fix("ask which one", 120, box(seconds=2), needs="three ways")
+
+check("room for all of them", try_it([rights, repair, judge], limits(10, 10, 60)), ["own rights", "repair", "judge"])
+check("no room for the judge", try_it([rights, repair, judge], limits(5, 10, 30)), ["own rights", "repair"])
+check("it isn't about the order: one big one, or two small ones that catch more", try_it([three, repair, judge, fix("sample", 60, box(calls=0.5))], limits(5.75, 10, 60)), ["repair", "judge", "sample"])
+check("the one that catches the most isn't in the best choice", try_it([judge, repair, three], limits(6.9, 2, 60)), ["judge", "repair"])
+check("and here it is", try_it([judge, repair, three], limits(7, 3, 60)), ["repair", "three ways"])
+check("a fix that costs nothing always goes in", try_it([rights, adds_up, three], limits(4, 1, 24)), ["own rights", "parts add up"])
+check("one that needs another can't go in alone", try_it([ask_back, three], limits(4, 1, 60)), [])
+check("together they can", try_it([ask_back, three], limits(10, 3, 60)), ["ask which one", "three ways"])
+check("it needs one that isn't even on the list", try_it([ask_back, repair], limits(10, 10, 60)), ["repair"])
+
+slow_rights = fix("own rights", 0, box(seconds=5), must=True)
+check("a must takes the room that another wanted", try_it([judge, slow_rights], limits(10, 10, 30)), ["own rights"])
+check("the must doesn't fit, so the needs have to change", try_it([slow_rights, repair], limits(10, 10, 28)), None)
+must_ask = fix("ask which one", 120, box(seconds=2), must=True, needs="three ways")
+check("a must brings along what it needs", try_it([must_ask, three, repair], limits(6.8, 3, 60)), ["ask which one", "three ways"])
+check("and if there's no room for that, it's None", try_it([must_ask, three, repair], limits(6, 3, 60)), None)
+
+first = fix("dear", 200, box(calls=1))
+second = fix("cheap", 200, box(calls=0.5))
+check("both catch 200, and there's room for one: the cheaper", try_it([first, second], limits(5, 10, 60)), ["cheap"])
+check("the same, listed the other way round", try_it([second, first], limits(5, 10, 60)), ["cheap"])
+check("a fix that catches nothing and costs money stays out", try_it([fix("logo", 0, box(calls=0.1)), repair], limits(10, 10, 60)), ["repair"])
+check("nothing fits but the first drawing", try_it([three, judge], limits(4, 1, 24)), [])
+check("no fixes, and it fits", try_it([], limits(4, 1, 24)), [])
+check("no fixes, and it doesn't", try_it([], limits(3, 1, 24)), None)
+```
+hint: `itertools.product((False, True), repeat=n)` gives you every way to say yes or no to `n` fixes. For each: is it allowed, does it fit, and is it better than the best so far? A pair like `(catches, -cost)` compares both at once.
+done: You've turned "we'd add checks" into a choice with a price. In a design round you do this in your head with three fixes, and out loud. The `must` ones are why the first step comes first.

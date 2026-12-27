@@ -588,14 +588,15 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Out loud:** Tell me about yourself, in ninety seconds. Why this company?
 - **In the wild:** See [the postings and interviews we read](research/postings-and-interviews.md). We found no account of an interview in the Gulf that we could read, so the chapter mustn't claim to know. Dan's own will be the first.
 
-### 56. A method for design rounds
+### 56. Every box goes into the sum
 *Needs, primitives, failures, evals and cost, in that order.*
-- **Opener:** "Design ChatGPT." The candidate starts drawing boxes at once. Twenty minutes later the interviewer asks how many requests a second it's for, and half of the boxes are wrong.
-- **Primitive:** Needs, primitives, failures, evals, cost, in that order, with a sum early on.
-- **Sum:** 10,000 jobs a day, 40 steps each, 6 seconds a step: 28 model calls in flight on average. At five times that in the peak, 139. The sum takes a minute, and it draws half the diagram.
-- **Exercises:** 1. Change the traffic, and see which part breaks first. 2. Find the failure that a finished design has forgotten. 3. Build `size_it(jobs, steps, seconds)`, and use it on three prompts.
-- **Out loud:** Design an assistant for a bank's call centre: what do you ask first? What would you leave out of version one?
-- **In the wild:** One engineer who did several senior loops in 2026 says that most of the talk was about how things fail.
+- **Opener:** A candidate designs an assistant that answers questions from a company's data warehouse. They agree on an answer within 30 seconds, and then add three sensible fixes. At the end the interviewer asks how long people wait on a Monday morning, and it's an hour.
+- **Primitive:** The method. Needs, with four numbers in the corner and an envelope sum for the busiest hour. Primitives, the fewest that carry one job. Failures, by asking at each arrow what if it's slow, dead, twice or wrong. Evals. Cost, and then the corner again. The hole: each fix changes the sum, and the sum was done before them. The way out is to need less: signed numbers for most questions, and care where it counts.
+- **Sum:** 12,000 questions a day, and a quarter of them come between nine and ten on a Monday. At 8 seconds for each query, that's 7 at once in a warehouse with room for 10. Ask everything in three ways and it's 20, so the last to come waits for 60 minutes. The average for the day would have fitted exactly.
+- **Exercises:** 1. Find how many questions can be asked in three ways. 2. Fill in `at_once` and `last_wait`, for three systems. 3. Find the need that a cache has broken. 4. Fix the pull request: a sum that says the design fits. 5. Build `afford`, which chooses the fixes that catch the most and still fit.
+- **Out loud:** Our 20,000 employees ask the data team for numbers, and wait days for them. Build something that they can ask instead. Design an assistant for a bank's call centre: what do you ask first, and what would you leave out of version one?
+- **In the wild:** Google's non-abstract design, Amazon's readiness review, Kubernetes' questionnaire, and two guides for candidates. They disagree about doing sums early. OpenAI and LinkedIn have both written about an assistant like this one.
+- **Paper:** *A Proof for the Queuing Formula: L = λW* (Little, 1961): how many are inside is how fast they arrive, times how long they stay. *(Proposed: not in either plan.)*
 
 ### 57. Two designs, worked through
 *A support agent, and document Q&A.*
@@ -668,6 +669,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 46, 49 | *τ-bench* (Yao et al., 2024) | Mark a support agent by the database that it leaves behind. Over 60% of the tasks right once, and under 25% right eight times in a row |
 | 50 | *Which Agent Causes Task Failures and When?* (Zhang et al., 2025) | The step that decides a failure is the earliest one that, put right, would have saved the run. The best method found it 14% of the time. **Proposed** |
 | 53 | *LoRA* (Hu et al., 2021) | Freeze the model, train a tiny fraction beside it |
+| 56 | *A Proof for the Queuing Formula: L = λW* (Little, 1961) | How many are inside is how fast they arrive, times how long they stay. **Proposed** |
 
 All but one are papers, and the other is an essay. The ones marked **Proposed** weren't in either plan. There's room for one or two more essays, and none has earned it yet.
 

@@ -3214,5 +3214,65 @@
     "hint": "Do the four steps in order, each on what the one before has left. For step 3, `zip(best[\"right\"], other[\"right\"])` gives you the two answers to each test side by side. For step 4, remember that `False` sorts before `True`.",
     "done": "\"As good, as far as we can tell, and nothing to look after\" beats \"one point better\". What you keep from the adapter is the test that let you switch it off.",
     "made": "afae7c41f5d80a98"
+  },
+  {
+    "id": "56.1",
+    "chapter": "56. Every box goes into the sum",
+    "title": "How many can you afford to ask twice more?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/56_every_box_goes_into_the_sum/1_how_many_can_you_afford_to_ask_twice_more.py",
+    "solution": "solutions/56_every_box_goes_into_the_sum/1_how_many_can_you_afford_to_ask_twice_more.py",
+    "hint": "Even if no question goes the careful way, it isn't zero. Run it with 0 first. How much room is left, and how much of it does each per cent use?",
+    "done": "Fewer than one question in five can have the extra care, until some of them have a signed number that takes no room. So the design has to say which ones, and that's a better conversation than \"we'd check everything\".",
+    "made": "ca44022d1ef25231"
+  },
+  {
+    "id": "56.2",
+    "chapter": "56. Every box goes into the sum",
+    "title": "The sum, for three different questions",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/56_every_box_goes_into_the_sum/2_the_sum_for_three_different_questions.py",
+    "solution": "solutions/56_every_box_goes_into_the_sum/2_the_sum_for_three_different_questions.py",
+    "hint": "For the first, find how many jobs arrive in one second, and multiply by how many seconds each one stays. For the second, find how many are still waiting when the hour is over, and then how long the system needs to get through those.",
+    "done": "28 at once over the whole day, and 167 from nine to eleven. It's the same agent and the same day, and only the second number tells you what to build.",
+    "made": "4565a06179ca03df"
+  },
+  {
+    "id": "56.3",
+    "chapter": "56. Every box goes into the sum",
+    "title": "The need that a fix forgot",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/56_every_box_goes_into_the_sum/3_the_need_that_a_fix_forgot.py",
+    "solution": "solutions/56_every_box_goes_into_the_sum/3_the_need_that_a_fix_forgot.py",
+    "hint": "What does an answer depend on? Everything on that list has to be in the key. A list can't be part of a key, and the same rights can come in a different order, so think about which type ignores the order.",
+    "done": "The cache was a fix for step five, and it broke a promise from step one. After every fix, go back to the needs and read them again, and not only the ones with a number.",
+    "made": "b8b1cb8138f2315c"
+  },
+  {
+    "id": "56.4",
+    "chapter": "56. Every box goes into the sum",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/56_every_box_goes_into_the_sum/4_fix_the_pull_request.py",
+    "solution": "solutions/56_every_box_goes_into_the_sum/4_fix_the_pull_request.py",
+    "hint": "Go through the review from top to bottom. The first three are one line each, or one word. For the last two, make the report first, and then go through its four names and compare each with its limit.",
+    "done": "The formula in this program was never the problem. It left out the busiest hour, the checks and the repeats, and each time the design looked better than it was. When a sum says that all is well, ask what isn't in it.",
+    "made": "80b4a6c2b9d6c893"
+  },
+  {
+    "id": "56.5",
+    "chapter": "56. Every box goes into the sum",
+    "title": "Spend what's left",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/56_every_box_goes_into_the_sum/5_spend_whats_left.py",
+    "solution": "solutions/56_every_box_goes_into_the_sum/5_spend_whats_left.py",
+    "hint": "`itertools.product((False, True), repeat=n)` gives you every way to say yes or no to `n` fixes. For each: is it allowed, does it fit, and is it better than the best so far? A pair like `(catches, -cost)` compares both at once.",
+    "done": "You've turned \"we'd add checks\" into a choice with a price. In a design round you do this in your head with three fixes, and out loud. The `must` ones are why the first step comes first.",
+    "made": "e6c566bbc8c59bc9"
   }
 ]
