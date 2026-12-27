@@ -156,12 +156,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 14. Don't take its word for it
 *A verifier inside a bounded loop.*
-- **Opener:** "Fixed! All tests pass", says the coding agent. They do. It deleted the one that failed.
-- **Primitive:** Do, check, say what failed, try again, give up properly. Checks from cheap to dear: does it parse, do the types agree, do the tests pass, does the dry run look right.
-- **Sum:** The model is right 70% of the time and gets three tries. With a perfect checker, 97% come out right. With one that misses a mistake in five, it's 91%, and 8% ship wrong with a green tick.
-- **Exercises:** 1. Change the number of tries until 95% come out right. 2. Find the bug: the agent is allowed to edit the test. 3. Build `verify_loop(attempt, checks, tries)`, which sends back only the first failure.
+- **Opener:** A bank moves 1,000 nightly data jobs with a coding agent. On Monday 871 have passed their tests, after three tries at most. At the end of the month 138 turn out to load wrong amounts, and every one has a green tick.
+- **Primitive:** Do, check, say what failed, try again, give up properly. Your own tests on your own copy, and a third verdict, "couldn't check". The hole: a loop finds whatever the check lets through, and the late rounds are mostly jobs that the model can't do. A way to say no, an exam that the model never hears about, a dry run for what can't be undone, and a test of the check itself.
+- **Sum:** Of 1,000 jobs, the model can do 750 and gets each of those right 90% of the time. The check misses one wrong job in five. After three tries 871 have a green tick, and 138 of them are wrong. The third try adds 4 right ones and 32 wrong ones.
+- **Exercises:** 1. Change the number of tries until the last one still adds more right jobs than wrong ones. 2. Find the bug: nothing ran, and it's green. 3. Build `verify_loop(attempt, checks, tries)`, which sends back only the first failure. 4. Fix the pull request that publishes first and checks afterwards. 5. Build a dry run for SQL that keeps only what a person approved.
 - **Out loud:** What makes a good verifier? Your agent makes the tests pass and the feature doesn't work: what happened?
-- **In the wild:** Coding agents run tests, type checkers and linters in their loop. A dry-run diff does the same for infrastructure.
+- **In the wild:** Claude Code's Stop hook and Aider run your checks in their loop, and both stop sending the agent back after a while. `terraform plan` and Kubernetes' `dryRun` do the same for infrastructure.
 - **Paper:** *SWE-bench* (Jimenez et al., 2023): real bugs from real repos, marked by the project's own tests.
 
 ### 15. Errors that teach

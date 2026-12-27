@@ -660,6 +660,66 @@
     "made": "f518306ddede8736"
   },
   {
+    "id": "14.1",
+    "chapter": "14. Don't take its word for it",
+    "title": "One try too many",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/14_dont_take_its_word_for_it/1_one_try_too_many.py",
+    "solution": "solutions/14_dont_take_its_word_for_it/1_one_try_too_many.py",
+    "hint": "Run it as it is, and read down the list. Where does the number on the right get bigger than the one on the left?",
+    "done": "The number of tries isn't a matter of taste. Each round has fewer jobs left that the model can do, so its ticks are worth less. Here the fourth round would add 9 right jobs and 22 wrong ones.",
+    "made": "906e36e36e989252"
+  },
+  {
+    "id": "14.2",
+    "chapter": "14. Don't take its word for it",
+    "title": "Green, and nothing ran",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/14_dont_take_its_word_for_it/2_green_and_nothing_ran.py",
+    "solution": "solutions/14_dont_take_its_word_for_it/2_green_and_nothing_ran.py",
+    "hint": "Go through `expected` and not through `results`. A test that isn't in `results` can't tell you that it's missing. `results.get(name)` gives you `None` for it.",
+    "done": "A pass is something that you saw, and not something that you didn't see. The third word is what keeps a broken runner from marking your work.",
+    "made": "4aad870c7a2c3788"
+  },
+  {
+    "id": "14.3",
+    "chapter": "14. Don't take its word for it",
+    "title": "The loop",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/14_dont_take_its_word_for_it/3_the_loop.py",
+    "solution": "solutions/14_dont_take_its_word_for_it/3_the_loop.py",
+    "hint": "One `for` over the tries, and inside it one over the checks. Python's `for … else` runs the `else` only if nothing broke out of the loop, which is what \"every check was fine\" means. Test for `None` with `is None`, because an empty string isn't `None`.",
+    "done": "Four ways out: it passed, it ran out of tries, the model said no, or the check broke. Each says so in words, and none of them can be taken for a pass.",
+    "made": "53fc5473bdbe155c"
+  },
+  {
+    "id": "14.4",
+    "chapter": "14. Don't take its word for it",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/14_dont_take_its_word_for_it/4_fix_the_pull_request.py",
+    "solution": "solutions/14_dont_take_its_word_for_it/4_fix_the_pull_request.py",
+    "hint": "Write down the order first: ask, take `job.py`, run the tests, compare, publish. Then go through what each step can answer besides \"fine\", and give each its own `return`. The only thing that goes round the loop again is a failed test.",
+    "done": "Publishing is now the last line that can be reached, and there's one way to get there. Everything else ends in a word that a report can count.",
+    "made": "c78300bb8ec4098b"
+  },
+  {
+    "id": "14.5",
+    "chapter": "14. Don't take its word for it",
+    "title": "See what it would do",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/14_dont_take_its_word_for_it/5_see_what_it_would_do.py",
+    "solution": "solutions/14_dont_take_its_word_for_it/5_see_what_it_would_do.py",
+    "hint": "Both functions do nearly the same thing: `BEGIN`, count every table, run the statement, count again, and then either `ROLLBACK` or `COMMIT`. Write that once, with something that decides. A `try` around it all, with a `ROLLBACK` before you `raise`, looks after the errors.",
+    "done": "`apply` doesn't trust the rehearsal. It does the work, compares, and only then makes it final. If the numbers have changed in between, nothing is lost. (It counts rows. It can't tell you that they're the same ones.)",
+    "made": "edd849dd539d6a8f"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",
