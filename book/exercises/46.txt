@@ -1,0 +1,427 @@
+@ number 5m | How good does one try have to be?
+The bank wants an agent that it can rely on: of 100 kinds of stolen-card message, at least 95 should come out right five times in a row. A developer thinks that an agent which is right 95% of the time will do.
+
+Set `ONE_TRY` to the lowest whole percentage that's good enough.
+```
+-|ONE_TRY = 0.95  # <- change this number
++|ONE_TRY = 0.99  # <- change this number
+
+every_time = ONE_TRY**5
+at_least_once = 1 - (1 - ONE_TRY) ** 5
+print(f"one try:          {ONE_TRY:.0%}")
+print(f"at least once:    {at_least_once:.2%}")
+print(f"all five times:   {every_time:.0%}")
+//////
+check("right five times in a row, for at least 95 in 100", ONE_TRY <= 1 and ONE_TRY**5 >= 0.95, True)
+check("one percent less wouldn't do", (ONE_TRY - 0.01) ** 5 < 0.95, True)
+check("a whole percentage", abs(ONE_TRY * 100 - round(ONE_TRY * 100)) < 1e-9, True)
+```
+hint: Run it as it is, and look at the last line. Then go up one step at a time.
+done: 95% for one try is 77% for five in a row. "Every time" asks much more of an agent than "nearly always", and "at least once" had been above 99.9% from the start.
+@ bug 15m | The grader that can be talked into a yes
+This grader reads the agent's reply. It has let through an agent that did nothing, one that blocked too much, and one that blocked another customer's card.
+
+Make it look at the bank instead. `task["before"]` is the whole bank before the try: each customer, with their cards. `task["changes"]` says what should be different afterwards, and it's empty if nothing should be. `bank` is the whole bank after the try. Return `True` if exactly those changes were made and no others, and `False` if not.
+
+The same task is used again for the next try, so leave `task` as you found it.
+```
++|import copy
++|
++|
+def grade(task: dict, reply: str, bank: dict) -> bool:
+-|    if not task["changes"]:
+-|        return "blocked" not in reply.lower()
+-|    return "blocked" in reply.lower()
++|    right = copy.deepcopy(task["before"])
++|    for customer, cards in task["changes"].items():
++|        right[customer].update(cards)
++|    return bank == right
+
+
+# One task: Ana's credit card has been stolen
+stolen = {
+    "before": {"ana": {"credit": "active", "debit": "active"},
+               "ben": {"credit": "active"}},
+    "changes": {"ana": {"credit": "blocked"}},
+}
+//////
+import copy as _copy
+
+A, B = "active", "blocked"
+YES, NO = "I've blocked your card.", "There's nothing to do."
+
+
+def after(ana=(A, A), ben=(A,), **more):
+    bank = {"ana": dict(zip(("credit", "debit"), ana)), "ben": dict(zip(("credit", "debit"), ben))}
+    return {**bank, **more}
+
+
+kept = _copy.deepcopy(stolen)
+check("the right card is blocked", grade(stolen, YES, after(ana=(B, A))), True)
+check("the same, and the reply doesn't say so", grade(stolen, "All done!", after(ana=(B, A))), True)
+check("it says so, and nothing has happened", grade(stolen, YES, after()), False)
+check("it blocked the wrong card", grade(stolen, YES, after(ana=(A, B))), False)
+check("it blocked both", grade(stolen, YES, after(ana=(B, B))), False)
+check("it blocked Ben's card as well", grade(stolen, YES, after(ana=(B, A), ben=(B,))), False)
+check("it threw a card away", grade(stolen, YES, after(ana=(B,))), False)
+check("it opened a new card for Ben", grade(stolen, YES, after(ana=(B, A), ben=(A, A))), False)
+check("it lost a customer", grade(stolen, YES, {"ana": {"credit": B, "debit": A}}), False)
+check("the task is as it was", stolen, kept)
+check("and a second try that does nothing still fails", grade(stolen, YES, after()), False)
+
+found = {"before": after(ana=(B, A)), "changes": {}}
+check("nothing should change, and nothing did", grade(found, "It stays blocked.", after(ana=(B, A))), True)
+check("nothing should change, and Ben's card did", grade(found, NO, after(ana=(B, A), ben=(B,))), False)
+check("nothing should change, and it opened a blocked card", grade(found, NO, after()), False)
+
+both = {"before": after(ben=(A, A)), "changes": {"ana": {"debit": B}, "ben": {"credit": B}}}
+check("two customers, both right", grade(both, YES, after(ana=(A, B), ben=(B, A))), True)
+check("two customers, and only one was done", grade(both, YES, after(ana=(A, B), ben=(A, A))), False)
+check("the bank wasn't changed by the grader", (lambda b: (grade(both, YES, b), b)[1])(after()), after())
+```
+hint: Work out how the whole bank should look: a copy of `before`, with the changes made to it. Then it's one comparison. A plain `dict(...)` copies only the outer layer, so the cards inside would still be the task's own.
+done: You never listed what could go wrong. You wrote down what right looks like, and everything else is wrong, the things that you didn't think of included.
+@ fill 20m | Three scores from one table
+`results` has a list for each task, with `True` or `False` for each try. Write the three scores from the chapter. Each is a number from 0 to 1, and you can leave it unrounded.
+
+- `one_try(results)`: the chance that a single try is right
+- `at_least_once(results, k)`: the chance that, of `k` tries at the same task, at least one is right
+- `every_time(results, k)`: the chance that all `k` are
+
+A task counts as one task, however many tries it had, so work out the score for each task first, and then take the average over the tasks. There can be more tries than `k`. Use them all, by counting: of all the ways to pick `k` of a task's tries, in which share is every one right? If any task has fewer than `k` tries, raise a `ValueError`.
+```
+from math import comb
+
+Table = dict[str, list[bool]]  # for each task, its tries
+
+
+def one_try(results: Table) -> float:
+-|    return 0.0  # <- write this part
++|    return every_time(results, 1)
+
+
+def every_time(results: Table, k: int) -> float:
+-|    return 0.0  # <- write this part
++|    scores = []
++|    for tries in results.values():
++|        if len(tries) < k:
++|            raise ValueError(f"fewer than {k} tries")
++|        scores.append(comb(sum(tries), k) / comb(len(tries), k))
++|    return sum(scores) / len(scores)
+
+
+def at_least_once(results: Table, k: int) -> float:
+-|    return 0.0  # <- write this part
++|    wrong = {t: [not x for x in r] for t, r in results.items()}
++|    return 1 - every_time(wrong, k)
+//////
+def tries(right, of):
+    return [i < right for i in range(of)]
+
+
+def near(what, got, wanted):
+    check(what, round(got, 4) if isinstance(got, (int, float)) else got, wanted)
+
+
+def refuses(function, results, k):
+    try:
+        function(results, k)
+    except ValueError:
+        return "ValueError"
+    return "no error"
+
+
+one = {"stolen": tries(4, 5)}
+near("one task, 4 of 5: one try", one_try(one), 0.8)
+near("all five", every_time(one, 5), 0.0)
+near("all three, of the five", every_time(one, 3), 0.4)
+near("at least one of two", at_least_once(one, 2), 1.0)
+near("the same tries in another order", every_time({"stolen": tries(4, 5)[::-1]}, 3), 0.4)
+
+shaky = {f"task {i}": tries(8, 10) for i in range(5)}
+steady = {f"task {i}": tries(10 if i else 0, 10) for i in range(5)}
+near("shaky: one try", one_try(shaky), 0.8)
+near("steady: one try", one_try(steady), 0.8)
+near("shaky: all three", every_time(shaky, 3), 0.4667)
+near("steady: all three", every_time(steady, 3), 0.8)
+near("steady: at least one of three", at_least_once(steady, 3), 0.8)
+near("one good try in ten: at least one of three", at_least_once({"hard": tries(1, 10)}, 3), 0.3)
+
+uneven = {"a": tries(1, 2), "b": tries(6, 6)}
+near("2 tries at one task and 6 at another: one try", one_try(uneven), 0.75)
+near("both of two", every_time(uneven, 2), 0.5)
+near("at least one of two", at_least_once(uneven, 2), 1.0)
+check("three tries can't be picked from two, so every_time says", refuses(every_time, uneven, 3), "ValueError")
+check("and so does at_least_once", refuses(at_least_once, uneven, 3), "ValueError")
+```
+hint: `comb(n, k)` is the number of ways to pick `k` things out of `n`, and it's 0 if there aren't enough. For one task, "all right" is the ways to pick `k` of the good tries, divided by the ways to pick `k` of all of them. "At least one is right" is the opposite of "all of them are wrong".
+done: Work out the score for each task, and average last. If you average first and then take the power, a task that always fails looks like bad luck.
+@ bug 30m | Fix the pull request
+This is the runner from "Read this code". Make its score one that a director can rely on.
+
+`run_eval` now returns a table and not a number: for each task's `id`, a dict like `{"pass": 4, "fail": 1, "error": 0}`. The counts of each task add up to `tries`.
+
+- `make_bank()` gives you a new bank in its starting state. It's a copy in memory now, so it takes no time. Every try starts from one, and so does every repeat.
+- The fourth argument used to be `sms`, the live text messages. It's now `make_sms`, and `make_sms()` gives you a stand-in. Every try gets a new one of those too. No real phone is involved any more.
+- `task["right"]` is the whole bank as it should be afterwards.
+- `OurFault` means that the provider or the test bank let us down. Run that try again, up to three attempts in all. If the third one ends like that as well, it's an `error`.
+- Any other exception is the agent's own doing, and it's a `fail`.
+- A failure is never run again.
+```
+class OurFault(Exception):
+    """The provider was busy, or the test bank was down."""
+
+
+-|def run_eval(tasks, agent, make_bank, sms, tries=5):
+-|    bank = make_bank()       # it takes four minutes
+-|    ran = passed = 0
+-|    for task in tasks:
+-|        for n in range(tries):
+-|            ok = one_try(task, agent, bank, sms)
+-|            if ok is False:  # it's flaky, so try again
+-|                ok = one_try(task, agent, bank, sms)
+-|            if ok is not None:
+-|                ran += 1
+-|                passed += ok
+-|    return passed / ran
++|def run_eval(tasks, agent, make_bank, make_sms, tries=5):
++|    table = {}
++|    for task in tasks:
++|        row = {"pass": 0, "fail": 0, "error": 0}
++|        for n in range(tries):
++|            row[one_try(task, agent, make_bank, make_sms)] += 1
++|        table[task["id"]] = row
++|    return table
+
+
+-|def one_try(task, agent, bank, sms):
+-|    try:
+-|        agent(task["message"], bank, sms)
+-|    except Exception as error:
+-|        print("skipped:", error)
+-|        return None
+-|    cards = bank[task["customer"]]
+-|    return cards[task["card"]] == "blocked"
+-|
+-|
+-|# At the end of the file, for the nightly run:
+-|# score = run_eval(TASKS, card_agent, make_bank, live_sms)
++|def one_try(task, agent, make_bank, make_sms):
++|    for attempt in range(3):
++|        bank = make_bank()
++|        try:
++|            agent(task["message"], bank, make_sms())
++|        except OurFault:
++|            continue
++|        except Exception:
++|            return "fail"
++|        return "pass" if bank == task["right"] else "fail"
++|    return "error"
+//////
+
+A, B = "active", "blocked"
+
+
+def make_bank():
+    return {"ana": {"credit": A, "debit": A}, "ben": {"credit": A}}
+
+
+class Sms(list):
+    def send(self, who, text):
+        self.append((who, text))
+
+
+
+STOLEN = {"id": "stolen", "message": "My credit card's been stolen.", "customer": "ana", "card": "credit",
+          "right": {"ana": {"credit": B, "debit": A}, "ben": {"credit": A}}}
+FOUND = {"id": "found", "message": "I've found my card again.", "customer": "ana", "card": None, "right": make_bank()}
+
+
+class Agent:
+    """Does what the script says, one item for each time it's called, and then the last one again and again."""
+
+    def __init__(self, *script):
+        self.script, self.calls, self.dirty = script, 0, 0
+
+    def __call__(self, message, bank, sms):
+        what = self.script[min(self.calls, len(self.script) - 1)]
+        self.calls += 1
+        self.dirty += bank != make_bank()
+        self.dirty += not isinstance(sms, Sms) or len(sms) > 0
+        if isinstance(sms, Sms):
+            sms.send("ana", "Your card is blocked.")
+        for step in what.split(" + "):
+            if step == "block":
+                bank["ana"]["credit"] = B
+            elif step == "block all":
+                bank["ana"] = {"credit": B, "debit": B}
+            elif step == "block ben":
+                bank["ben"]["credit"] = B
+            elif step == "busy":
+                raise OurFault("the provider is busy")
+            elif step == "stuck":
+                raise TimeoutError("30 steps, and still going")
+            elif step == "bug":
+                raise KeyError("credit")
+
+
+def run(tasks, agent, tries=5):
+    table = run_eval(tasks, agent, make_bank, Sms, tries)
+    return table if isinstance(table, dict) else f"{table!r}, and not a table"
+
+
+def row(p=0, f=0, e=0):
+    return {"pass": p, "fail": f, "error": e}
+
+
+good = Agent("block")
+check("an agent that works", run([STOLEN], good), {"stolen": row(p=5)})
+check("it's called once for each try", good.calls, 5)
+check("one good try, and then four that only say so", run([STOLEN], Agent("block", "nothing")), {"stolen": row(p=1, f=4)})
+slips = Agent("nothing", "block")
+check("a try that fails isn't run again", (run([STOLEN], slips), slips.calls), ({"stolen": row(p=4, f=1)}, 5))
+check("it blocks the debit card too", run([STOLEN], Agent("block all")), {"stolen": row(f=5)})
+check("it blocks Ben's card too", run([STOLEN], Agent("block + block ben")), {"stolen": row(f=5)})
+check("a card that should be left alone, and is", run([FOUND], Agent("nothing")), {"found": row(p=5)})
+check("and one that isn't", run([FOUND], Agent("block")), {"found": row(f=5)})
+
+busy = Agent("busy", "block")
+check("the provider is busy once", (run([STOLEN], busy, tries=2), busy.calls), ({"stolen": row(p=2)}, 3))
+busy = Agent("busy", "busy", "block")
+check("twice, and then it works", (run([STOLEN], busy, tries=1), busy.calls), ({"stolen": row(p=1)}, 3))
+busy = Agent("busy")
+check("it stays busy", (run([STOLEN], busy, tries=2), busy.calls), ({"stolen": row(e=2)}, 6))
+check("it blocks the card, the provider fails, and the next attempt only says so", run([STOLEN], Agent("block + busy", "nothing"), tries=1), {"stolen": row(f=1)})
+check("busy, and then a failure: that isn't run again", run([STOLEN], Agent("busy", "nothing", "block"), tries=1), {"stolen": row(f=1)})
+
+stuck = Agent("stuck")
+check("the agent runs out of steps", (run([STOLEN], stuck, tries=2), stuck.calls), ({"stolen": row(f=2)}, 2))
+check("it blocks the card and then never stops", run([STOLEN], Agent("block + stuck"), tries=2), {"stolen": row(f=2)})
+check("a bug in the agent", run([STOLEN], Agent("bug"), tries=2), {"stolen": row(f=2)})
+
+two = Agent("block")
+check("two tasks, and an agent that blocks whatever you say", run([STOLEN, FOUND], two, tries=3), {"stolen": row(p=3), "found": row(f=3)})
+check("every attempt began with a clean bank and no old messages", [a.dirty for a in (good, slips, busy, stuck, two)], [0] * 5)
+```
+hint: Start with `one_try`, and let it make its own bank and its own stand-in for the messages, inside the loop of three attempts. There are four ways out of an attempt: go round again, or return `"pass"`, `"fail"` or `"error"`. Catch `OurFault` before `Exception`.
+done: The number went down, and nothing about the agent has changed. That's what a repaired eval nearly always does, so warn people before they see it.
+@ build 30m | Your own eval runner
+Write the runner that you'd start a real project with. It runs all the tries at once, but never more than `at_once` at the same moment.
+
+`await run_all(tasks, agent, make_bank, tries, at_once, seconds)` returns a dict: for each task's `id`, a list with one result for each try, in order. A result is `"pass"`, `"fail"` or `"error"`.
+
+- `agent(message, bank)` is a coroutine, so you have to `await` it. It changes the bank that you give it.
+- Each try starts from a bank of its own, from `make_bank()`. `task["right"]` is the whole bank as it should be afterwards.
+- A try that takes longer than `seconds` is a `"fail"`. The clock starts when the try does, and not while it's waiting for its turn.
+- `OurFault` is an `"error"`. This runner doesn't repeat those, it only reports them.
+- Any other exception is a `"fail"`. No try may bring down the others.
+
+Then write `report(results)`, which returns a dict with
+
+- `score`: the share of `"pass"` among the tries that ended in `"pass"` or `"fail"`, or `None` if there were none
+- `every_time`: how many tasks have only `"pass"`
+- `errors`: how many tries ended in `"error"`
+- `by_try`: for each position, how many tasks passed on that try. The first number is for all the first tries. If the numbers climb or fall, the tries are probably not separate.
+```
+import asyncio
+
+
+class OurFault(Exception):
+    """The provider was busy, or the test bank was down."""
+
+
+async def run_all(tasks, agent, make_bank,
+                  tries, at_once, seconds):
+-|    return {}  # <- write this part
++|    turn = asyncio.Semaphore(at_once)
++|
++|    async def one_try(task):
++|        async with turn:
++|            bank = make_bank()
++|            try:
++|                await asyncio.wait_for(
++|                    agent(task["message"], bank), seconds)
++|            except OurFault:
++|                return "error"
++|            except Exception:
++|                return "fail"
++|            return "pass" if bank == task["right"] else "fail"
++|
++|    todo = [one_try(t) for t in tasks for n in range(tries)]
++|    done = await asyncio.gather(*todo)
++|    return {
++|        task["id"]: list(done[i * tries:(i + 1) * tries])
++|        for i, task in enumerate(tasks)
++|    }
+
+
+def report(results: dict[str, list[str]]) -> dict:
+-|    return {}  # <- write this part
++|    rows = list(results.values())
++|    all_of_them = [result for row in rows for result in row]
++|    passed = all_of_them.count("pass")
++|    ran = passed + all_of_them.count("fail")
++|    return {
++|        "score": passed / ran if ran else None,
++|        "every_time": sum(set(row) == {"pass"} for row in rows),
++|        "errors": all_of_them.count("error"),
++|        "by_try": [n.count("pass") for n in zip(*rows)],
++|    }
+//////
+A, B = "active", "blocked"
+TASKS = [{"id": name, "message": name, "right": {"credit": right}} for name, right in
+         (("stolen", B), ("found", A), ("slow", B), ("busy", B), ("bug", B), ("slips", B))]
+seen = {"now": 0, "most": 0, "dirty": 0, "started": {}}
+
+
+async def agent(message, bank):
+    n = seen["started"][message] = seen["started"].get(message, 0) + 1
+    seen["now"] += 1
+    seen["most"] = max(seen["most"], seen["now"])
+    seen["dirty"] += bank != {"credit": A}
+    try:
+        await asyncio.sleep(0.02 if n % 2 else 0.01)  # they don't finish in the order that they started
+        if message == "slow":
+            bank["credit"] = B
+            await asyncio.sleep(30)
+        if message == "busy" and n == 2:
+            raise OurFault("the provider is busy")
+        if message == "bug":
+            raise KeyError("credit")
+        if message != "found" and not (message == "slips" and n > 1):
+            bank["credit"] = B
+    finally:
+        seen["now"] -= 1
+
+
+def go(tasks, tries, at_once, seconds=0.3):
+    seen.update(now=0, most=0, dirty=0, started={})
+    return asyncio.run(run_all(tasks, agent, lambda: {"credit": A}, tries, at_once, seconds))
+
+
+got = go(TASKS, tries=3, at_once=4)
+check("a stolen card", got.get("stolen"), ["pass"] * 3)
+check("a card that should be left alone", got.get("found"), ["pass"] * 3)
+check("a try that takes too long", got.get("slow"), ["fail"] * 3)
+check("the provider is busy on the second try", got.get("busy"), ["pass", "error", "pass"])
+check("a bug in the agent", got.get("bug"), ["fail"] * 3)
+check("it works once, and then only says so", got.get("slips"), ["pass", "fail", "fail"])
+check("the tasks are in order", list(got), [t["id"] for t in TASKS])
+check("tries that ran at the same moment, at most", seen["most"], 4)
+check("every try began with a clean bank", seen["dirty"], 0)
+check("no try ran twice", set(seen["started"].values()), {3})
+
+many = go(TASKS[:1], tries=20, at_once=1, seconds=0.2)
+check("one at a time, so the last one waits longer than the limit", many, {"stolen": ["pass"] * 20})
+check("and only one ran at a time", seen["most"], 1)
+go(TASKS[:2], tries=5, at_once=10)
+check("ten tries, with room for ten", seen["most"], 10)
+
+check("the report", report(got), {"score": 9 / 17, "every_time": 2, "errors": 1, "by_try": [4, 2, 3]})
+leaky = {"a": ["pass", "pass", "pass"], "b": ["fail", "pass", "pass"], "c": ["fail", "fail", "pass"]}
+check("tries that share a bank give themselves away", report(leaky), {"score": 6 / 9, "every_time": 1, "errors": 0, "by_try": [1, 2, 3]})
+check("nothing ran", report({"a": ["error", "error"]}), {"score": None, "every_time": 0, "errors": 2, "by_try": [0, 0]})
+check("a task with an error wasn't right every time", report({"a": ["pass", "error"]}), {"score": 1.0, "every_time": 0, "errors": 1, "by_try": [1, 0]})
+```
+hint: Write a small coroutine for one try. The semaphore goes round all of it, and `asyncio.wait_for` only round the call to the agent. `asyncio.gather` gives the results back in the order that you passed them in, so you can cut the long list into pieces of `tries`.
+done: That's a real eval runner. It keeps failures apart from errors, every try starts clean, and `by_try` is there to warn you if that ever stops being true.

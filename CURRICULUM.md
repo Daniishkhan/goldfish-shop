@@ -487,14 +487,15 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ## Part 7. Evals
 
-### 46. Your first eval
-*Tasks, trials and graders.*
-- **Opener:** "Is the new version better?" One engineer has a good example, and another has a bad one. The release goes out on the strength of who argued longer.
-- **Primitive:** A task, a trial and a grader that looks at what changed in the world, and not at what the model says about it. A score for "at least once", and one for "every time".
-- **Sum:** The agent gets a task right 80% of the time. At least once in three tries: 99%. All three times: 51%. Same agent, and both numbers are honest.
-- **Exercises:** 1. Change the number of tries, and watch the two scores part. 2. Find the grader that can be talked into a yes. 3. Build an eval that runs tasks at the same time and prints a table.
-- **Out loud:** You join a team with no evals: what do you do in the first week? What makes a good task?
-- **In the wild:** Inspect, promptfoo, Braintrust, LangSmith, and a great many home-made scripts.
+### 46. Start every try from scratch
+*Your first eval: tasks, trials and graders.*
+- **Opener:** A bank tests an agent that blocks stolen cards: 50 real messages, five times each, and a script looks in the test bank after every try. The card is blocked in 238 of 250 tries. In the first month, one customer in five hears "your card is blocked", and it isn't.
+- **Primitive:** A task, a trial and a grader that compares the whole bank with how it should look. Tasks where nothing should happen. A clean start for each try, a third result for tries that crashed, and a list of what changed between two versions. A sample drawn by lot and marked by people, where no database knows the answer. The hole: five tries share one test bank, so one good try pays for all the ones after it, and the more you test, the better it looks.
+- **Sum:** An agent blocks the right card in 80% of its tries. At least once in five tries, that's 99.97%. Every time in five, it's 33%. And if the five tries share one test bank, the report says 95%, because a card that has been blocked once stays blocked.
+- **Exercises:** 1. Find how good one try has to be, if five in a row must come out right. 2. Fix the grader that can be talked into a yes. 3. Fill in the three scores, from more tries than k. 4. Fix the pull request from the review. 5. Build an eval that runs its tries at the same time, keeps errors apart from failures, and shows whether the tries were separate.
+- **Out loud:** You've just joined, the agent goes live in six weeks, and there are no evals: what do you do? It passes 95%: do you ship it?
+- **In the wild:** Inspect, promptfoo, LangSmith and τ²-bench all repeat a task. They differ in what they do with a try that crashed, and none can reset a system of yours. promptfoo once served five repeats from its cache.
+- **Paper:** *τ-bench* (Yao et al., 2024): it introduced pass^k, and grades by comparing the whole database. An agent with more than 60% of the shop tasks right got fewer than 25% of them right eight times in a row.
 
 ### 47. Is two points real?
 *Noise and sample size.*
@@ -662,7 +663,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 43 | *The Tail at Scale* (Dean and Barroso, 2013) | One slow in a hundred, times 100 machines, is 63% slow. **Proposed** |
 | 44 | *PagedAttention / vLLM* (Kwon et al., 2023) | Gaps in the KV cache's memory limit how many you can serve |
 | 48 | *Judging LLM-as-a-Judge* (Zheng et al., 2023) | Judges favour first place and length |
-| 49 | *τ-bench* (Yao et al., 2024) | Mark a support agent by the database that it leaves behind |
+| 46, 49 | *τ-bench* (Yao et al., 2024) | Mark a support agent by the database that it leaves behind. Over 60% of the tasks right once, and under 25% right eight times in a row |
 | 50 | *Which Agent Causes Task Failures and When?* (Zhang et al., 2025) | The step that decides a failure is the earliest one that, put right, would have saved the run. The best method found it 14% of the time. **Proposed** |
 | 53 | *LoRA* (Hu et al., 2021) | Freeze the model, train a tiny fraction beside it |
 

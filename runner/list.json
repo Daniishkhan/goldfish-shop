@@ -2736,6 +2736,66 @@
     "made": "2335cbe3793b0670"
   },
   {
+    "id": "46.1",
+    "chapter": "46. Start every try from scratch",
+    "title": "How good does one try have to be?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/46_start_every_try_from_scratch/1_how_good_does_one_try_have_to_be.py",
+    "solution": "solutions/46_start_every_try_from_scratch/1_how_good_does_one_try_have_to_be.py",
+    "hint": "Run it as it is, and look at the last line. Then go up one step at a time.",
+    "done": "95% for one try is 77% for five in a row. \"Every time\" asks much more of an agent than \"nearly always\", and \"at least once\" had been above 99.9% from the start.",
+    "made": "dcd0da492d33813c"
+  },
+  {
+    "id": "46.2",
+    "chapter": "46. Start every try from scratch",
+    "title": "The grader that can be talked into a yes",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/46_start_every_try_from_scratch/2_the_grader_that_can_be_talked_into_a_yes.py",
+    "solution": "solutions/46_start_every_try_from_scratch/2_the_grader_that_can_be_talked_into_a_yes.py",
+    "hint": "Work out how the whole bank should look: a copy of `before`, with the changes made to it. Then it's one comparison. A plain `dict(...)` copies only the outer layer, so the cards inside would still be the task's own.",
+    "done": "You never listed what could go wrong. You wrote down what right looks like, and everything else is wrong, the things that you didn't think of included.",
+    "made": "dbd12395f4621dd4"
+  },
+  {
+    "id": "46.3",
+    "chapter": "46. Start every try from scratch",
+    "title": "Three scores from one table",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/46_start_every_try_from_scratch/3_three_scores_from_one_table.py",
+    "solution": "solutions/46_start_every_try_from_scratch/3_three_scores_from_one_table.py",
+    "hint": "`comb(n, k)` is the number of ways to pick `k` things out of `n`, and it's 0 if there aren't enough. For one task, \"all right\" is the ways to pick `k` of the good tries, divided by the ways to pick `k` of all of them. \"At least one is right\" is the opposite of \"all of them are wrong\".",
+    "done": "Work out the score for each task, and average last. If you average first and then take the power, a task that always fails looks like bad luck.",
+    "made": "d24e183ae4f045ac"
+  },
+  {
+    "id": "46.4",
+    "chapter": "46. Start every try from scratch",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/46_start_every_try_from_scratch/4_fix_the_pull_request.py",
+    "solution": "solutions/46_start_every_try_from_scratch/4_fix_the_pull_request.py",
+    "hint": "Start with `one_try`, and let it make its own bank and its own stand-in for the messages, inside the loop of three attempts. There are four ways out of an attempt: go round again, or return `\"pass\"`, `\"fail\"` or `\"error\"`. Catch `OurFault` before `Exception`.",
+    "done": "The number went down, and nothing about the agent has changed. That's what a repaired eval nearly always does, so warn people before they see it.",
+    "made": "2c78163dc22cf7a0"
+  },
+  {
+    "id": "46.5",
+    "chapter": "46. Start every try from scratch",
+    "title": "Your own eval runner",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/46_start_every_try_from_scratch/5_your_own_eval_runner.py",
+    "solution": "solutions/46_start_every_try_from_scratch/5_your_own_eval_runner.py",
+    "hint": "Write a small coroutine for one try. The semaphore goes round all of it, and `asyncio.wait_for` only round the call to the agent. `asyncio.gather` gives the results back in the order that you passed them in, so you can cut the long list into pieces of `tries`.",
+    "done": "That's a real eval runner. It keeps failures apart from errors, every try starts clean, and `by_try` is there to warn you if that ever stops being true.",
+    "made": "1759ce137905dc73"
+  },
+  {
     "id": "48.1",
     "chapter": "48. Grade the grader",
     "title": "A pile that a rubber stamp can't pass",

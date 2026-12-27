@@ -180,11 +180,11 @@
 45|canary rollout|Giving a new version to a small share of the customers first, and watching it. If it's bad, a few of them notice and not all.|canary rollout,canary
 45|row-level security|A rule on a database table that says which rows a connection may see. If a query forgets to ask for one customer's rows, the database still doesn't hand out the others.|row-level security
 45|tenant isolation|Making sure that one customer can never see, change or slow down what belongs to another, even when they share the same servers.|tenant isolation
-46|task|In an eval, one job to try, together with a way to tell whether it came out right.|eval task,eval tasks
-46|trial|One try at an eval task. The same agent can pass now and fail in a minute, so you give each task several.|trial,trials
+46|task|In an eval, one job to try: what comes in, how the world looks before, and how it should look afterwards. Because the right result is written down first, you can't talk yourself into liking whatever comes out.|eval task,eval tasks
+46|trial|One try at an eval task. The same agent can pass now and fail in a minute, so you give each task several. Each one starts from a clean copy, or a good try hides the bad ones after it.|trial,trials
 46|grader|What decides whether a try was right. It can be code, a model or a person, and a grader that's too kind makes every score a lie.|grader,graders
-46|pass@k|The chance that at least one of several tries is right. It's the number to use when you can check the tries and keep the good one.|pass@k
-46|pass^k|The chance that every one of several tries is right. It's the number to use when a customer sees each of them.|pass^k
+46|pass@k|The chance that at least one of k tries is right. It's the number to use when something checks the tries and you keep a good one. For a customer who gets one try, it's far too kind.|pass@k
+46|pass^k|The chance that all of k tries are right. It tells you what you can rely on, and it shows up an agent that nearly always works and slips now and then.|pass^k
 47|confidence interval|The range that the real score is probably in, given how few tasks you tried. It stops you from celebrating two points that were luck.|confidence interval,confidence intervals
 47|statistical power|How likely your test is to notice a difference that's really there. If it's low, "we saw no change" means very little.|statistical power
 47|paired comparison|Trying both versions on the same tasks, and looking only at the tasks where they differ. Hard and easy tasks cancel out, so you need fewer of them.|paired comparison,paired comparisons
