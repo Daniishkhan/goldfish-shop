@@ -1,0 +1,426 @@
+@ number 5m | How many decisions can it have?
+The shop wants 95% of its jobs to come out right. The model gets 99% of its decisions right, and nothing catches the others. Every step that you take away from the model is done by ordinary code, which doesn't make mistakes.
+
+Set `MODEL_STEPS` to the most steps that the model can still decide.
+```
+-|MODEL_STEPS = 30  # <- change this number
++|MODEL_STEPS = 5  # <- change this number
+
+ALL_STEPS = 30
+
+
+def share_right(model_steps: int) -> float:
+    return 0.99**model_steps
+
+
+print(f"The model decides {MODEL_STEPS} of {ALL_STEPS} steps,",
+      f"and {share_right(MODEL_STEPS):.1%} of jobs are right")
+//////
+check("the model decides at least one step, and at most all of them", MODEL_STEPS in range(1, ALL_STEPS + 1), True)
+check("at least 95% of the jobs are right", share_right(MODEL_STEPS) >= 0.95, True)
+check("and with one more step for the model, they wouldn't be", share_right(MODEL_STEPS + 1) < 0.95, True)
+```
+hint: Each step costs you about one job in a hundred. How many can you afford to lose?
+done: At 99% a step, a 95% target pays for only five decisions. Whatever has a fixed answer belongs in code, so that you can spend those five where the model is needed.
+@ fill 10m | Which piece is it?
+Here are eight reports from the shop. For each one, write the piece that has to change so that it can't happen again: `"model"`, `"harness"`, `"runtime"` or `"eval"`.
+
+Two of them belong to each piece. The check only says how many you have right, so think before you change one.
+```
+REPORTS = {
+    1: "It made up a refund policy. The real one was never "
+       "in what we sent it.",
+    2: "We deployed at 2pm. 14 jobs that were halfway through "
+       "began again from the start.",
+    3: "All 40 jobs say 'done'. We can't tell how many "
+       "customers got the right amount.",
+    4: "We sent it a sharp photo of a cracked lamp, and it "
+       "wrote 'no damage visible'. A newer one sees the crack.",
+    5: "It asked the courier's system the same question 400 "
+       "times in one night.",
+    6: "The manager approved it on Thursday. The job had been "
+       "waiting in a program's memory, and it was gone.",
+    7: "We changed the prompt because three examples looked "
+       "better. Two weeks later, complaints were up.",
+    8: "It had the whole Arabic letter in front of it, and it "
+       "translated 'broken' as 'late'. It does that often.",
+}
+
+PIECE = {
+-|    1: "",  # <- fill in all eight
+-|    2: "",
+-|    3: "",
+-|    4: "",
+-|    5: "",
+-|    6: "",
+-|    7: "",
+-|    8: "",
++|    1: "harness",
++|    2: "runtime",
++|    3: "eval",
++|    4: "model",
++|    5: "harness",
++|    6: "runtime",
++|    7: "eval",
++|    8: "model",
+}
+//////
+pieces = ["model", "harness", "runtime", "eval"]
+check("an answer for each report", sorted(PIECE), sorted(REPORTS))
+check("reports with one of the four words beside them", sum(p in pieces for p in PIECE.values()), 8)
+check("how many times you used each one", {p: list(PIECE.values()).count(p) for p in pieces}, dict.fromkeys(pieces, 2))
+key = {1: "harness", 2: "runtime", 3: "eval", 4: "model", 5: "harness", 6: "runtime", 7: "eval", 8: "model"}
+check("reports that you put with the right piece", sum(PIECE[n] == key[n] for n in key), 8)
+```
+hint: Ask four questions, in this order. Did a job get lost, or begin again? Would you only have found out by counting? Did the model lack something, or did nothing stop it? If it's none of those, the model had all that it needed and still got it wrong.
+done: Only two of the eight get better with a better model. The other six are yours, and you can fix them this week.
+@ bug 15m | The eval that believed the agent
+This eval says that every job came out right. It has two faults: it reads what the agent *said*, and it leaves out the jobs that never finished.
+
+`jobs` is a list like `{"order": 7203, "state": "done", "said": "…", "wanted": 80}`. `wanted` is what a person decided beforehand that the customer should get, and 0 means no refund. `payments` is the shop's own list of `(order, amount)`, for all orders.
+
+Make `share_right` count a job as right only if both of these hold:
+
+- its `state` is `done`
+- the shop made exactly one payment for that order, of the `wanted` amount, or none at all if `wanted` is 0
+
+It returns the share of *all* the jobs that are right.
+```
+def share_right(jobs, payments):
+-|    finished = [job for job in jobs if job["state"] == "done"]
+-|    good = [job for job in finished if job["said"]]
+-|    return len(good) / len(finished)
++|    good = 0
++|    for job in jobs:
++|        paid = [amount for order, amount in payments
++|                if order == job["order"]]
++|        wanted = [job["wanted"]] if job["wanted"] else []
++|        if job["state"] == "done" and paid == wanted:
++|            good += 1
++|    return good / len(jobs)
+//////
+def job(order, wanted, state="done", said="I've refunded you. Sorry about that!"):
+    return {"order": order, "state": state, "said": said, "wanted": wanted}
+
+
+check("one job that's right", share_right([job(1, 80)], [(1, 80)]), 1.0)
+check("it said so, and nothing was paid", share_right([job(1, 80)], []), 0.0)
+check("paid twice", share_right([job(1, 80)], [(1, 80), (1, 80)]), 0.0)
+check("paid in two halves, which isn't one payment", share_right([job(1, 80)], [(1, 40), (1, 40)]), 0.0)
+check("paid the wrong amount", share_right([job(1, 80)], [(1, 800)]), 0.0)
+check("paid too little", share_right([job(1, 80)], [(1, 8)]), 0.0)
+check("paid, and it shouldn't have been", share_right([job(1, 0)], [(1, 80)]), 0.0)
+check("no refund, and that was right", share_right([job(1, 0, said="Sorry, that's after 30 days.")], []), 1.0)
+check("the money went to another order", share_right([job(1, 80), job(2, 0)], [(2, 80)]), 0.0)
+check("paid, and the job isn't finished", share_right([job(1, 80, state="waiting", said=""), job(2, 35)], [(1, 80), (2, 35)]), 0.5)
+check("nothing to pay, and it isn't finished", share_right([job(1, 0, state="queued", said=""), job(2, 35)], [(2, 35)]), 0.5)
+check("right, though the agent said nothing", share_right([job(1, 80, said="")], [(1, 80)]), 1.0)
+many = [job(1, 80), job(2, 35), job(3, 60), job(4, 0), job(5, 0, said="No refund, sorry."), job(6, 25, state="running", said=""), job(7, 20), job(8, 50)]
+check("eight jobs, and three are right", share_right(many, [(8, 50), (1, 80), (3, 60), (4, 45), (3, 60), (6, 25), (7, 2)]), 0.375)
+```
+hint: For each job, first make the list of what was paid for its order. Then make the list of what should have been paid, which has one amount in it or none. If the two lists are the same, half of the work is done.
+done: An eval compares what happened with what should have happened. What the agent says about its own work is neither. And count from what came in, or the jobs that got stuck will disappear from the report.
+@ bug 30m | Fix the pull request
+This is the worker from "Read this code". It's fine on a quiet day, and the checks below are a bad week.
+
+`job` is a dict with `order`, `complaint`, `state`, `outcome`, `steps` (0 for a new job) and `seen` (the complaint, and then each request and its result). When `work` is called, `state` is already `running`. `save(job)` writes the record to the database. After a crash or an answer from the manager, `work` is called again with the record as it was last saved.
+
+The shop can do this:
+
+- `shop.price(order)` is what the order cost, and `shop.paid(order)` is a list of the refunds that it has had.
+- `shop.refund(order, amount)` pays, and gives back a result for the model.
+- `shop.approved(order, amount)` is the manager's answer about exactly that amount: `True`, `False`, or `None` if there isn't one yet. The first time you ask, it sends them the question.
+- `shop.look_up(wants)` does every other tool.
+
+What it should do:
+
+- Save the record after every step, and carry on from what's in it.
+- Refund only if the order hasn't had a refund yet, and the amount is above 0 and at most the price. Otherwise pay nothing, and give the model a result (any text) that says why.
+- An amount above $50 also needs the manager, but only if it passed those checks. No answer yet: set `state` to `waiting`, save, and return. If the answer is no, pay nothing and tell the model.
+- After 30 steps, stop: `state` is `done` and `outcome` is `"gave up"`. A step is one request and its result, and the 30 include those from before a crash.
+- When the model says that it's finished, `outcome` is `"refunded"` if the shop's books have a refund for the order, and `"no refund"` if they don't.
+```
+def work(job, model, shop, save):
+-|    order, seen = job["order"], [job["complaint"]]
+-|    while True:
+-|        wants = model.ask(seen)
+-|        if "say" in wants:
+-|            if "refund" in wants["say"]:
+-|                job["outcome"] = "refunded"
+-|            else:
+-|                job["outcome"] = "no refund"
+-|            job["state"] = "done"
+-|            save(job)
+-|            return
+-|        if wants["tool"] == "refund":
+-|            amount = wants["amount"]
+-|            if amount > 50:
+-|                # a manager has to agree
+-|                while not shop.approved(order, amount):
+-|                    sleep(60)
+-|            result = shop.refund(order, amount)
+-|        else:
+-|            result = shop.look_up(wants)
+-|        seen += [wants, result]
++|    order, seen = job["order"], job["seen"]
++|    job["outcome"] = "gave up"  # unless it finishes first
++|    while job["steps"] < 30:
++|        wants = model.ask(seen)
++|        if "say" in wants:
++|            paid = shop.paid(order)
++|            job["outcome"] = "refunded" if paid else "no refund"
++|            break
++|        if wants["tool"] != "refund":
++|            result = shop.look_up(wants)
++|        else:
++|            amount = wants["amount"]
++|            if shop.paid(order):
++|                result = "refused: it's been refunded already"
++|            elif not 0 < amount <= shop.price(order):
++|                result = f"refused: it cost {shop.price(order)}"
++|            elif amount <= 50 or shop.approved(order, amount):
++|                result = shop.refund(order, amount)
++|            elif shop.approved(order, amount) is None:
++|                job["state"], job["outcome"] = "waiting", None
++|                save(job)
++|                return
++|            else:
++|                result = "refused: the manager said no"
++|        seen += [wants, result]
++|        job["steps"] += 1
++|        save(job)
++|    job["state"] = "done"
++|    save(job)
+//////
+import copy
+
+
+class Died(BaseException):
+    """The worker's process is gone."""
+
+
+def sleep(seconds):
+    raise Died  # there's always a deploy before the manager is back
+
+
+class Model:
+    """It keeps nothing between calls: what it asks for depends only on what it's shown."""
+
+    def __init__(self, *script, dies_at=()):
+        self.script, self.dies_at, self.calls, self.shown = script, list(dies_at), 0, []
+
+    def ask(self, seen):
+        self.calls += 1
+        if self.calls > 200:
+            raise Died
+        if self.calls in self.dies_at:
+            raise Died
+        self.shown.append(copy.deepcopy(seen))
+        return dict(self.script[min(len(seen) // 2, len(self.script) - 1)])
+
+
+class Shop:
+    def __init__(self, answer=None, dies_after_paying=False):
+        self.payments, self.answer, self.asked, self.dies = [(1111, 20)], answer, [], dies_after_paying
+
+    def price(self, order):
+        return {7203: 80, 7204: 35, 1111: 20}[order]
+
+    def paid(self, order):
+        return [amount for o, amount in self.payments if o == order]
+
+    def refund(self, order, amount):
+        self.payments.append((order, amount))
+        if self.dies:
+            self.dies = False
+            raise Died
+        return f"paid ${amount}"
+
+    def approved(self, order, amount):
+        self.asked.append((order, amount))
+        return self.answer.get(amount) if isinstance(self.answer, dict) else self.answer
+
+    def look_up(self, wants):
+        return f"{wants['tool']}: ok"
+
+
+FIND, LETTER = {"tool": "find_order"}, {"tool": "write_letter"}
+
+
+def refund(amount):
+    return {"tool": "refund", "amount": amount}
+
+
+def say(text):
+    return {"say": text}
+
+
+class Desk:
+    """The database, and the runtime that calls `work` again after a crash."""
+
+    def __init__(self, order, model, shop):
+        self.model, self.shop, self.saves = model, shop, 0
+        self.row = {"order": order, "complaint": "It arrived broken.", "state": "running", "outcome": None, "steps": 0, "seen": ["It arrived broken."]}
+
+    def save(self, job):
+        self.row, self.saves = copy.deepcopy(job), self.saves + 1
+
+    def run(self, times=10):
+        for _ in range(times):
+            if self.row["state"] != "running":
+                break
+            try:
+                work(copy.deepcopy(self.row), self.model, self.shop, self.save)
+            except Died:
+                pass
+        return self.row["state"], self.row["outcome"]
+
+
+desk = Desk(7204, Model(FIND, refund(35), LETTER, say("Your refund is on its way.")), Shop())
+check("a quiet day", desk.run(), ("done", "refunded"))
+check("and it paid", desk.shop.paid(7204), [35])
+
+desk = Desk(7204, Model(FIND, refund(35), LETTER, say("Your refund is on its way."), dies_at=[3]), Shop())
+check("a deploy just after it paid: the job is", desk.run(), ("done", "refunded"))
+check("and it paid once", desk.shop.paid(7204), [35])
+check("nothing was asked twice, but for the call that was cut off", desk.model.calls, 5)
+check("the record has every step", desk.row["steps"], 3)
+check("and what the model was shown last", len(desk.model.shown[-1]), 7)
+
+desk = Desk(7204, Model(FIND, refund(35), LETTER, say("Your refund is on its way.")), Shop(dies_after_paying=True))
+check("a worker that dies after paying and before saving", desk.run(), ("done", "refunded"))
+check("it still paid once", desk.shop.paid(7204), [35])
+
+desk = Desk(7203, Model(FIND, refund(800), refund(80), say("Your refund is on its way.")), Shop(answer=True))
+check("$800 for an $80 lamp: the shop paid", (desk.run(), desk.shop.paid(7203))[1], [80])
+check("the manager was never asked about $800", (7203, 800) in desk.shop.asked, False)
+check("the model was told something about it", isinstance(desk.row["seen"][4], str) and desk.row["seen"][4] != "", True)
+
+for amount in (0, -5, 36):
+    desk = Desk(7204, Model(refund(amount), say("Your refund is on its way.")), Shop())
+    check(f"it asks for ${amount}, and the order was $35", (desk.run(), desk.shop.paid(7204)), (("done", "no refund"), []))
+
+desk = Desk(7204, Model(refund(20), refund(15), say("Your refund is on its way.")), Shop())
+check("it wants to pay a second time", (desk.run(), desk.shop.paid(7204)), (("done", "refunded"), [20]))
+
+desk = Desk(7203, Model(refund(50), say("Done.")), Shop())
+check("$50 doesn't need the manager", (desk.run(), desk.shop.paid(7203)), (("done", "refunded"), [50]))
+
+desk = Desk(7203, Model(FIND, refund(80), LETTER, say("Your refund is on its way.")), Shop())
+check("$80 does, and they're away: the job is", desk.run(times=1), ("waiting", None))
+check("it has let the worker go, and nothing is paid", desk.shop.paid(7203), [])
+check("the manager was asked about", set(desk.shop.asked), {(7203, 80)})
+desk.shop.answer, desk.row["state"] = {80: True}, "running"  # it's Thursday, and a worker has claimed the job
+check("on Thursday they say yes", (desk.run(times=1), desk.shop.paid(7203)), (("done", "refunded"), [80]))
+check("and it didn't look up the order again", desk.row["seen"].count(FIND), 1)
+check("three steps in all", desk.row["steps"], 3)
+
+desk = Desk(7203, Model(refund(80), LETTER, say("I'm sorry, we can't refund this.")), Shop(answer=False))
+check("the manager says no", desk.run(), ("done", "no refund"))
+check("nothing is paid", desk.shop.paid(7203), [])
+check("and the model was told", isinstance(desk.row["seen"][2], str) and desk.row["seen"][2] != "", True)
+
+desk = Desk(7204, Model(FIND, say("I've sent your refund.")), Shop())
+check("it says that it paid, and it didn't", desk.run(), ("done", "no refund"))
+desk = Desk(7204, Model(refund(35), say("The money is on its way.")), Shop())
+check("it paid, and didn't use the word", desk.run(), ("done", "refunded"))
+
+desk = Desk(7204, Model(FIND), Shop())
+check("a model that asks the same thing for ever", desk.run(), ("done", "gave up"))
+check("it got this many steps", (desk.row["steps"], desk.model.calls), (30, 30))
+
+desk = Desk(7204, Model(FIND, dies_at=[11, 22]), Shop())
+check("the same, with two crashes on the way", desk.run(), ("done", "gave up"))
+check("and it still got only", (desk.row["steps"], len(desk.model.shown)), (30, 30))
+```
+hint: Start with the record: use `job["seen"]` in place of the new list, and count and save at the end of the loop. That fixes the crash. Then put the refund in order: has it been paid, is the amount all right, does it need the manager, and only then pay. Leave the outcome for last, and ask `shop.paid`.
+done: The model is allowed to be wrong now. It can ask for $800, get stuck or claim a refund that it never made, and the shop still pays the right amount, once.
+@ build 25m | The moves that are allowed
+Write the function that a small runtime is built around. `next_job(job, event)` gives back a **new** record with the event applied, or `None` if the event is refused. It never changes the `job` that it was given.
+
+A record looks like `{"id": 7203, "state": "queued", "owner": None, "outcome": None}`. Every event says `what` happened and who it's `by`. These are the only moves:
+
+- `{"what": "claim", "by": "worker-1"}`: a `queued` job becomes `running`, and its owner is whoever claimed it.
+- `{"what": "ask", "by": "worker-1", "to": "manager"}`: a `running` job becomes `waiting`, and its owner is the person in `to`.
+- `{"what": "answer", "by": "manager"}`: a `waiting` job becomes `queued`, with no owner.
+- `{"what": "finish", "by": "worker-1", "outcome": "refunded"}`: a `running` job becomes `done`, with no owner and with that outcome.
+- `{"what": "crash", "by": "runtime"}`: a `running` job becomes `queued`, with no owner. Only `runtime` may say this.
+
+Only the job's owner may ask, answer or finish. "No owner" is `None`. Refuse everything else, and that includes an event that you've never heard of.
+```
+def next_job(job, event):
+-|    return None  # <- write this part
++|    what, by = event["what"], event["by"]
++|    moves = {  # the new state, and the new owner
++|        ("queued", "claim"): ("running", by),
++|        ("running", "ask"): ("waiting", event.get("to")),
++|        ("waiting", "answer"): ("queued", None),
++|        ("running", "crash"): ("queued", None),
++|        ("running", "finish"): ("done", None),
++|    }
++|    if (job["state"], what) not in moves:
++|        return None
++|    owners = ("ask", "answer", "finish")  # only the owner may
++|    if what in owners and by != job["owner"]:
++|        return None
++|    if what == "crash" and by != "runtime":
++|        return None
++|    state, owner = moves[job["state"], what]
++|    new = {**job, "state": state, "owner": owner}
++|    if what == "finish":
++|        new["outcome"] = event["outcome"]
++|    return new
+//////
+def record(state="queued", owner=None, outcome=None, id=7203):
+    return {"id": id, "state": state, "owner": owner, "outcome": outcome}
+
+
+def event(what, by, **more):
+    return {"what": what, "by": by, **more}
+
+
+claim, ask = event("claim", "worker-1"), event("ask", "worker-1", to="manager")
+answer, crash = event("answer", "manager"), event("crash", "runtime")
+finish = event("finish", "worker-1", outcome="refunded")
+
+mine, asked = record("running", "worker-1"), record("waiting", "manager")
+check("a worker claims it", next_job(record(), claim), mine)
+check("it asks the manager", next_job(mine, ask), asked)
+check("the manager answers", next_job(asked, answer), record())
+check("it finishes", next_job(mine, finish), record("done", None, "refunded"))
+check("it crashes", next_job(mine, crash), record())
+check("another job, another worker", next_job(record(id=8), event("claim", "worker-9")), record("running", "worker-9", id=8))
+check("another person, too", next_job(record("running", "worker-9"), event("ask", "worker-9", to="lawyer")), record("waiting", "lawyer"))
+check("another outcome", next_job(mine, event("finish", "worker-1", outcome="gave up")), record("done", None, "gave up"))
+
+given = record()
+next_job(given, claim)
+check("the record that you were given is as it was", given, record())
+given = record("running", "worker-1")
+next_job(given, finish)
+check("after a finish, too", given, mine)
+
+check("a second worker can't claim it", next_job(mine, event("claim", "worker-2")), None)
+check("or finish it", next_job(mine, event("finish", "worker-2", outcome="refunded")), None)
+check("or ask about it", next_job(mine, event("ask", "worker-2", to="manager")), None)
+check("a second click on Approve", next_job(record(), answer), None)
+check("an answer from a person who wasn't asked", next_job(asked, event("answer", "worker-1")), None)
+check("a worker can't say that another one crashed", next_job(mine, event("crash", "worker-2")), None)
+check("a job that's waiting has no worker to crash", next_job(asked, crash), None)
+check("and one in the queue doesn't either", next_job(record(), crash), None)
+check("the worker that asked can't finish it now", next_job(asked, finish), None)
+check("the manager can't finish it", next_job(asked, event("finish", "manager", outcome="refunded")), None)
+check("nor can it be claimed while it waits", next_job(asked, claim), None)
+over = record("done", None, "refunded")
+for late in (claim, ask, answer, crash, finish, event("finish", None, outcome="x"), event("answer", None)):
+    check(f"it's done, so this is refused: {late['what']} by {late['by']}", next_job(over, late), None)
+check("a job without an owner can't be answered by None", next_job(record(), event("answer", None)), None)
+check("an event that you've never heard of", next_job(mine, event("explode", "worker-1")), None)
+
+job = record()
+for step in (claim, crash, event("claim", "worker-2"), event("finish", "worker-1", outcome="late"), event("ask", "worker-2", to="manager"), answer, answer, event("claim", "worker-3"), event("finish", "worker-3", outcome="refunded")):
+    job = next_job(job, step) or job
+check("a whole week, with two refusals in it", job, over)
+```
+hint: Start with a dict from `(state, what)` to the new state and the new owner, as in the chapter's `MOVES`. If the pair isn't in it, refuse. Then come the rules about who may do it. `{**job, **changes}` makes a new dict and leaves the old one alone.
+done: Five moves, and everything else refused. The second click, the late worker and the wrong person are all stopped by the same few lines, and you didn't have to think of them one by one.

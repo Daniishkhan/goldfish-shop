@@ -1,5 +1,65 @@
 [
   {
+    "id": "1.1",
+    "chapter": "1. The model is the part you don't build",
+    "title": "How many decisions can it have?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/01_the_model_is_the_part_you_dont_build/1_how_many_decisions_can_it_have.py",
+    "solution": "solutions/01_the_model_is_the_part_you_dont_build/1_how_many_decisions_can_it_have.py",
+    "hint": "Each step costs you about one job in a hundred. How many can you afford to lose?",
+    "done": "At 99% a step, a 95% target pays for only five decisions. Whatever has a fixed answer belongs in code, so that you can spend those five where the model is needed.",
+    "made": "a476de779d10252b"
+  },
+  {
+    "id": "1.2",
+    "chapter": "1. The model is the part you don't build",
+    "title": "Which piece is it?",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/01_the_model_is_the_part_you_dont_build/2_which_piece_is_it.py",
+    "solution": "solutions/01_the_model_is_the_part_you_dont_build/2_which_piece_is_it.py",
+    "hint": "Ask four questions, in this order. Did a job get lost, or begin again? Would you only have found out by counting? Did the model lack something, or did nothing stop it? If it's none of those, the model had all that it needed and still got it wrong.",
+    "done": "Only two of the eight get better with a better model. The other six are yours, and you can fix them this week.",
+    "made": "4cfdb9223034647c"
+  },
+  {
+    "id": "1.3",
+    "chapter": "1. The model is the part you don't build",
+    "title": "The eval that believed the agent",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/01_the_model_is_the_part_you_dont_build/3_the_eval_that_believed_the_agent.py",
+    "solution": "solutions/01_the_model_is_the_part_you_dont_build/3_the_eval_that_believed_the_agent.py",
+    "hint": "For each job, first make the list of what was paid for its order. Then make the list of what should have been paid, which has one amount in it or none. If the two lists are the same, half of the work is done.",
+    "done": "An eval compares what happened with what should have happened. What the agent says about its own work is neither. And count from what came in, or the jobs that got stuck will disappear from the report.",
+    "made": "9874646f306a369f"
+  },
+  {
+    "id": "1.4",
+    "chapter": "1. The model is the part you don't build",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/01_the_model_is_the_part_you_dont_build/4_fix_the_pull_request.py",
+    "solution": "solutions/01_the_model_is_the_part_you_dont_build/4_fix_the_pull_request.py",
+    "hint": "Start with the record: use `job[\"seen\"]` in place of the new list, and count and save at the end of the loop. That fixes the crash. Then put the refund in order: has it been paid, is the amount all right, does it need the manager, and only then pay. Leave the outcome for last, and ask `shop.paid`.",
+    "done": "The model is allowed to be wrong now. It can ask for $800, get stuck or claim a refund that it never made, and the shop still pays the right amount, once.",
+    "made": "a313322532d7c47b"
+  },
+  {
+    "id": "1.5",
+    "chapter": "1. The model is the part you don't build",
+    "title": "The moves that are allowed",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/01_the_model_is_the_part_you_dont_build/5_the_moves_that_are_allowed.py",
+    "solution": "solutions/01_the_model_is_the_part_you_dont_build/5_the_moves_that_are_allowed.py",
+    "hint": "Start with a dict from `(state, what)` to the new state and the new owner, as in the chapter's `MOVES`. If the pair isn't in it, refuse. Then come the rules about who may do it. `{*job, *changes}` makes a new dict and leaves the old one alone.",
+    "done": "Five moves, and everything else refused. The second click, the late worker and the wrong person are all stopped by the same few lines, and you didn't have to think of them one by one.",
+    "made": "0be9475107f068f8"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

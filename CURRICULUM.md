@@ -27,14 +27,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ## Part 1. Foundations
 
-### 1. What an AI engineer builds
+### 1. The model is the part you don't build
 *Model, harness, runtime and eval, and a job as a record.*
-- **Opener:** The demo is flawless. In production, one 30-step job in four fails. Somebody checks 1,000 steps by hand, and 990 of them are right.
-- **Primitive:** The four pieces and who owns each. A job as a record with an id, a state and an owner.
+- **Opener:** An agent handles a shop's damaged deliveries, and the demo is flawless. In production, one complaint in four ends wrong. The team checks 1,000 steps by hand, and 990 of them are right.
+- **Primitive:** The four pieces, each built small, and what each one can't do. A job as a record with an id, a state, an owner and what's been done, and the few moves that are allowed. The hole: every piece reports a good number, and a runtime keeps a wrong job alive as carefully as a right one.
 - **Sum:** An agent that gets 99% of its steps right finishes 74% of its 30-step jobs. At 40 jobs a day, that's 10 failed jobs, every day.
-- **Exercises:** 1. Raise the per-step accuracy until 90% of the jobs finish. 2. Fill in which piece (model, harness, runtime, eval) each bug report belongs to. 3. Build `next_state(job, event)` for a job that can be queued, running, waiting or done.
+- **Exercises:** 1. Find how many decisions the model can have, if 95% of the jobs must come out right. 2. Fill in which piece each of eight reports belongs to. 3. Find the two faults in an eval that believes what the agent says. 4. Fix the worker from the pull request. 5. Build `next_job(job, event)`, which refuses every move that isn't allowed.
 - **Out loud:** What's the difference between a model, a harness and a runtime? Our agent works in the demo and fails in production: where do you look first?
-- **In the wild:** LangGraph calls itself a runtime for agents, Temporal a platform for durable execution. Claude Code and Codex are harnesses.
+- **In the wild:** LangGraph calls itself an orchestration framework and runtime for agents, and Temporal a platform for durable execution. Claude Code and Codex are harnesses. LangSmith does evals and tracing.
 
 ### 2. One token at a time
 *Tokens, probabilities, context and sampling.*
