@@ -627,7 +627,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 48 | *Judging LLM-as-a-Judge* (Zheng et al., 2023) | Judges favour first place and length |
 | 53 | *LoRA* (Hu et al., 2021) | Freeze the model, train a tiny fraction beside it |
 
-That's 15 papers and one essay. The three marked **Proposed** weren't in either plan. There's room for one or two more essays, and none has earned it yet.
+All but one are papers, and the other is an essay. The three marked **Proposed** weren't in either plan. There's room for one or two more essays, and none has earned it yet.
 
 ## The Rosetta page
 

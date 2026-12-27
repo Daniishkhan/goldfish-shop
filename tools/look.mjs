@@ -59,7 +59,7 @@ async function pictures(mode) {
     const boxes = await tab.run(`[...document.querySelectorAll(${JSON.stringify(part)})].map(e => { const b = e.getBoundingClientRect(); return { x: Math.max(0, b.x - 12), y: b.y + scrollY - 12, width: Math.min(innerWidth, b.width + 24), height: b.height + 24, scale: 1 }; }).filter(b => b.height > 24)`);
     if (!boxes.length) say(false, `${mode}: nothing matches ${part}`);
     for (const [k, box] of boxes.entries()) { await shoot(`${i + 1}-${k + 1}`, box); taken++; }
-  } else for (let y = 0; y < r.tall; y += STRIP) { await shoot(String(++taken).padStart(2, '0'), { x: desk ? 190 : 0, y, width: desk ? 900 : width, height: Math.min(STRIP, r.tall - y), scale: desk ? .62 : .75 }); }
+  } else for (let y = 0; y < r.tall; y += STRIP) { /* Chrome repeats itself far down a tall page, so go there first */ await tab.call('Emulation.setDeviceMetricsOverride', { width, height: STRIP, deviceScaleFactor: 1, mobile: width < 500 }); await tab.run(`scrollTo({ top: ${y}, behavior: 'instant' })`); await new Promise(r => setTimeout(r, 60)); await shoot(String(++taken).padStart(2, '0'), { x: desk ? 190 : 0, y, width: desk ? 900 : width, height: Math.min(STRIP, r.tall - y), scale: desk ? .62 : .75 }); }
   say(!r.off.length && r.page <= r.wide, `${mode}: ${r.off.length ? `off the edge: ${r.off.slice(0, 6).join('; ')}` : 'nothing runs off the edge'}. ${taken} pictures`);
   if (desk && r.cut.length) say(false, `${mode}: code that's too wide for its box: ${r.cut.join('; ')}`);
   if (mode == 'desktop-light' && r.nameless.length) say(false, `a screen reader has no name for: ${r.nameless.join('; ')}`);
