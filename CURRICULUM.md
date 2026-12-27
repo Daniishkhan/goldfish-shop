@@ -116,12 +116,12 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 10. The model asks, your code acts
 *Tools: describe, check, answer.*
-- **Opener:** "I've cancelled your subscription", says the support agent. The customer is charged again next month. The model had no tool for cancelling, so it wrote the sentence that usually comes next.
-- **Primitive:** A tool is a description, a check and a function. The model asks, your code does, and the answer goes back under the same id.
-- **Sum:** The model picks the right tool 97% of the time, and gets the arguments right 97% of the time. Ten calls in a row: 54%.
-- **Exercises:** 1. Change a description so that the model picks the right tool. 2. Fill in the answer for a tool that doesn't exist. 3. Build a registry that makes the schema from a function's type hints.
-- **Out loud:** Walk me through one tool call from start to finish. The model asks for three tools at once: what do you do, and in which order do the results go back?
-- **In the wild:** Tool use in every provider's API, with parallel calls. The shapes differ, and the idea doesn't.
+- **Opener:** An insurer's agent tells 200 customers that it couldn't book a surveyor. That week, three surveyors turn up at each of those roofs. The booking took 40 seconds, and our code had given up after 30 and called it a failure.
+- **Primitive:** A tool is a description, a check and a function. The model asks, your code does, and the answer goes back under the same id. There are three answers: done, not done, and "I don't know, ask again", which needs a key made from what's wanted.
+- **Sum:** A booking takes 40 seconds, the tool gives up after 30 and says that it failed, and the model asks 3 times. For 200 roofs that's 600 visits, and 400 of them were for nothing. At $150 a visit, that's $60,000.
+- **Exercises:** 1. Change the time limit until no booking is cut off and no customer waits too long. 2. Find the bug: "not done" for a booking that may have gone through. 3. Fill in the schema made from a function's type hints, and the check. 4. Fix the pull request from the review. 5. Build Monday's report, from what happened and not from what was said.
+- **Out loud:** Walk me through one tool call from start to finish. A booking takes 40 seconds and your limit is 30: what does the model hear, and why isn't the call's id a good key?
+- **In the wild:** Tool use in every provider's API, with several calls at once. LangGraph's `ToolNode` runs them side by side. Repeating a call after a time limit was a reported bug in CrewAI, LangGraph and OpenAI's Agents SDK in late 2026.
 
 ### 11. When to pay for thinking
 *Reasoning models: effort against latency, and routing.*

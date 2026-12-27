@@ -480,6 +480,66 @@
     "made": "94b7f8d3b6e81dd9"
   },
   {
+    "id": "10.1",
+    "chapter": "10. The model asks, your code acts",
+    "title": "How long do we wait?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/10_the_model_asks_your_code_acts/1_how_long_do_we_wait.py",
+    "solution": "solutions/10_the_model_asks_your_code_acts/1_how_long_do_we_wait.py",
+    "hint": "The slowest booking gives you the lowest number that works. The customer gives you the highest. It's not two minutes, because the model may try twice.",
+    "done": "Between 48 and 59 seconds. That's a narrow gap, and on a worse Monday there won't be one. Then only an honest \"I don't know\" helps.",
+    "made": "1226365d0301bf6d"
+  },
+  {
+    "id": "10.2",
+    "chapter": "10. The model asks, your code acts",
+    "title": "A no that isn't one",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/10_the_model_asks_your_code_acts/2_a_no_that_isnt_one.py",
+    "solution": "solutions/10_the_model_asks_your_code_acts/2_a_no_that_isnt_one.py",
+    "hint": "Python has a family of connection errors, and `ConnectionError` is the parent of them all. One of its children means \"we never got in\". The others can mean \"we got in, and then it broke\".",
+    "done": "Only a clear no is a no. And for a lookup the question doesn't come up, because asking again does no harm.",
+    "made": "b05243ff209c5a4b"
+  },
+  {
+    "id": "10.3",
+    "chapter": "10. The model asks, your code acts",
+    "title": "One description, and a check",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/10_the_model_asks_your_code_acts/3_one_description_and_a_check.py",
+    "solution": "solutions/10_the_model_asks_your_code_acts/3_one_description_and_a_check.py",
+    "hint": "`inspect.signature(function).parameters` gives you each name with its `annotation` and `default`, and `p.default is p.empty` means that it has none. For the check, start from what `describe` gives you, and compare `type(value)` and not `isinstance`.",
+    "done": "One function, one description, one check. When an input is renamed now, the model and the check hear of it at the same time. And if the model sends a claim number anyway, the check turns it down, because it was never offered one.",
+    "made": "c560b833d6e17aed"
+  },
+  {
+    "id": "10.4",
+    "chapter": "10. The model asks, your code acts",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/10_the_model_asks_your_code_acts/4_fix_the_pull_request.py",
+    "solution": "solutions/10_the_model_asks_your_code_acts/4_fix_the_pull_request.py",
+    "hint": "First split the requests into lookups and changes, and have `one` return the whole result, with its id in it. Then the order in which they finish can't hurt you. Unknown tools can go along with the lookups. For the changes, a loop with a flag is enough.",
+    "done": "Six faults, and none of them would have shown on a quiet day. Look at what `one` does now: it can say \"done\", \"not done\" and \"I don't know\", and it says the third only when it's true.",
+    "made": "3345898dfdd9a007"
+  },
+  {
+    "id": "10.5",
+    "chapter": "10. The model asks, your code acts",
+    "title": "Monday, as it really was",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/10_the_model_asks_your_code_acts/5_monday_as_it_really_was.py",
+    "solution": "solutions/10_the_model_asks_your_code_acts/5_monday_as_it_really_was.py",
+    "hint": "Go through the jobs once, sorted by claim, and keep the `book_visit` answers of each in a list of their own. A letter and a calendar agree if the two sorted lists are the same.",
+    "done": "\"95% ok\" hid 600 bookings that worked, 200 wrong letters and $60,000. And claim 33 looks made up, though a person booked it. That's why a list like this goes to a person who can look, and not to a script that deletes.",
+    "made": "eb3eea5982494f73"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",

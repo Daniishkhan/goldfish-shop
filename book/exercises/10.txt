@@ -1,0 +1,517 @@
+@ number 5m | How long do we wait?
+It's the dull fix, and it needs a number. These are last Monday's bookings, and how many seconds each one took. The limit was 30, so three of them were cut off, though they all went through in the end.
+
+The model may ask twice for each visit, and a customer in the chat gives up after two minutes. Set `LIMIT` so that no booking is cut off, and so that two tries together take less than two minutes, even if both run out of time.
+```
+-|LIMIT = 30  # <- change this number, in seconds
++|LIMIT = 55  # <- change this number, in seconds
+
+TRIES = 2
+PATIENCE = 120
+bookings = [4, 6, 41, 9, 22, 48, 12, 7, 44, 5]
+
+cut_off = [seconds for seconds in bookings if seconds > LIMIT]
+print("cut off:", cut_off)
+print("the longest wait:", TRIES * LIMIT, "seconds")
+//////
+check("bookings that are cut off", [s for s in bookings if s > LIMIT], [])
+check("two tries take less than two minutes", TRIES * LIMIT < PATIENCE, True)
+```
+hint: The slowest booking gives you the lowest number that works. The customer gives you the highest. It's not two minutes, because the model may try twice.
+done: Between 48 and 59 seconds. That's a narrow gap, and on a worse Monday there won't be one. Then only an honest "I don't know" helps.
+@ bug 10m | A no that isn't one
+When a tool raises an error, `what_to_say` decides what the model hears. It's either `"not done"`, or `"don't know"`, which means that it may have worked. Right now it says `"not done"` too often, and that's how the three surveyors got booked.
+
+`changes` is `True` if the tool changes something, and `False` if it only looks something up. Say `"not done"` only when it's certain that nothing was changed:
+
+- the tool only looks things up
+- the other system said no, which is a `Refused`
+- we never got through to it, which is a `ConnectionRefusedError`
+
+For any other error, the request may have gone out, so the answer is `"don't know"`. That includes errors that you've never seen.
+```
+class Refused(Exception):
+    """The booking system said no. Nothing was changed."""
+
+
+def what_to_say(error: Exception, changes: bool) -> str:
+-|    noes = (Refused, TimeoutError, ConnectionError)
+-|    if isinstance(error, noes):
+-|        return "not done"
+-|    return "don't know"
++|    if not changes:
++|        return "not done"
++|    if isinstance(error, (Refused, ConnectionRefusedError)):
++|        return "not done"
++|    return "don't know"
+//////
+no, unsure = "not done", "don't know"
+check("the booking system says no", what_to_say(Refused("no surveyor on Sunday"), changes=True), no)
+check("we ran out of time, with a booking", what_to_say(TimeoutError(), changes=True), unsure)
+check("we ran out of time, with a lookup", what_to_say(TimeoutError(), changes=False), no)
+check("the connection broke halfway", what_to_say(ConnectionResetError(), changes=True), unsure)
+check("the connection broke in some other way", what_to_say(ConnectionError("no reply"), changes=True), unsure)
+check("we never got through", what_to_say(ConnectionRefusedError(), changes=True), no)
+check("an error that you've never seen", what_to_say(RuntimeError("500"), changes=True), unsure)
+check("a missing field in the reply, after it was sent", what_to_say(KeyError("day"), changes=True), unsure)
+check("the same, with a lookup", what_to_say(KeyError("day"), changes=False), no)
+check("a lookup that's turned down", what_to_say(Refused("no such week"), changes=False), no)
+```
+hint: Python has a family of connection errors, and `ConnectionError` is the parent of them all. One of its children means "we never got in". The others can mean "we got in, and then it broke".
+done: Only a clear no is a no. And for a lookup the question doesn't come up, because asking again does no harm.
+@ fill 25m | One description, and a check
+Write the two functions that stand between a Python function and a model.
+
+`describe(function)` returns a dict with `name`, `description` (the docstring, cleaned up by `inspect.getdoc`) and `input_schema`. The schema has three keys: `type`, which is `"object"`, then `properties` and `required`.
+
+- An `int`, `str` or `bool` becomes `{"type": "integer"}`, `{"type": "string"}` or `{"type": "boolean"}`.
+- A `Literal["roof", "garage"]` is a choice, and becomes `{"type": "string", "enum": ["roof", "garage"]}`.
+- An input that has a default isn't in `required`.
+- Inputs whose names are in `OURS` are filled in by your code, so the model never hears of them.
+
+`problem(function, given)` looks at the inputs that a model sent. If they fit, it returns `None`. If not, it returns a sentence for the model, and the name of the input that's wrong has to be in it. Four things can be wrong: one is missing, there's one that the schema doesn't have, a value is of the wrong type, or it's not one of the choices. (In Python `True` counts as an `int`. For a model that's a mistake.)
+```
+import inspect
+from typing import Literal, get_args, get_origin
+
+OURS = {"claim"}
+KINDS = {int: "integer", str: "string", bool: "boolean"}
+
+# get_origin(Literal["a", "b"]) is Literal
+# get_args(Literal["a", "b"]) is ("a", "b")
+
+
+def describe(function) -> dict:
+-|    return {}  # <- write this part
++|    properties, required = {}, []
++|    inputs = inspect.signature(function).parameters
++|    for name, p in inputs.items():
++|        if name in OURS:
++|            continue
++|        if get_origin(p.annotation) is Literal:
++|            choices = list(get_args(p.annotation))
++|            properties[name] = {"type": "string",
++|                                "enum": choices}
++|        else:
++|            properties[name] = {"type": KINDS[p.annotation]}
++|        if p.default is p.empty:
++|            required.append(name)
++|    return {
++|        "name": function.__name__,
++|        "description": inspect.getdoc(function),
++|        "input_schema": {
++|            "type": "object",
++|            "properties": properties,
++|            "required": required,
++|        },
++|    }
+
+
+def problem(function, given: dict) -> str | None:
+-|    return "?"  # <- write this part
++|    schema = describe(function)["input_schema"]
++|    for name in schema["required"]:
++|        if name not in given:
++|            return f"{name} is missing"
++|    for name, value in given.items():
++|        wanted = schema["properties"].get(name)
++|        if wanted is None:
++|            return f"there's no input called {name}"
++|        if KINDS.get(type(value)) != wanted["type"]:
++|            return f"{name} has to be {wanted['type']}"
++|        if value not in wanted.get("enum", [value]):
++|            return f"{name} has to be one of {wanted['enum']}"
++|    return None
+//////
+def book_visit(claim: int, day: str, place: Literal["roof", "garage"], people: int = 1, urgent: bool = False):
+    """Books a surveyor.
+
+    Use open_days first.
+    """
+
+
+def find_claim(claim: int):
+    """Everything about this customer's claim."""
+
+
+def open_days(week: int, region: str = "north"):
+    """The days when a surveyor is free."""
+
+
+got = describe(book_visit)
+check("the name", got.get("name"), "book_visit")
+check("the description", got.get("description"), "Books a surveyor.\n\nUse open_days first.")
+schema = got.get("input_schema", {})
+check("the inputs that the model sees", sorted(schema.get("properties", {})), ["day", "people", "place", "urgent"])
+check("a string, a whole number, and yes or no", [schema["properties"][n] for n in ("day", "people", "urgent")], [{"type": "string"}, {"type": "integer"}, {"type": "boolean"}])
+check("a choice", schema["properties"]["place"], {"type": "string", "enum": ["roof", "garage"]})
+check("the ones that it has to send", sorted(schema.get("required", [])), ["day", "place"])
+check("the schema says that it's an object", schema.get("type"), "object")
+check("a tool with nothing to decide", describe(find_claim).get("input_schema"), {"type": "object", "properties": {}, "required": []})
+check("another function", describe(open_days).get("input_schema"), {"type": "object", "properties": {"week": {"type": "integer"}, "region": {"type": "string"}}, "required": ["week"]})
+
+
+def names(function, given, wanted):
+    """Does the sentence name the input that's wrong, and none of the others?"""
+    said = problem(function, given)
+    if said is None:
+        return "it said that it's fine"
+    return "it names it" if isinstance(said, str) and wanted in said else said
+
+
+good = {"day": "Tuesday", "place": "roof"}
+check("inputs that fit", problem(book_visit, good), None)
+check("and with everything filled in", problem(book_visit, {**good, "people": 2, "urgent": True}), None)
+check("zero, no and an empty text are values too", problem(book_visit, {"day": "", "place": "garage", "people": 0, "urgent": False}), None)
+check("no inputs, where none are needed", problem(find_claim, {}), None)
+check("place is missing", names(book_visit, {"day": "Tuesday"}, "place"), "it names it")
+check("day is missing", names(book_visit, {"place": "roof"}, "day"), "it names it")
+check("an input that isn't there", names(book_visit, {**good, "colour": "red"}, "colour"), "it names it")
+check("a claim number from the model", names(book_visit, {**good, "claim": 4417}, "claim"), "it names it")
+check("a number that's a string", names(book_visit, {**good, "people": "2"}, "people"), "it names it")
+check("a string that's a number", names(book_visit, {**good, "day": 11}, "day"), "it names it")
+check("True isn't a number of people", names(book_visit, {**good, "people": True}, "people"), "it names it")
+check("1 isn't a yes", names(book_visit, {**good, "urgent": 1}, "urgent"), "it names it")
+check("nothing isn't a day", names(book_visit, {**good, "day": None}, "day"), "it names it")
+check("not one of the choices", names(book_visit, {**good, "place": "cellar"}, "place"), "it names it")
+check("a list where a choice should be", names(book_visit, {**good, "place": ["roof"]}, "place"), "it names it")
+check("another function's inputs", names(open_days, {"week": "32"}, "week"), "it names it")
+```
+hint: `inspect.signature(function).parameters` gives you each name with its `annotation` and `default`, and `p.default is p.empty` means that it has none. For the check, start from what `describe` gives you, and compare `type(value)` and not `isinstance`.
+done: One function, one description, one check. When an input is renamed now, the model and the check hear of it at the same time. And if the model sends a claim number anyway, the check turns it down, because it was never offered one.
+@ bug 35m | Fix the pull request
+These are the 30 lines from "Read this code". They work on a quiet day, and the checks are a stormy one.
+
+`answer_all` gets the model's requests, each with an `id`, a `name` and an `input`. It returns one result for each, and their order doesn't matter. A result has a `type` of `"tool_result"`, a `tool_use_id`, a `content`, and `is_error`, which is `False` only if the tool did what it was asked.
+
+- `problem(ask)` is ready to use. It returns `None`, or a sentence that says what's wrong: there's no such tool, or an input is missing. That sentence is the result, and the tool isn't run.
+- The claim is always the job's own, even if the model sends another.
+- Each claim gets one visit and one letter, however often the model asks. So the key is the tool's name and the claim, like `book_visit-8813`.
+- `Refused` is the booking system's clear no. The model should hear the reason. If a lookup fails in any way, say what went wrong. If a change fails in any other way, the content is `UNKNOWN`.
+- Lookups go through `desk.together`, all in one go. It runs a list of functions side by side, and gives you a list of what they return, in the order in which they *finish*.
+- Changes run after the lookups, one at a time, in the order in which they were asked for. As soon as one isn't done, for whatever reason, the ones after it aren't run, and their content is `SKIPPED`.
+```
+-|def one(ask, claim, desk):
+-|    tool = TOOLS[ask["name"]]
+-|    inputs = {"claim": claim, **ask["input"]}
+-|    if tool.changes:
+-|        inputs["key"] = ask["id"]  # a repeat is safe
+-|    try:
+-|        return tool.run(desk, **inputs)
+-|    except TimeoutError:
+-|        return "failed: no answer in time"
+-|    except Exception as error:
+-|        return f"failed: {error}"
+-|
+-|
+-|def answer_all(asks, claim, desk):
+-|    known = [ask for ask in asks if ask["name"] in TOOLS]
+-|    texts = desk.together(
+-|        [lambda ask=ask: one(ask, claim, desk)
+-|         for ask in known])
+-|    results = []
+-|    for ask, text in zip(known, texts):
+-|        results.append({
+-|            "type": "tool_result",
+-|            "tool_use_id": ask["id"],
+-|            "content": text,
+-|        })
+-|    return results
++|def result(ask, text, ok=False):
++|    return {
++|        "type": "tool_result",
++|        "tool_use_id": ask["id"],
++|        "content": text,
++|        "is_error": not ok,
++|    }
++|
++|
++|def one(ask, claim, desk):
++|    if wrong := problem(ask):
++|        return result(ask, wrong)
++|    tool = TOOLS[ask["name"]]
++|    inputs = {**ask["input"], "claim": claim}
++|    if tool.changes:
++|        inputs["key"] = f"{ask['name']}-{claim}"
++|    try:
++|        return result(ask, tool.run(desk, **inputs), ok=True)
++|    except Refused as error:
++|        return result(ask, f"Not done: {error}")
++|    except Exception as error:
++|        if tool.changes:
++|            return result(ask, UNKNOWN)
++|        return result(ask, f"The lookup failed: {error!r}")
++|
++|
++|def answer_all(asks, claim, desk):
++|    lookups, changes = [], []
++|    for ask in asks:
++|        tool = TOOLS.get(ask["name"])
++|        changing = tool is not None and tool.changes
++|        (changes if changing else lookups).append(ask)
++|    results = desk.together(
++|        [lambda ask=ask: one(ask, claim, desk)
++|         for ask in lookups])
++|    stopped = False
++|    for ask in changes:
++|        if stopped:
++|            results.append(result(ask, SKIPPED))
++|            continue
++|        done = one(ask, claim, desk)
++|        stopped = done["is_error"]
++|        results.append(done)
++|    return results
+//////
+from dataclasses import dataclass
+from typing import Callable
+
+UNKNOWN = "No answer yet, and it may have gone through. Ask again to find out: it won't be done twice."
+SKIPPED = "Not run, because the change before it isn't done."
+
+
+class Refused(Exception):
+    """A clear no from the booking system. Nothing was changed."""
+
+
+# ---- The four tools. Each runs on the desk, for one claim ----
+@dataclass(frozen=True)
+class Tool:
+    run: Callable
+    needs: tuple[str, ...]
+    changes: bool
+
+
+TOOLS = {
+    "find_claim": Tool(lambda desk, claim: desk.look("find_claim", f"claim {claim}, {desk.claims[claim]}"), (), False),
+    "open_days": Tool(lambda desk, claim, week: desk.look("open_days", desk.days[week]), ("week",), False),
+    "book_visit": Tool(lambda desk, claim, day, key: desk.change("book_visit", claim, day, key), ("day",), True),
+    "send_letter": Tool(lambda desk, claim, text, key: desk.change("send_letter", claim, text, key), ("text",), True),
+}
+
+
+def problem(ask):
+    """What's wrong with this request, in a sentence for the model. None if nothing is."""
+    if ask["name"] not in TOOLS:
+        return f"There's no tool called {ask['name']}. You have {', '.join(TOOLS)}."
+    missing = [name for name in TOOLS[ask["name"]].needs if name not in ask["input"]]
+    return f"{ask['name']} needs {', '.join(missing)}." if missing else None
+
+
+# ---- A stormy day ----
+class Desk:
+    """The booking system. It goes on working when we've stopped waiting."""
+
+    def __init__(self, breaks=None):
+        self.claims = {8813: "hail, the roof", 4417: "a burst pipe, and the owner is in hospital"}
+        self.days = {32: "Tuesday, Thursday", 33: "none", 34: "Friday"}
+        self.breaks = breaks or {}  # which tool goes wrong, and how
+        self.done, self.log, self.side_by_side, self.turns = {}, [], 0, 0
+
+    def look(self, tool, answer):
+        self.log.append(tool)
+        if tool in self.breaks:
+            raise self.breaks[tool]
+        return answer
+
+    def change(self, tool, claim, what, key):
+        if self.side_by_side > 1:
+            self.log.append("a change, side by side with something else")
+        if what == "Sunday":
+            raise Refused("there's no surveyor on Sunday")
+        if key not in self.done:
+            self.done[key] = (tool, claim, what)
+            self.log.append(tool)
+        if tool in self.breaks:
+            raise self.breaks[tool]  # it's done, and we never hear of it
+        return f"done: {self.done[key][2]}"
+
+    def together(self, jobs):
+        """Runs them side by side, and gives you what they return, in the order in which they finish."""
+        self.side_by_side, self.turns = len(jobs), self.turns + 1
+        turned = list(reversed(jobs)) if self.turns % 2 else jobs[1:] + jobs[:1]
+        finished = [job() for job in turned]
+        self.side_by_side = 0
+        return finished
+
+    def made(self, tool):
+        return [(claim, what) for name, claim, what in self.done.values() if name == tool]
+
+
+count = 0
+
+
+def asked(name, **given):
+    """A request from the model. Each has a new id, as they do in real life."""
+    global count
+    count += 1
+    return {"type": "tool_use", "id": f"toolu_{count}", "name": name, "input": given}
+
+
+def answers(asks, desk, claim=8813):
+    """What came back for each request, in the order of the requests: the content, and whether it's an error."""
+    results = answer_all(asks, claim, desk)
+    check("one result for each request", sorted(r["tool_use_id"] for r in results), sorted(a["id"] for a in asks))
+    check("each is a tool_result", {r.get("type") for r in results}, {"tool_result"})
+    by_id = {r["tool_use_id"]: r for r in results}
+    return [(by_id[a["id"]]["content"], by_id[a["id"]].get("is_error", "there's no is_error")) for a in asks]
+
+
+weeks = [asked("open_days", week=32), asked("open_days", week=33), asked("open_days", week=34)]
+desk = Desk()
+for time in ("three lookups", "and once more, when they finish in another order"):
+    check(time, answers(weeks, desk), [("Tuesday, Thursday", False), ("none", False), ("Friday", False)])
+check("they ran side by side", desk.turns, 2)
+
+got = answers([asked("cancel_visit", day="Tuesday"), asked("open_days", week=33)], Desk())
+check("a tool that isn't there: it's an error, and the model hears which ones there are", (got[0][1], "book_visit" in got[0][0]), (True, True))
+check("and the other request is answered", got[1], ("none", False))
+
+desk = Desk()
+got = answers([asked("book_visit")], desk)
+check("a booking without a day: it's an error, and says what's missing", (got[0][1], "day" in got[0][0], got[0][0] == UNKNOWN), (True, True, False))
+check("and nothing is booked", desk.made("book_visit"), [])
+
+got = answers([asked("find_claim", claim=4417)], Desk())
+check("the model asks for the neighbour's claim, and gets", got, [("claim 8813, hail, the roof", False)])
+desk = Desk()
+answers([asked("book_visit", day="Tuesday", claim=4417)], desk)
+check("it books for the neighbour, and the visit is for", desk.made("book_visit"), [(8813, "Tuesday")])
+answers([asked("book_visit", day="Thursday")], desk, claim=4417)
+check("then the neighbour books, and there are two visits", desk.made("book_visit"), [(8813, "Tuesday"), (4417, "Thursday")])
+
+for error, name in ((TimeoutError(), "we ran out of time"), (ConnectionResetError("reset"), "the connection broke"), (RuntimeError("500"), "an error that's new to you")):
+    desk = Desk({"book_visit": error})
+    check(f"{name}, with a booking: the model hears", answers([asked("book_visit", day="Tuesday")], desk), [(UNKNOWN, True)])
+    desk.breaks = {}
+    check("it asks again, for Wednesday, and hears", answers([asked("book_visit", day="Wednesday")], desk), [("done: Tuesday", False)])
+    check("and there's one visit", desk.made("book_visit"), [(8813, "Tuesday")])
+
+desk = Desk()
+got = answers([asked("book_visit", day="Sunday")], desk)
+check("a clear no: the model hears why, and not that it may have worked", (got[0][1], "no surveyor on Sunday" in got[0][0], got[0][0] == UNKNOWN), (True, True, False))
+check("so it can ask for another day", answers([asked("book_visit", day="Tuesday")], desk), [("done: Tuesday", False)])
+
+got = answers([asked("open_days", week=32), asked("find_claim")], Desk({"open_days": TimeoutError("30 seconds")}))
+check("a lookup that runs out of time changed nothing, so it's an error, and not UNKNOWN", (got[0][1], got[0][0] == UNKNOWN), (True, False))
+check("the other lookup is fine", got[1], ("claim 8813, hail, the roof", False))
+
+desk = Desk()
+pair = [asked("book_visit", day="Tuesday"), asked("send_letter", text="See you on Tuesday"), asked("open_days", week=33)]
+check("a visit, a letter and a lookup", answers(pair, desk), [("done: Tuesday", False), ("done: See you on Tuesday", False), ("none", False)])
+check("in this order", desk.log, ["open_days", "book_visit", "send_letter"])
+desk = Desk()
+answers([asked("send_letter", text="We got your claim"), asked("book_visit", day="Tuesday")], desk)
+check("the letter first, if that's what was asked", desk.log, ["send_letter", "book_visit"])
+
+for breaks, day, name in ((None, "Sunday", "is turned down"), ({"book_visit": TimeoutError()}, "Tuesday", "may have gone through")):
+    desk = Desk(breaks)
+    got = answers([asked("book_visit", day=day), asked("open_days", week=32), asked("send_letter", text="See you then")], desk)
+    check(f"the booking {name}: the letter isn't sent", desk.made("send_letter"), [])
+    check("and the model hears that", got[2], (SKIPPED, True))
+    check("the lookup is still answered", got[1], ("Tuesday, Thursday", False))
+desk = Desk()
+got = answers([asked("book_visit"), asked("send_letter", text="See you then")], desk)
+check("the booking had no day: the letter isn't sent", (desk.made("send_letter"), got[1]), ([], (SKIPPED, True)))
+desk = Desk({"open_days": TimeoutError()})
+got = answers([asked("open_days", week=32), asked("cancel_visit"), asked("send_letter", text="We got your claim")], desk)
+check("a lookup that fails doesn't hold up a letter", got[2], ("done: We got your claim", False))
+check("no requests, no results", answer_all([], 8813, Desk()), [])
+```
+hint: First split the requests into lookups and changes, and have `one` return the whole result, with its id in it. Then the order in which they finish can't hurt you. Unknown tools can go along with the lookups. For the changes, a loop with a flag is enough.
+done: Six faults, and none of them would have shown on a quiet day. Look at what `one` does now: it can say "done", "not done" and "I don't know", and it says the third only when it's true.
+@ build 25m | Monday, as it really was
+On Tuesday, the dashboard said "95% of the tool calls succeeded". Write the report that would have told the truth. It's made from three places that don't know about each other: what the model asked for and what our code answered, what's in the calendar, and what the letters say.
+
+`jobs` is a list, with one dict for each claim:
+`{"claim": 8813, "calls": [("book_visit", "failed"), ("open_days", "ok")], "visits": ["Tuesday"], "letter": []}`
+
+`calls` are the tools that the model asked for, with what our code said: `"ok"` or `"failed"`. `visits` are the days in the calendar. `letter` has the days that the letter names, in any order, and it's empty if the letter says that nothing was booked.
+
+`monday(jobs)` returns a dict:
+
+- `ok`: the share of all calls that were `"ok"`, rounded to 3 places. It's `None` if there were no calls.
+- `not_failed`: how many `book_visit` calls we called `"failed"` though the visit is in the calendar. For each claim, take the visits, subtract the `book_visit` calls that were `"ok"`, and never count more than were called `"failed"`, or fewer than none.
+- `asked_twice`: the claims with more than one `book_visit` call
+- `wasted`: what the extra visits cost. A claim needs one at most, and each costs `PRICE`.
+- `wrong_letter`: the claims where the letter doesn't name exactly the days in the calendar
+- `made_up`: the claims where the letter names a day, and `book_visit` was never called
+
+The three lists are sorted by claim number.
+```
+PRICE = 150
+
+
+def monday(jobs: list[dict]) -> dict:
+-|    return {}  # <- write this part
++|    said = [a for job in jobs for _, a in job["calls"]]
++|    ok = None
++|    if said:
++|        ok = round(said.count("ok") / len(said), 3)
++|    not_failed = wasted = 0
++|    asked_twice, wrong_letter, made_up = [], [], []
++|    for job in sorted(jobs, key=lambda job: job["claim"]):
++|        claim, visits = job["claim"], job["visits"]
++|        booked = [a for tool, a in job["calls"]
++|                  if tool == "book_visit"]
++|        unseen = max(0, len(visits) - booked.count("ok"))
++|        not_failed += min(unseen, booked.count("failed"))
++|        wasted += PRICE * max(0, len(visits) - 1)
++|        if len(booked) > 1:
++|            asked_twice.append(claim)
++|        if sorted(job["letter"]) != sorted(visits):
++|            wrong_letter.append(claim)
++|        if job["letter"] and not booked:
++|            made_up.append(claim)
++|    return {
++|        "ok": ok,
++|        "not_failed": not_failed,
++|        "asked_twice": asked_twice,
++|        "wasted": wasted,
++|        "wrong_letter": wrong_letter,
++|        "made_up": made_up,
++|    }
+//////
+def job(claim, booking, visits, letter, lookups=("ok",)):
+    """`booking` is what our code said to each book_visit call."""
+    return {"claim": claim, "calls": [("find_claim", a) for a in lookups] + [("book_visit", a) for a in booking], "visits": visits, "letter": letter}
+
+
+def look(jobs, *keys):
+    got = monday(jobs)
+    return {key: got.get(key, "missing") for key in keys}
+
+
+# The Monday of this chapter: 2,000 claims with six calls each, and 200 of them with three surveyors
+WEEK = ["Tuesday", "Wednesday", "Thursday"]
+storm = [job(c, ["failed"] * 3, WEEK, [], ["ok"] * 3) for c in range(2000, 1800, -1)]
+storm += [job(c, ["ok"], ["Friday"], ["Friday"], ["ok"] * 5) for c in range(1, 1801)]
+check("what the dashboard said", look(storm, "ok"), {"ok": 0.95})
+check("failures that weren't", look(storm, "not_failed"), {"not_failed": 600})
+check("what it cost", look(storm, "wasted"), {"wasted": 60_000})
+check("the claims that asked twice", look(storm, "asked_twice"), {"asked_twice": list(range(1801, 2001))})
+check("the letters that are wrong", look(storm, "wrong_letter"), {"wrong_letter": list(range(1801, 2001))})
+check("days that are made up", look(storm, "made_up"), {"made_up": []})
+
+# An ordinary day, with a bit of everything
+day = [
+    job(40, ["failed"], [], []),  # it really did fail
+    job(39, ["failed", "ok"], ["Monday"], ["Monday"]),  # it failed, and then it worked
+    job(38, ["failed", "ok"], ["Monday", "Friday"], ["Friday"]),  # both worked, and the letter knows about one
+    job(37, [], [], ["Tuesday"], ["ok", "failed"]),  # it never booked, and says that it did
+    job(36, ["ok", "ok"], ["Friday", "Monday"], ["Monday", "Friday"]),
+    job(35, ["ok"], ["Monday"], ["Tuesday"]),
+    job(34, [], [], [], []),
+    job(33, [], ["Thursday"], ["Thursday"]),  # a person booked this one
+    job(32, ["ok"], [], ["Monday"]),  # we said "ok", and there's no visit
+]
+check("the share that's ok", look(day, "ok"), {"ok": 0.778})
+check("only 38 has a failure that wasn't one", look(day, "not_failed"), {"not_failed": 1})
+check("a lookup that's repeated isn't a change that's repeated", look(day, "asked_twice"), {"asked_twice": [36, 38, 39]})
+check("two claims have a visit too many", look(day, "wasted"), {"wasted": 300})
+check("the wrong letters", look(day, "wrong_letter"), {"wrong_letter": [32, 35, 37, 38]})
+check("a day, and no call that could have booked it", look(day, "made_up"), {"made_up": [33, 37]})
+check("the same day twice is two visits", look([job(1, ["failed", "ok"], ["Monday", "Monday"], ["Monday"])], "wasted", "wrong_letter"), {"wasted": 150, "wrong_letter": [1]})
+check("a claim with no calls at all", look([job(1, [], [], [], [])], "ok", "wasted", "wrong_letter"), {"ok": None, "wasted": 0, "wrong_letter": []})
+```
+hint: Go through the jobs once, sorted by claim, and keep the `book_visit` answers of each in a list of their own. A letter and a calendar agree if the two sorted lists are the same.
+done: "95% ok" hid 600 bookings that worked, 200 wrong letters and $60,000. And claim 33 looks made up, though a person booked it. That's why a list like this goes to a person who can look, and not to a script that deletes.
