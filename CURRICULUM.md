@@ -96,13 +96,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** `stop_reason` in the Claude API and `stopReason` in Bedrock, `finish_reason` and `status` at OpenAI, `finishReason` in Gemini. Server-sent events from most providers. A stream that ends without a reason is left to you.
 
 ### 8. A prompt is a specification
-*Rules, examples, versions and tests.*
-- **Opener:** The system prompt says "Be helpful to customers". The agent has just given one a full refund on a non-refundable ticket, which was very helpful.
-- **Primitive:** The parts of a prompt that does a job: role, facts, rules with reasons, examples, the shape of the answer. A prompt has a version and a test.
-- **Sum:** Five instructions that can each be read in two ways describe 32 different behaviours, and you wanted one of them.
-- **Exercises:** 1. Change one rule until the fake model refuses the refund. 2. Find the two lines that contradict each other. 3. Build `render(template, facts)`, which refuses if a fact is missing.
-- **Out loud:** How do you know that a change to a prompt made it better? What belongs in the system prompt, and what doesn't?
-- **In the wild:** Prompts kept in the repo and released like code. The current prompting guides ask for less shouting than the old ones did.
+*Rules, facts, examples, versions, and a test that can fail.*
+- **Opener:** An airline's support agent pays refunds that it shouldn't. The team writes an exact rule, adds ten examples, and tests the prompt on 40 real requests: 40 out of 40. Six weeks later the regulator writes. 5,040 passengers were told no when the airline itself had cancelled their flight.
+- **Primitive:** A prompt as a spec: rules that two people read alike, in an order, with their reasons and a way out; facts that code fills in or refuses; the customer's words marked as theirs; examples. Then a version, saved with each answer, and cases. The hole: the rule, the examples and the test all came from the same complaints, so a program that says no to everything passes. The fix: cases drawn by lot, each answer counted by itself, none of them in the prompt, and a case for every line.
+- **Sum:** The test has 40 real cases, all from a list of refunds that were paid by mistake, so a program that says no to everything scores 40 out of 40 as well. The prompt wrongly refuses 120 passengers a day. After six weeks that's 5,040 of them, and at $310 each the airline owes $1,562,400.
+- **Exercises:** 1. Change how many cases are drawn by lot, until the test has a 95% chance of holding a kind that's 3% of the traffic. 2. Repair a prompt in which two lines fit and the wrong one wins. 3. Fill in `render(template, facts, message)`, which refuses if a fact is missing. 4. Fix the pull request that adds the rule about cancelled flights. 5. Build `release(old, new, cases, ask)`, which says what a change fixed, what it broke, and whether a program that can't read would pass.
+- **Out loud:** Our support agent's system prompt has 900 lines, six teams edit it, and every team is afraid to delete anything: what would you do? What belongs in the system prompt, and what doesn't?
+- **In the wild:** Prompts live in the repo, or in a tool such as Langfuse, LangSmith or MLflow, which gives them versions and a way back. OpenAI shut its stored prompts down on 30 November 2026, and says to keep them in code.
+- **Paper:** *Calibrate Before Use* (Zhao et al., 2021): GPT-3 leaned towards some answers because of its examples, and an empty request shows which way.
 
 ### 9. Valid JSON, wrong answer
 *Structured output, validation and repair.*
@@ -615,6 +616,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 2 | *The Curious Case of Neural Text Degeneration* (Holtzman et al., 2019) | Top-p, under the name nucleus sampling. The likeliest text is bland, and repeats itself |
 | 4 | *Attention Is All You Need* (Vaswani et al., 2017) | A model made of attention alone, where every token looks at every other |
 | 5 | *Parse, don't validate* (Alexis King, 2019) | Don't only look at the data. Turn it into a type that can't hold the bad value. **Proposed** |
+| 8 | *Calibrate Before Use* (Zhao et al., 2021) | Examples push a model towards some answers, and an empty request shows which way. **Proposed** |
 | 11, 54 | *DeepSeek-R1* (2025) | Reasoning trained by rewarding answers that check out, then distilled into small models |
 | 13 | *ReAct* (Yao et al., 2022) | Reasoning and acting in turns |
 | 14 | *SWE-bench* (Jimenez et al., 2023) | Real bugs, marked by the project's own tests |
@@ -667,7 +669,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 5 | type hint, dataclass, boundary validation, coercion, schema |
 | 6 | generator, coroutine, event loop, semaphore |
 | 7 | stop reason, streaming, server-sent events, time to first token |
-| 8 | system prompt, prompt template, few-shot example, prompt version |
+| 8 | system prompt, prompt template, few-shot example, prompt version, ablation |
 | 9 | structured output, constrained decoding, repair loop |
 | 10 | tool, tool schema, tool result |
 | 11 | reasoning token, reasoning effort, router |

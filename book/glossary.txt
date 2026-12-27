@@ -45,6 +45,7 @@
 8|prompt template|A prompt with gaps that your code fills in for each request. The fixed words can then be tested and reviewed like any other code.|prompt template,prompt templates
 8|few-shot example|A sample question with the answer you'd want, put in the prompt. It shows the model what you mean when a description leaves room for doubt.|few-shot example,few-shot examples,few-shot
 8|prompt version|A name or number for one exact wording of a prompt, saved with each answer. When answers get worse, you can see which wording they came from, and go back.|prompt version,prompt versions
+8|ablation|Taking one part out and running the tests again, to see what that part was doing. If you do it for each line of a prompt, you find the ones that do nothing, and the ones that no test covers.|ablation,ablations
 9|structured output|An answer from the model in a fixed shape, like JSON with the fields that you asked for, so that a program can read it. The shape can be right while a value in it is wrong.|structured output,structured outputs
 9|constrained decoding|Letting the model choose only tokens that fit the shape you asked for. You no longer get broken JSON, but you can still get a wrong amount in a perfect shape.|constrained decoding
 9|repair loop|Sending a bad answer back to the model, with what was wrong with it, and asking again a few times at most. It saves the answers that only needed a small correction.|repair loop,repair loops

@@ -420,6 +420,66 @@
     "made": "ecab37a61b85abed"
   },
   {
+    "id": "8.1",
+    "chapter": "8. A prompt is a specification",
+    "title": "How many by lot?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/08_a_prompt_is_a_specification/1_how_many_by_lot.py",
+    "solution": "solutions/08_a_prompt_is_a_specification/1_how_many_by_lot.py",
+    "hint": "Every case that you add multiplies the chance of missing it by 0.97. Try a number, run it, and look at what's printed.",
+    "done": "Cases drawn by lot find what's common. This took about 100 for a kind that's 3% of the traffic. For one in 1,000 it would take about 3,000, so put the rare kinds in by hand.",
+    "made": "9f5aa17ba10c0a29"
+  },
+  {
+    "id": "8.2",
+    "chapter": "8. A prompt is a specification",
+    "title": "Two lines fit, and the wrong one wins",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/08_a_prompt_is_a_specification/2_two_lines_fit_and_the_wrong_one_wins.py",
+    "solution": "solutions/08_a_prompt_is_a_specification/2_two_lines_fit_and_the_wrong_one_wins.py",
+    "hint": "Which rule beats all of the others? That one goes first. Then ask the same question about the rules that are left. The way out goes last, because it always fits.",
+    "done": "The words of a rule are half of it, and its place in the list is the other half. And there's always a last line for what you didn't think of.",
+    "made": "dcd49f4ce8b73dcf"
+  },
+  {
+    "id": "8.3",
+    "chapter": "8. A prompt is a specification",
+    "title": "Fill the gaps, or refuse",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/08_a_prompt_is_a_specification/3_fill_the_gaps_or_refuse.py",
+    "solution": "solutions/08_a_prompt_is_a_specification/3_fill_the_gaps_or_refuse.py",
+    "hint": "First collect the names of the gaps. Then make a list of those without a value, and compare with `None` and `\"\"`, because `if not value` would also throw out `0`. Fill everything in with one single `template.format(...)`, so that nothing is looked at twice.",
+    "done": "A gap that can't be filled is now an error with a name, and not a guess. The two template tools in this chapter each leave at least one of these checks to you.",
+    "made": "f4eba1292c75c5d1"
+  },
+  {
+    "id": "8.4",
+    "chapter": "8. A prompt is a specification",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/08_a_prompt_is_a_specification/4_fix_the_pull_request.py",
+    "solution": "solutions/08_a_prompt_is_a_specification/4_fix_the_pull_request.py",
+    "hint": "Start with the prompt: put the cancelled flight first, and a line for anything else last. Then `quoted` goes around the message and `render` takes the place of `.format`. Then turn the `if` round: a person gets it unless `said == due(booking)`. The log and the cases come last.",
+    "done": "The model can now be wrong, and it costs a few minutes of a person's time. And if the rules turn out to be wrong again, you can say which passengers were affected.",
+    "made": "403fc5ab29d6b887"
+  },
+  {
+    "id": "8.5",
+    "chapter": "8. A prompt is a specification",
+    "title": "Can it go out?",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/08_a_prompt_is_a_specification/5_can_it_go_out.py",
+    "solution": "solutions/08_a_prompt_is_a_specification/5_can_it_go_out.py",
+    "hint": "Split the cases in two first: those whose message is in a prompt, and the rest. Then go through the rest once, ask twice for each, and keep both results. For `lazy`, count how often each right answer turns up. The most common one is what the lazy program would always say.",
+    "done": "The team's old report was one number. This one has the list of what broke, both kinds of answer side by side, and the score of a program that can't read.",
+    "made": "94b7f8d3b6e81dd9"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",
