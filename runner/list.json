@@ -2616,6 +2616,66 @@
     "made": "dffaf8e9e9769d4b"
   },
   {
+    "id": "44.1",
+    "chapter": "44. Test the backup before you need it",
+    "title": "When does the second copy go out?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/44_test_the_backup_before_you_need_it/1_when_does_the_second_copy_go_out.py",
+    "solution": "solutions/44_test_the_backup_before_you_need_it/1_when_does_the_second_copy_go_out.py",
+    "hint": "Two of the 40 calls are really slow, and one is only a bit slow. Which of the three do you want to pay for twice?",
+    "done": "Wait until a call is slower than 95 in 100 usually are. A bit earlier, and you pay for calls that were about to answer. Much later, and the slow ones gain nothing.",
+    "made": "3d9341e5436c9aa2"
+  },
+  {
+    "id": "44.2",
+    "chapter": "44. Test the backup before you need it",
+    "title": "One team's mistake, five teams cut off",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/44_test_the_backup_before_you_need_it/2_one_teams_mistake_five_teams_cut_off.py",
+    "solution": "solutions/44_test_the_backup_before_you_need_it/2_one_teams_mistake_five_teams_cut_off.py",
+    "hint": "Ask which kind of error it is before you count anything. Both new kinds have to return before the last four lines.",
+    "done": "Only count what says something about the provider. \"Your request is wrong\" is proof that it's well, and \"you've had enough\" is about you.",
+    "made": "0582fb4d2fbec5b3"
+  },
+  {
+    "id": "44.3",
+    "chapter": "44. Test the backup before you need it",
+    "title": "The switch with three states",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/44_test_the_backup_before_you_need_it/3_the_switch_with_three_states.py",
+    "solution": "solutions/44_test_the_backup_before_you_need_it/3_the_switch_with_three_states.py",
+    "hint": "You need two things besides the state: how many failures in a row, and until when. For the new part, let `until` do two jobs. When one goes to look, set it to 30 seconds from now.",
+    "done": "Three states and one number that says \"not before\". The look is a lease: whoever goes has 30 seconds, and if it never comes back, the next one goes.",
+    "made": "c516d0d6b531307f"
+  },
+  {
+    "id": "44.4",
+    "chapter": "44. Test the backup before you need it",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/44_test_the_backup_before_you_need_it/4_fix_the_pull_request.py",
+    "solution": "solutions/44_test_the_backup_before_you_need_it/4_fix_the_pull_request.py",
+    "hint": "Go through `ROUTES[job]` in a loop. For each route: has it passed, does the breaker allow it, then ask. After that there are three ways out, and each of them reports to the breaker first.",
+    "done": "The gateway is a few lines longer, and it now falls back to something that was tested. When there's nothing like that, it says so, and the team decides whether the job can wait.",
+    "made": "e9ab25be7a6f5008"
+  },
+  {
+    "id": "44.5",
+    "chapter": "44. Test the backup before you need it",
+    "title": "The number that looked fine",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/44_test_the_backup_before_you_need_it/5_the_number_that_looked_fine.py",
+    "solution": "solutions/44_test_the_backup_before_you_need_it/5_the_number_that_looked_fine.py",
+    "hint": "Keep a dict with a list for each route. When a list has 100 decisions in it, count, put an empty list in its place, and answer.",
+    "done": "All together it was 19 in 100, and that looked fine. Split by who answered, it's 20 and 2, and the 2 had been there since the day the hedge was turned on.",
+    "made": "5eb8ab39f6117c88"
+  },
+  {
     "id": "48.1",
     "chapter": "48. Grade the grader",
     "title": "A pile that a rubber stamp can't pass",

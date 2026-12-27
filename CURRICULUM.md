@@ -466,15 +466,15 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **In the wild:** OpenTelemetry, with its conventions for model calls. LangSmith, Langfuse and others draw the tree for you, and leave the outcome to you.
 - **Paper:** *The Tail at Scale* (Dean and Barroso, 2013): ask 100 machines that are each slow once in a hundred, and 63% of requests are slow. *(Proposed: not in either plan.)*
 
-### 44. The model gateway
-*Routing, fallback, hedging, and time to first token.*
-- **Opener:** Your provider has a bad hour. The fallback to a second one works first time, and every answer comes back wrong, because the prompt was tuned for the first model.
-- **Primitive:** One shape for every provider. Route by job, price and health. Fall back, hedge, and a circuit breaker that stops you calling a provider that's down. One section on what goes on behind it: batching, the KV cache, quantization.
-- **Sum:** One provider with 99.5% uptime is down 3.6 hours a month. Two of them, if they fail independently: 1 minute.
-- **Exercises:** 1. Change when the second call goes out, weighing the wait against the bill. 2. Find the bug: the fallback runs with a prompt written for the other model. 3. Build a circuit breaker with three states.
-- **Out loud:** Design a gateway for five teams and three providers. What breaks when you switch model in the middle of a conversation?
-- **In the wild:** LiteLLM, OpenRouter, Bedrock and the cloud providers' gateways. A switch of model means an empty cache.
-- **Paper:** *PagedAttention / vLLM* (Kwon et al., 2023): memory for the KV cache, wasted in gaps, is what limits how many you can serve.
+### 44. Test the backup before you need it
+*The model gateway: routing, fallback, circuit breakers and hedging.*
+- **Opener:** A shop's model provider has a bad hour. The gateway moves all 3,000 refund requests to a second provider, and not one fails. By evening, 540 refunds have been paid that a person should have looked at first.
+- **Primitive:** The model gateway, built one failure at a time: one shape for every provider, a fallback, a circuit breaker with a half-open state, and a hedge. All of them only ask whether an answer came. So fall back to a route (model, prompt version and settings, tested together for one job), or to the same model run by others, or wait. A count of decisions for each route. One section on what goes on behind it: continuous batching, the KV cache, quantization.
+- **Sum:** The first model sends 20% of 3,000 refund requests an hour to a person, and the backup sends 2%. A bad hour on the backup lets 540 through that a person should have seen. Hedge 5% of the calls to it, and that's 27 in every ordinary hour, or 8,100 in a month of ten-hour days.
+- **Exercises:** 1. Choose when the second copy goes out. 2. Find the bug: one team's bad requests switch the provider off for all. 3. Fill in the circuit breaker, with a look that can get lost. 4. Fix the pull request from the review. 5. Build the count for each route, and the report that splits them.
+- **Out loud:** Five product teams use three model providers, and customer chat must never wait because of a batch job. Design the gateway. Your backup's answers: how do you know that they're any good?
+- **In the wild:** LiteLLM's cooldowns and fallbacks, OpenRouter's choice of provider, Portkey, Bedrock's cross-region inference, hedging in gRPC. Limits on how fast your traffic may grow. A switch of model means an empty cache, and thinking that may get dropped.
+- **Paper:** *PagedAttention / vLLM* (Kwon et al., 2023): gaps in the memory for the KV cache limit how many requests fit at once.
 
 ### 45. Ship it, and take it back
 *Containers, releases, rollbacks and tenants.*
