@@ -149,7 +149,7 @@
 37|worker versioning|Marking workers with the version of the code that they run, so that a job which started on the old code finishes on the old code.|Worker Versioning,worker versioning
 37|patching|Keeping both the old and the new way in the code, and noting in each job's history which one it took. Jobs that were running before the change still replay correctly.|patching
 37|continue-as-new|Ending a workflow and starting it again at once, with an empty history and only what it needs to go on. It keeps a job that runs for months from outgrowing its limit.|continue-as-new
-38|activity boundary|Where you cut the work into activities. What's inside one is done again as a whole after a crash, so a cut in the wrong place means paying twice.|activity boundary,activity boundaries
+38|activity boundary|The line around the work that goes into one activity. If it crashes with nothing saved inside, all of that work is done again. Choosing where the line goes saves you from paying twice, and from a history that grows too big.|activity boundary,activity boundaries
 38|hybrid runtime|Two tools, one inside the other: a durable engine looks after the days, and a light agent loop does the minutes.|hybrid runtime
 39|lease|Holding something for a limited time. It makes sure that a job isn't stuck for ever when its worker dies: the time runs out, and another worker can take it.|lease,leases
 39|fencing token|A number that goes up by one each time a job is lent out. It makes sure that a worker that comes back late can't save over newer work, because the number it has is an old one.|fencing token,fencing tokens

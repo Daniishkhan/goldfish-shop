@@ -391,14 +391,14 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Out loud:** A job has been running for six weeks, and you need to ship a fix: how? When do you continue as new?
 - **In the wild:** Temporal now recommends Worker Versioning first, with each run pinned to the build it began on, and patching for the runs that outlive a build.
 
-### 38. Checkpoints or replay?
-*Your engine beside Temporal, and the hybrid of the two.*
-- **Opener:** One team put its whole agent inside a single activity, and lost 39 steps to a crash. Another made every token an event, and hit the history limit. Both had picked the right tool.
-- **Primitive:** The two schools in one table. Then a durable engine on the outside, for days and approvals, with a light loop or graph on the inside, for minutes.
-- **Sum:** A 40-step agent inside one activity: a crash at step 40 throws away 39 finished steps. Make each step its own activity, and you lose one at most, for about 320 events.
-- **Exercises:** 1. Change how much goes into one activity, and compare what a crash costs with the size of the history. 2. Fill in the table: checkpoint or replay, for eight jobs. 3. Run your chapter 13 loop inside a real Temporal activity, and kill the worker.
-- **Out loud:** LangGraph or Temporal? Where do you put the line between the engine and the agent?
-- **In the wild:** Temporal has a LangGraph plugin, where each node runs in an activity or in the workflow, and Temporal takes over the durability from the checkpointer.
+### 38. Never pay from a checkpoint
+*Checkpoints or an event history, your engine beside the real ones, and both together.*
+- **Opener:** An agent works out refunds for a wholesaler, a manager approves them, and the bank pays. A manager approves $1,850 on Tuesday, and on Wednesday the customer gets $8,140. The history says approved, the checkpoint says $8,140, and both are correct. It happens 110 times a month.
+- **Primitive:** A small engine with the whole agent in one activity, then each step an activity, then pointers, then notes saved under their step's number: a durable engine on the outside, and an agent with checkpoints on the inside. The hole: a try that ran out of time is still working, and the approval holds a pointer. Decisions go into the history by value, and the first save of a step stays. Then one layer that tries again, old jobs that meet new code, and the two schools in one table.
+- **Sum:** An agent's conversation grows by 20 KB a step, and each step is an activity that's given all of it. After 40 steps the event history is 17 MB. At step 71 it passes 50 MB, where Temporal stops the job, with only about 570 of the 51,200 events that it allows.
+- **Exercises:** 1. Choose how much goes into one activity, between a crash that costs too much and a history that's too big. 2. Find the bug: a step is paid for twice, and the second note replaces the first. 3. Fill in the check that stops an old checkpoint in new code. 4. Fix the pull request from the review. 5. Build the audit that compares what was approved with what the bank paid.
+- **Out loud:** An agent settles 500 claims a day, a manager approves, and then we pay: how do you build it so that nothing gets lost? Isn't that too much for 500 claims a day?
+- **In the wild:** LangGraph 1.3.6 skips a step that no longer exists, and the job ends without an error, though its docs say that the run fails. Temporal's replay goes on under the new name, and stops if a step that's already done doesn't fit. DBOS and AWS Lambda call their records checkpoints, and replay them. Temporal's LangGraph plugin is now a package of its own, `temporalio-langgraph`, and gives each node's activity the whole state. Its External Storage (in public preview) keeps big values out of the history.
 
 ## Part 6. Many jobs at once
 

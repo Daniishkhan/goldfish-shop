@@ -2196,6 +2196,66 @@
     "made": "336c746962a3a83b"
   },
   {
+    "id": "38.1",
+    "chapter": "38. Never pay from a checkpoint",
+    "title": "How much goes into one activity?",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/38_never_pay_from_a_checkpoint/1_how_much_goes_into_one_activity.py",
+    "solution": "solutions/38_never_pay_from_a_checkpoint/1_how_much_goes_into_one_activity.py",
+    "hint": "Try 10, and then 30. One of the two limits is broken each time, so the answer is in between.",
+    "done": "Without a checkpoint inside, you can only trade one cost for the other, and the numbers that fit both are few. With one inside, a crash costs one step however long the activity is.",
+    "made": "d97e851f85332db6"
+  },
+  {
+    "id": "38.2",
+    "chapter": "38. Never pay from a checkpoint",
+    "title": "The step that was paid for twice",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/38_never_pay_from_a_checkpoint/2_the_step_that_was_paid_for_twice.py",
+    "solution": "solutions/38_never_pay_from_a_checkpoint/2_the_step_that_was_paid_for_twice.py",
+    "hint": "Look before you ask the model, and compare with `None`, because an empty note is also a note. For the second part, `ON CONFLICT DO NOTHING` leaves the first row alone. Then read the row back, and return what it says.",
+    "done": "Now any number of tries can work on one claim. They pay twice for a step that they do at the same moment, and they all go on from the same note.",
+    "made": "c7d034c922dd25d0"
+  },
+  {
+    "id": "38.3",
+    "chapter": "38. Never pay from a checkpoint",
+    "title": "The job that ended without paying",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/38_never_pay_from_a_checkpoint/3_the_job_that_ended_without_paying.py",
+    "solution": "solutions/38_never_pay_from_a_checkpoint/3_the_job_that_ended_without_paying.py",
+    "hint": "`row = [*saved[\"done\"], saved[\"next\"]]`. Walk along it and compare each name with the one in the same place in `plan`, which may be shorter. The finished job comes before all that.",
+    "done": "A checkpoint doesn't know which code made it, so you have to ask. A replay gets half of this check for free. Yours is a dozen lines, and it looks at the next step as well.",
+    "made": "4e14a6ca5796fbfa"
+  },
+  {
+    "id": "38.4",
+    "chapter": "38. Never pay from a checkpoint",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/38_never_pay_from_a_checkpoint/4_fix_the_pull_request.py",
+    "solution": "solutions/38_never_pay_from_a_checkpoint/4_fix_the_pull_request.py",
+    "hint": "Start with what `work_out` returns: the claim and the amount, and nothing else. Hand that same small value to `approve` and to `pay`, so that neither has to open the store. Then swap `append` for `keep`, use whatever it gives back, and take the inner loop out.",
+    "done": "The long loop stayed in one activity, and that was never the fault. What changed is which record each fact is read from: the amount from the history, the work from the store.",
+    "made": "0b4221235b0fe676"
+  },
+  {
+    "id": "38.5",
+    "chapter": "38. Never pay from a checkpoint",
+    "title": "The payments that were never approved",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/38_never_pay_from_a_checkpoint/5_the_payments_that_were_never_approved.py",
+    "solution": "solutions/38_never_pay_from_a_checkpoint/5_the_payments_that_were_never_approved.py",
+    "hint": "First gather the bank's payments by claim. Then go through every claim that's in either record, find its last `approve` event, and ask the four questions in the order of the list.",
+    "done": "\"Every payment has an approval\" is a sentence about one record. This one compares two that were written by different systems, and that's what an auditor means.",
+    "made": "2b7118854bae148c"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",
