@@ -1,0 +1,368 @@
+@ number 5m | Room for the answer too
+Here are four questions, with the tokens that the slow model spent on thinking and then on the answer. The limit is 1,600, so two of them are cut off, and one of those never got as far as a first word.
+
+Set `LIMIT` so that all four answers arrive whole, and so that no question can ever take more than 60 seconds.
+```
+-|LIMIT = 1_600  # <- change this number
++|LIMIT = 4_500  # <- change this number
+
+SPEED = 80  # tokens a second
+
+questions = {
+    "Where do I send the form?": (60, 150),
+    "Is my bike insured at the station?": (900, 260),
+    "A pipe burst while we were away": (1_450, 310),
+    "Two policies, one accident": (3_750, 380),
+}
+
+for question, (thinking, answer) in questions.items():
+    written = min(answer, max(0, LIMIT - thinking))
+    print(f"{question} {written} of {answer} tokens arrive")
+//////
+whole = [question for question, (thinking, answer) in questions.items() if thinking + answer <= LIMIT]
+check("answers that arrive whole", len(whole), 4)
+check("the longest that a question can take is 60 seconds or less", LIMIT / SPEED <= 60, True)
+```
+hint: The limit is on thinking and answer together. Which question needs the most, when you add the two? And how many tokens are 60 seconds?
+done: Thinking and answer share one limit, and the thinking goes first. If you leave room for the thinking alone, it's the end of the answer that goes missing.
+@ bug 10m | The report that's cheaper than the bill
+Finance has a bill that's five times what your report says. The report uses this function. `calls` has every call that was made for one question, in order: two tries that were cut off, say, and then one that worked.
+
+Make `cost` return what the question really cost, in millionths of a dollar. The prices are in dollars for a million tokens, so a token at a price of 2 costs 2 millionths.
+```
+PRICES = {"small": (0.2, 1), "big": (2, 10)}  # in, out
+
+
+def cost(calls):
+-|    price_in, price_out = PRICES[calls[0]["model"]]
+-|    last = calls[-1]
+-|    return (last["input"] * price_in
+-|            + last["visible"] * price_out)
++|    total = 0
++|    for call in calls:
++|        price_in, price_out = PRICES[call["model"]]
++|        out = call["thinking"] + call["visible"]
++|        total += call["input"] * price_in + out * price_out
++|    return total
+//////
+def call(model, input, thinking, visible):
+    return {"model": model, "input": input, "thinking": thinking, "visible": visible}
+
+
+easy = [call("small", 6_000, 0, 200)]
+hard = [call("big", 6_000, 1_500, 200)]
+cut = [call("big", 6_000, 1_600, 0), call("big", 6_100, 1_600, 0), call("small", 5_000, 0, 180)]
+check("an easy question on the small model", round(cost(easy)), 1_400)
+check("a hard one on the big model", round(cost(hard)), 29_000)
+check("two tries that were cut off, and then the small model", round(cost(cut)), 57_380)
+check("the small model first, and then the big one", round(cost(easy + hard)), 30_400)
+```
+hint: There are three faults. Which tokens are on the bill and not on the screen? Which calls are left out? And did every call go to the same model?
+done: You pay for every try, for every token in it, and at the price of the model that wrote it. The tries that failed are often the largest part.
+@ fill 15m | Two points for whom?
+`rows` has one entry for each question in the eval: its kind, whether the answer was right without thinking, and whether it was right with it. For example `("cover", False, True)`.
+
+Write `compare(rows)`. It returns a dict with one entry for each kind, and each entry is a tuple `(fixed, broke, verdict)`:
+
+- `fixed`: how many were wrong without thinking and right with it
+- `broke`: how many were right without it and wrong with it
+- `verdict`: `"helps"` if it fixed more than it broke, `"hurts"` if it broke more, and `"can't tell"` if a split like that comes up by luck 5% of the time or more
+
+`luck` is the function from the chapter.
+```
+from math import comb
+
+
+def luck(fixed, broke):
+    """How often a fair coin gives a split this uneven."""
+    n, most = fixed + broke, max(fixed, broke)
+    tail = sum(comb(n, k) for k in range(most, n + 1)) / 2**n
+    return min(1.0, 2 * tail)
+
+
+def compare(rows):
+-|    return {}  # <- write this part
++|    found = {}
++|    for kind in {row[0] for row in rows}:
++|        pairs = [row[1:] for row in rows if row[0] == kind]
++|        fixed = pairs.count((False, True))
++|        broke = pairs.count((True, False))
++|        if luck(fixed, broke) >= 0.05:
++|            verdict = "can't tell"
++|        else:
++|            verdict = "helps" if fixed > broke else "hurts"
++|        found[kind] = (fixed, broke, verdict)
++|    return found
+//////
+def some(kind, both, fixed, broke, neither):
+    return [(kind, True, True)] * both + [(kind, False, True)] * fixed + [(kind, True, False)] * broke + [(kind, False, False)] * neither
+
+
+rows = some("cover", 52, 28, 8, 12) + some("hours", 400, 7, 8, 9) + some("forms", 300, 2, 14, 5)
+rows += some("claims", 40, 5, 0, 3) + some("payments", 90, 0, 0, 2) + some("complaints", 30, 6, 0, 4)
+rows = rows[::7] + [row for i, row in enumerate(rows) if i % 7]
+got = compare(rows)
+check("which kinds are in it", sorted(got), ["claims", "complaints", "cover", "forms", "hours", "payments"])
+check("questions about cover", got["cover"], (28, 8, "helps"))
+check("the opening hours", got["hours"], (7, 8, "can't tell"))
+check("forms: thinking made them worse", got["forms"], (2, 14, "hurts"))
+check("five fixed and none broken can still be luck", got["claims"], (5, 0, "can't tell"))
+check("six and none is a little too many for that", got["complaints"], (6, 0, "helps"))
+check("payments: it changed nothing", got["payments"], (0, 0, "can't tell"))
+```
+hint: Go through one kind at a time. The questions that both got right, or both got wrong, tell you nothing about the difference, so they aren't counted. Ask about luck first, and only then which way it went.
+done: A total can go up because of one kind while another gets worse. Five fixed and none broken looks like proof, and a coin does it once in 16 times.
+@ bug 30m | Fix the pull request
+This is the function from "Read this code". Put it right, so that the checks below pass.
+
+You have these to work with:
+
+- `models.kind_of(question)` lets the small model name the kind, in one word. It raises an error when the router is down.
+- `models.ask(lane, question, effort, limit)` returns a reply with `text`, `stop_reason` and `tokens`. The `tokens` are all that you pay for, with the thinking. The fast lane doesn't think, so its effort is `"none"`, and a limit of 1,000 is plenty.
+- `wrong_lane(text)` says whether an answer decides something that the fast lane may not decide.
+- `A_PERSON` is what the customer sees when a person takes over.
+
+What's wanted:
+
+- Only the kinds in `FAST` go to the fast lane. Everything else goes to the slow one, and so does every question when the router is down.
+- A whole answer has the stop reason `end_turn`. Never send one that has any other.
+- If the fast lane's answer isn't whole, or is one for `wrong_lane`, the slow lane starts on the question.
+- The slow lane gets 4,800 tokens for a question, for all its tries together. It first tries `medium`, with 3,200 at most, and then `low` with what's left. After that it's a person.
+- For each question that a model saw, the log gets one entry. Its `lane` is who answered in the end: `"fast"`, `"slow"` or `"person"`. Its `tokens` are those of every try, in both lanes.
+```
+BUTTONS = {
+    "When are you open?": "From 9 to 5, Monday to Friday.",
+}
++|FAST = {"hours", "forms", "payments"}
+-|LIMIT = 1_600  # tokens, so 20 seconds at most
+
+
+def answer(question, models, log):
+    if question in BUTTONS:
+        return BUTTONS[question]
+-|    lane = "slow" if len(question) > 120 else "fast"
+-|    for attempt in range(3):
+-|        reply = models.ask(lane, question, "high", LIMIT)
+-|        if reply.text:
+-|            break
+-|    if not reply.text:
+-|        reply = models.ask("fast", question, "none", LIMIT)
+-|    log.append({"lane": lane,
+-|                "tokens": len(reply.text) // 4})
+-|    return reply.text
++|    try:
++|        easy = models.kind_of(question) in FAST
++|        lane = "fast" if easy else "slow"
++|    except Exception:
++|        lane = "slow"
++|    text, paid = A_PERSON, 0
++|    if lane == "fast":
++|        reply = models.ask("fast", question, "none", 1_000)
++|        paid += reply.tokens
++|        text = reply.text
++|        if reply.stop_reason != "end_turn" or wrong_lane(text):
++|            lane = "slow"
++|    if lane == "slow":
++|        lane, text, left = "person", A_PERSON, 4_800
++|        for effort, most in (("medium", 3_200), ("low", 4_800)):
++|            reply = models.ask("slow", question, effort,
++|                               min(most, left))
++|            left -= reply.tokens
++|            paid += reply.tokens
++|            if reply.stop_reason == "end_turn":
++|                lane, text = "slow", reply.text
++|                break
++|    log.append({"lane": lane, "tokens": paid})
++|    return text
+//////
+from collections import namedtuple
+
+Reply = namedtuple("Reply", "text stop_reason tokens")
+A_PERSON = "This one needs a person. We'll write to you today."
+
+
+def wrong_lane(text):
+    """Does it decide about cover? Then it's not for the fast lane."""
+    words = ("covered", "not cover", "we'll pay", "we won't pay", "excluded")
+    return any(w in text.lower() for w in words)
+
+
+# ---- Two models and a router that follow a script ----
+class Models:
+    def __init__(self, kind="cover", needs=1_000, fast="Send it to the address on page 1.", fast_stop="end_turn", slow="Yes, you're covered, unless he is over 25.", stops=(), down=False):
+        self.kind, self.needs, self.fast, self.fast_stop = kind, needs, fast, fast_stop
+        self.slow, self.stops, self.down, self.calls = slow, list(stops), down, []
+
+    def kind_of(self, question):
+        if self.down:
+            raise ConnectionError("the router is down")
+        return self.kind
+
+    def ask(self, lane, question, effort, limit):
+        if lane == "fast":
+            reply = Reply(self.fast, self.fast_stop, 90)
+        elif self.stops:
+            reply = Reply("", self.stops.pop(0), 700)
+        else:
+            thinking = int(self.needs * {"none": 0, "low": 1 / 8, "medium": 3 / 8, "high": 1, "xhigh": 2, "max": 3}[effort])
+            room = max(0, min(limit, 128_000) - thinking)
+            whole = room >= 200
+            reply = Reply(self.slow if whole else self.slow[: len(self.slow) * room // 200], "end_turn" if whole else "max_tokens", min(limit, thinking + 200))
+        self.calls.append((lane, effort, reply.tokens))
+        return reply
+
+    def paid(self, lane):
+        return sum(tokens for where, _, tokens in self.calls if where == lane)
+
+
+def ask(question, **about):
+    models, log = Models(**about), []
+    try:
+        return answer(question, models, log), models, log
+    except ConnectionError as error:
+        return "", models, [{"lane": f"your function stopped: {error}"}]
+
+
+WHOLE = "Yes, you're covered, unless he is over 25."
+SPAIN = "Is my son covered in Spain?"
+STORY = "I've been with you for eleven years and never claimed, and I rang twice today and waited twenty minutes each time. All I want to know is where the form goes."
+
+said, models, log = ask("When are you open?")
+check("a button still answers by itself", (said, models.calls), ("From 9 to 5, Monday to Friday.", []))
+
+said, models, log = ask(STORY, kind="forms")
+check("a long, easy question: the slow model is asked", models.paid("slow") > 0, False)
+check("and the customer sees", said, "Send it to the address on page 1.")
+check("and the log has", log, [{"lane": "fast", "tokens": 90}])
+
+said, models, log = ask(SPAIN)
+check("a short, hard question: the customer sees", said, WHOLE)
+check("the fast model isn't asked", models.paid("fast"), 0)
+check("and the log has the thinking in it", log, [{"lane": "slow", "tokens": 575}])
+
+said, models, log = ask("Do you insure drones?", kind="other")
+check("a kind that isn't on the list goes to", log[0]["lane"], "slow")
+said, models, log = ask("Do you insure drones?", kind="forms", down=True)
+check("the router is down: the question goes to", log[0]["lane"], "slow")
+
+said, models, log = ask("Can I send the form for my son?", kind="forms", fast="Yes, and he's covered in Spain.")
+check("the fast lane decides about cover: the customer sees", said, WHOLE)
+check("and the log has both models' tokens", log, [{"lane": "slow", "tokens": 665}])
+said, models, log = ask("Where do I send the form?", kind="forms", fast="Send it to", fast_stop="max_tokens")
+check("half an answer from the fast lane: the customer sees", said, WHOLE)
+
+said, models, log = ask(SPAIN, needs=8_000)
+check("a question that needs 3,200 tokens at medium: tries", len(models.calls), 1)
+check("and the customer sees", said, WHOLE)
+
+said, models, log = ask(SPAIN, needs=8_300)  # cut off in the middle of the answer
+check("medium stops halfway through the answer: the customer sees", said, WHOLE)
+check("the second try used", [effort for _, effort, _ in models.calls], ["medium", "low"])
+
+said, models, log = ask(SPAIN, needs=11_000)
+check("a very hard one: low answers it", said, WHOLE)
+check("and the log has both tries", log, [{"lane": "slow", "tokens": 3_200 + 1_575}])
+
+said, models, log = ask(SPAIN, needs=12_000)
+check("one that's too hard: the customer sees", said, A_PERSON)
+check("the small model isn't asked to guess", models.paid("fast"), 0)
+check("the slow lane used no more than 4,800 tokens", models.paid("slow") <= 4_800, True)
+check("and the log says", log, [{"lane": "person", "tokens": models.paid("slow")}])
+
+said, models, log = ask(SPAIN, stops=["refusal", "refusal"])
+check("the model refuses twice, which isn't an answer either: the customer sees", said, A_PERSON)
+
+said, models, log = ask("Where's the form?", kind="forms", fast="He's covered.", needs=12_000)
+check("both lanes fail: the customer sees", said, A_PERSON)
+check("and the log has every token", log, [{"lane": "person", "tokens": 90 + 4_800}])
+```
+hint: Do it in the customer's order. Find the lane, with `try` around the router. Ask the fast model and look at what it said. Then the slow lane: a loop over the two efforts, with a count of what's left. Start by assuming that a person will answer, and change that only when a whole answer arrives.
+done: The function got longer, and every new line is about something that used to go wrong without a sound. Now each question ends with a whole answer or a person, and the log says which.
+@ build 30m | Pick the setting for each kind
+You've run the eval with every setting, and now you have to choose. `results[kind][setting]` looks like this: `{"right": 172, "asked": 180, "seconds": [1.2, 0.9, …], "cents": 0.14}`. That's how many it got right, out of how many, how long each question took, and the average cost of one.
+
+`plan(results, most_seconds)` returns a dict with one setting for each kind. A setting is good enough if both of these are true:
+
+- Its share of right answers is at most 2 points below the best share that *any* setting got for that kind, fast or slow.
+- At least 95% of its questions took `most_seconds` or less.
+
+Take the cheapest one that's good enough. If there's none, the kind gets `None`, which means that you can't do it while the customer waits.
+
+`saved(chosen, one, results, a_day)` says which share of the money the plan saves, compared with using the setting `one` for everything. `a_day` is how many questions of each kind there are in a day. Leave kinds that got `None` out of both sides. Round to 2 places.
+```
+def plan(results, most_seconds):
+-|    return {}  # <- write this part
++|    chosen = {}
++|    for kind, settings in results.items():
++|        share = {name: r["right"] / r["asked"]
++|                 for name, r in settings.items()}
++|        best = max(share.values())
++|        good = []
++|        for name, r in settings.items():
++|            waits = r["seconds"]
++|            in_time = sum(s <= most_seconds for s in waits)
++|            quick = in_time >= 0.95 * len(waits)
++|            if quick and share[name] >= best - 0.02:
++|                good.append((r["cents"], name))
++|        chosen[kind] = min(good)[1] if good else None
++|    return chosen
+
+
+def saved(chosen, one, results, a_day):
+-|    return 0  # <- write this part
++|    ours = theirs = 0
++|    for kind, setting in chosen.items():
++|        if setting is not None:
++|            n, costs = a_day[kind], results[kind]
++|            ours += n * costs[setting]["cents"]
++|            theirs += n * costs[one]["cents"]
++|    return round(1 - ours / theirs, 2)
+//////
+def result(right, asked, cents, usual, slow=0, slow_ones=0, of=40):
+    return {"right": right, "asked": asked, "cents": cents, "seconds": [slow] * slow_ones + [usual] * (of - slow_ones)}
+
+
+results = {
+    "hours": {
+        "big, max": result(171, 180, 5.4, 52),
+        "big, medium": result(173, 180, 1.5, 3.5),
+        "small": result(172, 180, 0.14, 1.0),
+    },
+    "cover": {
+        "big, max": result(86, 100, 13.4, 150),
+        "big, medium": result(85, 100, 2.9, 18, slow=70, slow_ones=2),
+        "small": result(60, 100, 0.14, 1.0),
+    },
+    "complaints": {  # the big model at medium is good enough, and 3 in 40 take too long
+        "small": result(30, 60, 0.14, 1.0),
+        "big, medium": result(54, 60, 2.9, 20, slow=61, slow_ones=3),
+        "huge, low": result(53, 60, 3.4, 9),
+        "big, max": result(54, 60, 9.9, 140),
+    },
+    "two policies": {  # only the slowest one is any good
+        "small": result(20, 50, 0.14, 1.0),
+        "big, medium": result(38, 50, 3.1, 25),
+        "big, max": result(45, 50, 15.0, 170),
+    },
+}
+chosen = plan(results, 60)
+check("the opening hours", chosen.get("hours"), "small")
+check("cover: 1 in 20 takes 70 seconds, and that's allowed", chosen.get("cover"), "big, medium")
+check("complaints: 3 in 40 is too many", chosen.get("complaints"), "huge, low")
+check("two policies: the good one is too slow, and the quick ones aren't good", chosen.get("two policies", "missing"), None)
+check("with 200 seconds, two policies gets", plan(results, 200)["two policies"], "big, max")
+check("with 17 seconds, cover gets", plan(results, 17)["cover"], None)
+check("exactly on time is in time", plan({"a": {"x": result(9, 10, 1, 20)}}, 20), {"a": "x"})
+tight = {"a": {"cheap": result(90, 100, 1, 2), "dear": result(93, 100, 2, 2), "middle": result(275, 300, 1.5, 2)}}
+check("3 points below isn't good enough, and 1.3 points is", plan(tight, 5), {"a": "middle"})
+
+bigger = {"a": {"x": result(45, 50, 1, 2), "y": result(80, 100, 2, 2)}}
+check("45 of 50 is better than 80 of 100", plan(bigger, 5), {"a": "x"})
+
+a_day = {"hours": 30_000, "cover": 4_000, "complaints": 1_000, "two policies": 500}
+check("saved, against the big model at max", saved(chosen, "big, max", results, a_day), 0.91)
+check("saved, against the big model at medium", saved(chosen, "big, medium", results, a_day), 0.68)
+check("saved, if we change nothing", saved({"hours": "small", "cover": None}, "small", results, a_day), 0.0)
+```
+hint: Do one kind at a time. Work out its best share first, over all the settings, and only then ask which of them are quick enough. For `saved`, add up both bills over the same kinds, and divide once at the end.
+done: That's the chapter as one function. And "saved 91%" and "saved 68%" describe the same plan. The larger number compares it with a setting that no careful team would have kept.

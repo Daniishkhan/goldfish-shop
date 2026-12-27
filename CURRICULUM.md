@@ -123,15 +123,15 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 - **Out loud:** Walk me through one tool call from start to finish. A booking takes 40 seconds and your limit is 30: what does the model hear, and why isn't the call's id a good key?
 - **In the wild:** Tool use in every provider's API, with several calls at once. LangGraph's `ToolNode` runs them side by side. Repeating a call after a time limit was a reported bug in CrewAI, LangGraph and OpenAI's Agents SDK in late 2026.
 
-### 11. When to pay for thinking
-*Reasoning models: effort against latency, and routing.*
-- **Opener:** The team switches everything to a reasoning model, and the eval goes up two points. The chat widget now takes 50 seconds to say "Our opening hours are 9 to 5".
-- **Primitive:** A router that sends a job to a fast model or a slow one, and an effort setting with a limit on time and money.
-- **Sum:** 4,000 thinking tokens at 80 tokens a second is 50 seconds before the first word of the answer.
-- **Exercises:** 1. Change the effort until every answer arrives within 10 seconds. 2. Find the bug: easy jobs go to the slow model because the router looks at length. 3. Build `route(job)` with a budget, and count what it saves.
-- **Out loud:** When is a reasoning model worth it? How would you prompt one differently, and how would you show that it helped?
-- **In the wild:** Fixed thinking budgets are on their way out. The Claude API now has the model decide for each request, steered by an effort level; OpenAI has reasoning effort.
-- **Paper:** *DeepSeek-R1* (2025): reasoning learned by being rewarded for answers that check out.
+### 11. Pay for thinking where it changes the answer
+*Reasoning models, effort, a router, and the limit that cuts them off.*
+- **Opener:** An insurer moves its help chat to a reasoning model and turns the thinking up as far as it goes. The eval goes up two points, from 92% to 94%. The chat now takes 50 seconds to say "We're open from 9 to 5."
+- **Primitive:** An eval split by kind, to see where thinking helps. An effort setting, then a router whose list says which kinds may skip the thinking, with a check on the fast lane's answers. The hole: a token limit counts the thinking, so with a retry and a fallback it throws away the hardest questions and gives them to the weakest model. Turn down the effort and not the limit, and give the whole question one clock.
+- **Sum:** 4,000 thinking tokens at 80 tokens a second is 50 seconds before the first word of the answer. Limit each call to 20 seconds and try three times, and the customer waits 60 seconds, you pay for 4,800 tokens, and there's no answer.
+- **Exercises:** 1. Set a limit that leaves room for the answer as well as the thinking. 2. Find three faults in a report that's cheaper than the bill. 3. Fill in a comparison that says, for each kind of question, whether thinking helps. 4. Fix the two lanes from the pull request. 5. Build `plan(results, most_seconds)`, which picks the cheapest good setting for each kind, and count what it saves.
+- **Out loud:** Our help chat is slow and expensive, and only some questions need careful reasoning: what would you do? Why does a token limit hurt the hardest questions most?
+- **In the wild:** Fixed thinking budgets are on their way out. Claude and OpenAI take an effort level, and Gemini a thinking level. LiteLLM has a router that scores questions with rules, and Amazon Bedrock has one for some model families.
+- **Paper:** *DeepSeek-R1* (2025): a model learns to reason if it's rewarded for answers that check out.
 
 ### 12. Where the money goes
 *Tokens, batches and a first look at caching.*
@@ -672,7 +672,7 @@ It's a plan like the rest. When a chapter turns out to need another word, or not
 | 8 | system prompt, prompt template, few-shot example, prompt version, ablation |
 | 9 | structured output, constrained decoding, repair loop |
 | 10 | tool, tool schema, tool result |
-| 11 | reasoning token, reasoning effort, router |
+| 11 | reasoning model, reasoning token, reasoning effort, router |
 | 12 | microdollar, batch API, prompt cache |
 | 13 | agent loop, step budget, cycle detection |
 | 14 | verifier, verification loop, dry run |

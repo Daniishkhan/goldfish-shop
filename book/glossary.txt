@@ -52,6 +52,7 @@
 10|tool|A function that you describe to the model. The model can ask for it, but only your code can run it, so your code has the last word on what really happens.|tool,tools
 10|tool schema|The description of a tool that the model gets: its name, what it's for, and which inputs it takes. It's all the model knows about it.|tool schema,tool schemas
 10|tool result|What your code sends back after running a tool, marked with the ID of the request that it answers. Without the ID, the model couldn't tell two results apart.|tool result,tool results
+11|reasoning model|A model that has been trained to work a problem out, in writing, before it answers. It gets more of the hard questions right, and you wait and pay for the working out.|reasoning model,reasoning models
 11|reasoning token|A token that a model writes while it's working something out, before it answers. You may not see it, but you pay for it, and you wait for it.|reasoning token,reasoning tokens
 11|reasoning effort|A setting for how much a model should work something out before it answers. Turn it down for easy work, so that you don't pay and wait for thinking that you didn't need.|reasoning effort
 11|router|Code, or a small model, that looks at each job first and decides which model should do it. It keeps easy jobs away from the expensive one.|router,routers

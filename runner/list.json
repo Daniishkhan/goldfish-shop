@@ -600,6 +600,66 @@
     "made": "eb3eea5982494f73"
   },
   {
+    "id": "11.1",
+    "chapter": "11. Pay for thinking where it changes the answer",
+    "title": "Room for the answer too",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/11_pay_for_thinking_where_it_changes_the_answer/1_room_for_the_answer_too.py",
+    "solution": "solutions/11_pay_for_thinking_where_it_changes_the_answer/1_room_for_the_answer_too.py",
+    "hint": "The limit is on thinking and answer together. Which question needs the most, when you add the two? And how many tokens are 60 seconds?",
+    "done": "Thinking and answer share one limit, and the thinking goes first. If you leave room for the thinking alone, it's the end of the answer that goes missing.",
+    "made": "eab8b6230671cc09"
+  },
+  {
+    "id": "11.2",
+    "chapter": "11. Pay for thinking where it changes the answer",
+    "title": "The report that's cheaper than the bill",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/11_pay_for_thinking_where_it_changes_the_answer/2_the_report_thats_cheaper_than_the_bill.py",
+    "solution": "solutions/11_pay_for_thinking_where_it_changes_the_answer/2_the_report_thats_cheaper_than_the_bill.py",
+    "hint": "There are three faults. Which tokens are on the bill and not on the screen? Which calls are left out? And did every call go to the same model?",
+    "done": "You pay for every try, for every token in it, and at the price of the model that wrote it. The tries that failed are often the largest part.",
+    "made": "685c5e8487b380ea"
+  },
+  {
+    "id": "11.3",
+    "chapter": "11. Pay for thinking where it changes the answer",
+    "title": "Two points for whom?",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/11_pay_for_thinking_where_it_changes_the_answer/3_two_points_for_whom.py",
+    "solution": "solutions/11_pay_for_thinking_where_it_changes_the_answer/3_two_points_for_whom.py",
+    "hint": "Go through one kind at a time. The questions that both got right, or both got wrong, tell you nothing about the difference, so they aren't counted. Ask about luck first, and only then which way it went.",
+    "done": "A total can go up because of one kind while another gets worse. Five fixed and none broken looks like proof, and a coin does it once in 16 times.",
+    "made": "40a34fa2d6099d25"
+  },
+  {
+    "id": "11.4",
+    "chapter": "11. Pay for thinking where it changes the answer",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/11_pay_for_thinking_where_it_changes_the_answer/4_fix_the_pull_request.py",
+    "solution": "solutions/11_pay_for_thinking_where_it_changes_the_answer/4_fix_the_pull_request.py",
+    "hint": "Do it in the customer's order. Find the lane, with `try` around the router. Ask the fast model and look at what it said. Then the slow lane: a loop over the two efforts, with a count of what's left. Start by assuming that a person will answer, and change that only when a whole answer arrives.",
+    "done": "The function got longer, and every new line is about something that used to go wrong without a sound. Now each question ends with a whole answer or a person, and the log says which.",
+    "made": "09a9fc7489831c3c"
+  },
+  {
+    "id": "11.5",
+    "chapter": "11. Pay for thinking where it changes the answer",
+    "title": "Pick the setting for each kind",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/11_pay_for_thinking_where_it_changes_the_answer/5_pick_the_setting_for_each_kind.py",
+    "solution": "solutions/11_pay_for_thinking_where_it_changes_the_answer/5_pick_the_setting_for_each_kind.py",
+    "hint": "Do one kind at a time. Work out its best share first, over all the settings, and only then ask which of them are quick enough. For `saved`, add up both bills over the same kinds, and divide once at the end.",
+    "done": "That's the chapter as one function. And \"saved 91%\" and \"saved 68%\" describe the same plan. The larger number compares it with a setting that no careful team would have kept.",
+    "made": "f518306ddede8736"
+  },
+  {
     "id": "39.1",
     "chapter": "39. Lend the job, don't give it away",
     "title": "How long a silence?",
