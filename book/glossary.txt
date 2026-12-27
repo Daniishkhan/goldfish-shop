@@ -195,8 +195,8 @@
 48|false pass|A wrong answer that the judge passed. It reaches the customer, and nothing warns you. You only find these if people read some of what was passed.|false pass,false passes
 48|Cohen's kappa|How often two markers agree, after taking away what luck alone would give them. 0 is no better than luck, and 1 is every time. It keeps you from being impressed by a judge that says yes to everything.|Cohen's kappa,kappa
 48|faithfulness|Whether an answer says what its source says. Also called groundedness. It catches an answer that the model made up, and it misses one that's true to the wrong page.|faithfulness,Faithfulness,groundedness
-49|trajectory|Everything that an agent did on the way to its result, step by step.|trajectory,trajectories
-49|outcome grading|Marking what's different in the world afterwards, like whether the refund is really there, and not what the agent says or which way it went.|outcome grading
+49|trajectory|The list of everything that an agent did on the way to its result, step by step. It shows you what the result can't, such as a look at another customer's data.|trajectory,trajectories
+49|outcome grading|Marking what's different in the world afterwards, like whether the refund is really there, and not what the agent says or which way it went. An agent that finds a new route to the right result isn't failed for it.|outcome grading
 49|component eval|A test of one part by itself, such as the search. When the whole system gets something wrong, it tells you which part to fix.|component eval,component evals
 50|error analysis|Reading a lot of failed runs, writing down what went wrong first in each, and counting. It keeps you from spending a month on a problem that hardly ever happens.|error analysis
 50|failure mode|One particular way of going wrong, with a name, such as "found the right page and ignored it". Once it has a name, you can count it.|failure mode,failure modes

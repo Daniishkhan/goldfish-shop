@@ -517,12 +517,13 @@ The voice is in [STYLE.md](STYLE.md). The order of writing is in [PLAN.md](PLAN.
 
 ### 49. Outcome before path
 *Judging retrieval and agents.*
-- **Opener:** An agent fixes the bug in four steps by a route that nobody expected. The eval fails it, because the test insisted on `search`, then `read`, then `edit`.
-- **Primitive:** Grade the result first. Grade the path only for what must never happen, and for cost. Retrieval and answer scored separately.
-- **Sum:** The right page is retrieved 80% of the time, and used correctly 95% of the time: 76%. However good the model gets, the ceiling is 80%.
-- **Exercises:** 1. Decide which of five runs passes. 2. Find the bug: a check that insists on one order of steps. 3. Build a grader for the end of the run, and three rules for the path.
-- **Out loud:** Would you grade an agent on its steps or on its result? How do you test something that changes the world?
-- **In the wild:** SWE-bench grades the result by running tests. Retrieval has its own numbers, from chapter 21.
+- **Opener:** A retailer tries a cheaper model for its refund agent. The eval falls from 82% to 31%, so the old one stays. Months later an engineer reads the 138 failed runs, and in 112 of them the customer had got the right refund. The test had insisted on the old model's steps.
+- **Primitive:** Compare the world before and after the run. A few rules for the path, for what must never happen, and a number for cost. The hole: a strict ending, strict rules and half the tasks refusals all reward an agent that says no, so the score goes up while twice as many customers are turned away. Report the two halves apart, beside an agent that does nothing. Then score the search and the model separately.
+- **Sum:** The page is found 80% of the time and used correctly 95% of the time: 76%. Buy a model that never misreads a page, and you get 80%. That's the ceiling. Get the search to 95% and keep the model that you have, and you get 90%.
+- **Exercises:** 1. Choose the mix of tasks, so that doing nothing can't pass. 2. Find the bug: a check that insists on one order of steps. 3. Fill in whose fault it was, and what each repair could bring. 4. Fix the pull request from the review. 5. Build a grader for a coding agent: the end of the run, three rules for the path, and the cost.
+- **Out loud:** Would you grade an agent on its steps or on its result? How do you test something that moves real money? The score went up and so did the complaints: what happened?
+- **In the wild:** Google's ADK, AgentEvals, AgentCore, promptfoo and Ragas compare tool calls for you. τ²-bench compares databases, and SWE-bench runs tests. Your own database is yours to check. Retrieval has its own numbers, from chapter 21.
+- **Paper:** *τ-bench* (Yao et al., 2024): marks a support agent by the database that it leaves behind.
 
 ### 50. Read a hundred failures
 *Error analysis: sorting failures into types.*
@@ -660,6 +661,7 @@ One page of the site: papers and essays that last, and that a senior interview m
 | 43 | *The Tail at Scale* (Dean and Barroso, 2013) | One slow in a hundred, times 100 machines, is 63% slow. **Proposed** |
 | 44 | *PagedAttention / vLLM* (Kwon et al., 2023) | Gaps in the KV cache's memory limit how many you can serve |
 | 48 | *Judging LLM-as-a-Judge* (Zheng et al., 2023) | Judges favour first place and length |
+| 49 | *τ-bench* (Yao et al., 2024) | Mark a support agent by the database that it leaves behind |
 | 53 | *LoRA* (Hu et al., 2021) | Freeze the model, train a tiny fraction beside it |
 
 All but one are papers, and the other is an essay. The ones marked **Proposed** weren't in either plan. There's room for one or two more essays, and none has earned it yet.

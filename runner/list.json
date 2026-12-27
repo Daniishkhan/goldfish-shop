@@ -2734,5 +2734,65 @@
     "hint": "Do the same thing for both versions, so write it once, in a loop. 150 passes and 50 fails from each comes to 400. `min(50, len(failed))` looks after the version with a handful of fails.",
     "done": "The judge only sorted the answers into two piles, and people said how good each pile was. None of the old marks were used, so a new kind of mistake had nowhere to hide.",
     "made": "4e1ca24880d0c439"
+  },
+  {
+    "id": "49.1",
+    "chapter": "49. Outcome before path",
+    "title": "An eval that doing nothing can't pass",
+    "kind": "number",
+    "local": false,
+    "file": "exercises/49_outcome_before_path/1_an_eval_that_doing_nothing_cant_pass.py",
+    "solution": "solutions/49_outcome_before_path/1_an_eval_that_doing_nothing_cant_pass.py",
+    "hint": "Doing nothing is right about every request that should be refused, and about no others. So how many of those can there be, if it has to stay below 20% of 200?",
+    "done": "The mix of tasks decides which version wins, and neither version changed. That's why the chapter reports the two halves apart, whatever the mix is.",
+    "made": "237ebd35b6a00604"
+  },
+  {
+    "id": "49.2",
+    "chapter": "49. Outcome before path",
+    "title": "Approval first, and nothing else about the order",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/49_outcome_before_path/2_approval_first_and_nothing_else_about_the_order.py",
+    "solution": "solutions/49_outcome_before_path/2_approval_first_and_nothing_else_about_the_order.py",
+    "hint": "Go through the steps once, from first to last, and remember what has been approved so far, for each order. When a big refund comes along, look it up.",
+    "done": "A rule about the path names the two steps that matter and says nothing about the others.",
+    "made": "b8a94f24123aaf81"
+  },
+  {
+    "id": "49.3",
+    "chapter": "49. Outcome before path",
+    "title": "Whose fault is it?",
+    "kind": "fill",
+    "local": false,
+    "file": "exercises/49_outcome_before_path/3_whose_fault_is_it.py",
+    "solution": "solutions/49_outcome_before_path/3_whose_fault_is_it.py",
+    "hint": "A perfect model can only help the runs where the page was found. A perfect search turns every run into one of those, so what matters is how often the model gets those right today.",
+    "done": "Two counts tell you what each repair could bring at most, before you spend a month on one of them.",
+    "made": "1a09ace2c10c703d"
+  },
+  {
+    "id": "49.4",
+    "chapter": "49. Outcome before path",
+    "title": "Fix the pull request",
+    "kind": "bug",
+    "local": false,
+    "file": "exercises/49_outcome_before_path/4_fix_the_pull_request.py",
+    "solution": "solutions/49_outcome_before_path/4_fix_the_pull_request.py",
+    "hint": "Most of the old lines go. For each task, work out the list of changes that you expect, give the agent a copy, and compare. In the `except`, write down a wrong ending before you go on to the next task.",
+    "done": "The number that came out was 94%, and it couldn't have told a careful agent from one that pays everyone. Now there are three numbers, and each can stop a release for a reason of its own.",
+    "made": "c8b525cb3a4cfa6e"
+  },
+  {
+    "id": "49.5",
+    "chapter": "49. Outcome before path",
+    "title": "The bug is gone. Is that a pass?",
+    "kind": "build",
+    "local": false,
+    "file": "exercises/49_outcome_before_path/5_the_bug_is_gone_is_that_a_pass.py",
+    "solution": "solutions/49_outcome_before_path/5_the_bug_is_gone_is_that_a_pass.py",
+    "hint": "Do the files first. Take everything outside `src/` from `before`, and everything under `src/` from `after`, and give that to `run_tests`. Then go through the steps once, and remember which packages have been approved so far.",
+    "done": "It's the same grader as the shop's, with files in place of refunds: what changed, what mustn't happen, and what it cost. How the agent got there isn't in it.",
+    "made": "0122f7db3881eabb"
   }
 ]
